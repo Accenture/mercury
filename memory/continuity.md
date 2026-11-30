@@ -463,6 +463,22 @@ layers shipped; the two above have held through every re-verify.)*
   the code changes.
   <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-11-24 | uses: 3 | tier: active | origin: 2026-11-24-044858 -->
 
+- **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
+  2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
+  where its behaviour is documented, so a flag of a `rest.yaml` entry is on for the text `true`
+  (`parse_flag`); `yes`/`no` as a boolean need no support, "because yes/no as boolean is not documented as
+  supported. It is just the Java YAML reader being more relaxed"; and, after reading both specifications, "In YAML
+  1.2, it drops some 1.1 quirks to make it compatible with JSON. Therefore, it makes sense to adhere to newer specs
+  v1.2.2", documented "so that developers and their AI assistants do not try to use the YAML 1.1 additional
+  syntax". The Java engine keeps SnakeYAML, a YAML 1.1 reader, for the moment; this engine's `yaml_serde` reads
+  YAML 1.2, and the language packs follow. **How to apply:** add no YAML 1.1 spelling to the reader (`yes`/`no`,
+  a leading-zero octal, base 60, underscores, the merge key); a page that shows YAML writes `true`/`false`, plain
+  decimal numbers and quoted text, as *Writing a YAML file* in the Configuration Reference says; "the Java engine
+  does it" is a reason only where a Java guide or a shipped file states the behaviour. The reader departs from the
+  core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
+  text.
+  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-29 | uses: 1 | tier: working | origin: 2026-11-30-065731 -->
+
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
 > The `(blueprint)` items live one-per-file in `memory/open-threads/` (v4.39.0). This section is
