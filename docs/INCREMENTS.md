@@ -6254,3 +6254,27 @@ The maintainer's ruling for this engine: follow the Java engine, the reference i
   `on` and `off`, as a boolean are not documented as supported, the Java engine's reader is just more relaxed,
   and this engine keeps reading them as text, so such a flag stays off.
 
+## Increment 223 — The Playground bundle ships the license notices of the packages compiled into it (2026-11-30)
+
+The twin of the Java change (mercury-composable #693), on the maintainer's word. A review of the Java library
+poms' license statements found that the Playground bundle, which both engines serve, carried other parties' code
+without their notices.
+
+- **The gap.** The bundle under `crates/knowledge-graph/resources/public/assets/` compiles in 92 npm packages: 81
+  under the MIT license, 10 under the ISC license and 1 under the BSD 3-Clause license. Each of those licenses
+  asks for its copyright and permission notice to accompany every copy. The minified chunks hold neither word,
+  and this repository ignores the source maps, the one place where the bundle names its packages.
+- **The change.** The webapp in the Java repository sets Vite's `build.license`, so its build writes
+  `assets/THIRD-PARTY-LICENSES.md`: one entry per package compiled into the bundle, with its name, its version,
+  its license and the license text. `deploy.js` copies `dist/assets` whole, so `npm run release:rust` brought the
+  file here beside the chunks. It is the file of the Java repository byte for byte, and no chunk, no page and no
+  help page changed.
+- **The test.** `the_bundle_ships_its_license_notices` in `tests/home_page.rs`: the file resolves beside the
+  bundle and carries the entries of `react`, `react-dom` and `@xyflow/react`. Without the file it fails and names
+  the release to run. That every package a source map names has its entry is checked in the Java repository
+  (`BundleNoticesTest`), where the maps are tracked.
+- **Pages.** The README's license section credits the bundled packages and the browser-tab icon. CHANGELOG
+  Unreleased Fixed 9 with its upgrade note.
+- **Not changed.** The engine's code: the file is static content like the chunks beside it, and `cargo package`
+  lists it with the crate's other resources.
+

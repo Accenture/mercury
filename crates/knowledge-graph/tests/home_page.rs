@@ -22,6 +22,8 @@
 //! application that does not route `get.index.html` never serves the Playground by
 //! accident either (Java `GetIndexHtml` parity). `playground.panel.name` renames the
 //! Minigraph panel through the Playground page's panel-name tag (Java `GetIndexHtmlTest`).
+//! The bundle that the page loads carries the license notices of the npm packages compiled
+//! into it (Java `BundleNoticesTest`).
 //!
 //! Its own test binary on purpose: it flips the process-wide `app.env` override.
 
@@ -106,4 +108,29 @@ fn playground_page_is_outside_the_static_folder() {
         .and_then(|p| std::fs::read_to_string(p).ok())
         .expect("template/index.html");
     assert!(plain_page.contains(PLAIN_TITLE));
+}
+
+#[test]
+fn the_bundle_ships_its_license_notices() {
+    resources();
+    // The notices of the npm packages compiled into the chunks travel beside them. The Java
+    // repository, where the bundle is built and its source maps are tracked, checks that every
+    // package has its entry (`BundleNoticesTest`); here the file that build wrote must be present.
+    let notices =
+        platform_core::resources::resolve_classpath("/public/assets/THIRD-PARTY-LICENSES.md")
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .expect("no THIRD-PARTY-LICENSES.md beside the bundle - run npm run release:rust");
+    let entries: Vec<&str> = notices
+        .lines()
+        .filter(|line| line.starts_with("## "))
+        .collect();
+    // the Playground is a React application drawn with React Flow
+    for package in ["react", "react-dom", "@xyflow/react"] {
+        let heading = format!("## {package} - ");
+        assert!(
+            entries.iter().any(|entry| entry.starts_with(&heading)),
+            "no notice for {package} among {} entries",
+            entries.len()
+        );
+    }
 }
