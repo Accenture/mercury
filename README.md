@@ -118,3 +118,13 @@ Java implementation this port follows.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 Licensed under the [Apache License 2.0](LICENSE).
+
+The Playground web application that `mercury-knowledge-graph` serves uses open source software of
+other parties:
+
+1. The npm packages compiled into its bundle - React, React Flow, react-markdown, react-router and
+   the packages they bring in - each under the MIT, the ISC or the BSD 3-Clause license. Their
+   license notices ship with the bundle:
+   [`THIRD-PARTY-LICENSES.md`](crates/knowledge-graph/resources/public/assets/THIRD-PARTY-LICENSES.md)
+2. The "atom" icon of the browser tab, from Material Design Icons under the Apache 2.0 license -
+   https://pictogrammers.com/library/mdi/

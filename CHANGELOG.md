@@ -302,6 +302,19 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    has it on now: its endpoint starts a trace, or answers as a stream. To keep a flag off, write `false` or leave
    the key out. An entry written with the boolean is unchanged.
 
+9. **The Playground's web bundle ships the license notices of the open-source packages compiled into it (Increment
+   223; the twin of the Java change).** The bundle that this engine serves from
+   `crates/knowledge-graph/resources/public/assets/` is built in the Java repository's webapp and compiles in 92
+   npm packages of other parties - React, React Flow, react-markdown, react-router and what they bring in - under
+   the MIT, ISC and BSD 3-Clause licenses, each of which asks for its copyright and permission notice to accompany
+   every copy. The minified chunks carried none. The webapp build now writes them to `THIRD-PARTY-LICENSES.md`
+   beside the chunks, one entry per package with its version, its license and the license text, and the deploy
+   brings the file here: it is committed with the bundle and packaged with the `mercury-knowledge-graph` crate. No
+   chunk and no page changed. `the_bundle_ships_its_license_notices` in `tests/home_page.rs` holds the bundle to
+   its notices file; the Java repository, where the bundle's source maps are tracked, checks that every package
+   has its entry. The README credits the packages and the browser-tab icon. **Upgrade note:** none - an
+   application that copies the bundle's files out of the crate copies `THIRD-PARTY-LICENSES.md` with them.
+
 ### Security
 
 1. **libz-sys 1.1.33 (Increment 206).** The `audit` gate failed on 2026-11-18 on RUSTSEC-2026-0544 (CVE-2026-85091), published
