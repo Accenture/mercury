@@ -404,6 +404,10 @@ layers shipped; the two above have held through every re-verify.)*
   of a Java webapp fix). `Cargo.toml` has no `exclude` any more; `cargo package --list` carries 214 files, the 42 help pages, the bundle and the entry page, no
   webapp path and no source map. The source maps stay gitignored here. Supersedes [[webapp-bundle-follows-help-edits]] (the rule that a help edit needs the rebuilt bundle still holds, now from the
   Java repo). Relates [[example-and-template-carry-their-flows]].
+  **Since Increment 223 (2026-11-30; #434, merge `93482b0d`; the twin of mercury-composable #693, squash `b57f75c0d`):** the bundle carries `THIRD-PARTY-LICENSES.md`, the license notices of the 92 npm
+  packages compiled into it (MIT, ISC, BSD 3-Clause), written by the webapp build (Vite's `build.license`) and deployed beside the chunks. It is generated, never edited here;
+  `the_bundle_ships_its_license_notices` in `tests/home_page.rs` fails when a deploy leaves it out, and `cargo package --list` carries it. The check that every package has its entry is the Java
+  repository's (`BundleNoticesTest`), since the source maps are tracked only there. A deploy-only twin of a webapp change that is not merged yet runs `npm run release:rust` from that change's branch.
   <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-11-24 | uses: 27 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
