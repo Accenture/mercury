@@ -122,8 +122,6 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    digits sets `precision` on the node, or the application raises `big.decimal.precision` (up to 1000). Results within
    6 places, and the `f:decimal*` plugins of Event Script, are unchanged.
 
----
-
 2. **A runtime argument's value is resolved with the same `${ENV_VAR:default}` substitution as a file value
    (Increment 203; the twin of the Java engine's change of the same day).** `ConfigReader::get` returned a
    `-Dkey=value` as written, so a key moved from `application.yml` to a runtime argument silently lost its substitution
@@ -285,6 +283,25 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    of the result with `true` fails by name. A ternary whose branches are booleans moves to a `CONDITION`. A text
    value in such a ternary's test that is not a number is written inside quotes.
 
+8. **A flag of a `rest.yaml` entry is on for the text `true` as well as for the boolean, as the Java engine reads it
+   (Increment 222; the maintainer's ruling of 2026-11-29).** `tracing` and `stream` were on only for the YAML boolean
+   `true`. A quoted value (`tracing: "true"`, `'TRUE'`) left the flag off without a word, and so did a reference
+   (`tracing: ${TRACING:true}`): a `${...}` reference is resolved when the file is loaded and what it resolves to is
+   always text, so a flag could not be set from an environment variable or a configuration key at all. The Java
+   engine is the reference implementation, and its `RoutingEntry` reads a flag as text (`getProperty`) and compares
+   it with `true` ignoring letter case; the two language packs now read the text the same way in their REST
+   automation. This engine does too, in one helper, `parse_flag` in `routing.rs`: a flag is on for the boolean
+   `true` and for the text `true` in any letter case, and off for everything else - `false`, the text `yes`, `on`
+   or `1`, a number, text with spaces around `true`, an empty value, a missing key - without an error or a warning,
+   as in Java (a language pack refuses a value that is neither `true` nor `false` at start; an engine does not).
+   `tracing` and `stream` are the only flags this engine reads from an entry: `upload` and `trust_all_cert` belong
+   to multipart upload and the HTTP relay, which are not ported. Covered by four unit tests in `routing.rs`, each
+   value written for `tracing` and for `stream`; the two for the text and for a resolved reference failed before
+   the change. The REST automation guide states the rule. **Upgrade note:** an entry that writes `tracing` or
+   `stream` as the text `true` - in quotes, or through a reference that resolves to `true` - had the flag off and
+   has it on now: its endpoint starts a trace, or answers as a stream. To keep a flag off, write `false` or leave
+   the key out. An entry written with the boolean is unchanged.
+
 ### Security
 
 1. **libz-sys 1.1.33 (Increment 206).** The `audit` gate failed on 2026-11-18 on RUSTSEC-2026-0544 (CVE-2026-85091), published
@@ -356,6 +373,7 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    registry to `text_value_statements_match_java_semantics`, which gains the two cases. **Upgrade note:** none -
    documentation and a test.
 
+---
 ## Version 4.12.30, 11/5/2026
 
 The lock-step twin of Java 4.12.30, catching up from 4.12.27 with every common feature the Java engine shipped since. Java

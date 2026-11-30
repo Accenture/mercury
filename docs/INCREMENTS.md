@@ -6215,3 +6215,42 @@ the ternary operator as `DECIMAL` does, after a probe of the two evaluators show
   and the Playground bundle by `npm run release:rust` from the Java repository's branch of #686. CHANGELOG
   Unreleased Fixed 7 with its upgrade note.
 
+## Increment 222 — A flag of a `rest.yaml` entry is on for the text `true`, as the Java engine reads it (2026-11-29)
+
+The maintainer's ruling for this engine: follow the Java engine, the reference implementation, so that
+`tracing: "true"` is read as true. The two language packs now read the text the same way in their REST automation.
+
+- **The behaviour before.** `parse_route` in `routing.rs` turned `tracing` and `stream` on only for the YAML
+  boolean, `ConfigValue::Bool(true)`. A quoted value is `ConfigValue::Text` and left the flag off, without an error.
+  So did a reference: `ConfigReader` resolves `${...}` when the file is loaded, and what a reference resolves to is
+  always text, so `tracing: ${TRACING:true}` stayed off whatever supplied the value - its default, an environment
+  variable or a configuration key. The Java `RoutingEntry.loadRestEntry` reads each flag with `getProperty`, which
+  is `String.valueOf` of the resolved value, and turns it on for `"true".equalsIgnoreCase`.
+- **The change.** `parse_flag`, one helper next to `parse_route`: the value rendered as text by
+  `to_display_string`, this engine's `String.valueOf`, compared with `true` ignoring ASCII letter case. A flag is on
+  for the boolean `true` and for the text `true` in any letter case, and off for everything else, a missing key
+  included - without an error, without a warning and without trimming, as in Java. `tracing` and `stream` both read
+  through it. No value is refused: the language packs refuse one that is neither `true` nor `false`, and the ruling
+  for an engine is the Java behaviour.
+- **Measured against the Java engine.** A probe, not kept: one `rest.yaml` of thirty entries read by the Java
+  engine's own `ConfigReader`, the two lines of `loadRestEntry` applied to each value, and by this engine's
+  `ConfigReader` and `RoutingTable`, on the same base configuration and environment. Before the change the flags of
+  eleven entries differed: the three quoted forms, five references (a default in two letter cases, an environment
+  variable, a configuration key holding text and one holding a boolean) and three unquoted words. After it the
+  eight are on in both engines and the three unquoted words remain (*Not changed*).
+- **Tests.** Four unit tests in `routing.rs`, each value written once for `tracing` and once for `stream`, the
+  flag that is not written asserted off: `flag_is_on_for_the_boolean_true`,
+  `flag_is_on_for_the_text_true_in_any_letter_case`, `flag_is_off_for_any_other_value` (the text `false`, `yes`,
+  `on` and `1`, the number 1, `" true "`, an empty text, no value, a list) and
+  `flag_reads_the_text_a_reference_resolves_to` (a default of `true` in two letter cases and of `false`, a
+  reference without a value, a configuration key set the way a runtime argument sets one). Against the unchanged
+  two lines the second and the fourth failed, at `"true"` and at `${REST_FLAG_NOT_SET:true}`, both flags off.
+- **Pages.** One sentence in the REST automation guide, under `tracing`. CHANGELOG Unreleased Fixed 8 with its
+  upgrade note.
+- **Not changed.** `upload` and `trust_all_cert`, the other two flags the Java `RoutingEntry` reads: this engine
+  reads neither, because multipart upload and the HTTP relay are not ported. The YAML reader: an unquoted `yes`,
+  `on` or `On` is the boolean `true` to the Java engine's reader (SnakeYAML, YAML 1.1) and text to this engine's,
+  so a flag written that way is on there and off here, as before. The maintainer ruled on it: `yes` and `no`,
+  `on` and `off`, as a boolean are not documented as supported, the Java engine's reader is just more relaxed,
+  and this engine keeps reading them as text, so such a flag stays off.
+

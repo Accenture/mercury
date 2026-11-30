@@ -480,8 +480,8 @@ fn parse_route(
         })?),
         None => None,
     };
-    let tracing = matches!(entry.get("tracing"), Some(ConfigValue::Bool(true)));
-    let stream_response = matches!(entry.get("stream"), Some(ConfigValue::Bool(true)));
+    let tracing = parse_flag(entry.get("tracing"));
+    let stream_response = parse_flag(entry.get("stream"));
     Ok(RouteInfo {
         service,
         methods,
@@ -498,6 +498,17 @@ fn parse_route(
         stream_response,
         segments,
     })
+}
+
+/// Read a flag of an endpoint entry (`tracing`, `stream`) the way the Java
+/// `RoutingEntry.loadRestEntry` does: the value as text (`getProperty`, that
+/// is `String.valueOf`), on when the text is `true` in any letter case
+/// (`"true".equalsIgnoreCase`). So the YAML boolean `true` is on, and so is
+/// the text `true` - a quoted value, or what a `${NAME:true}` reference
+/// resolved to, which is always text. Anything else, a missing key included,
+/// is off without an error or a warning, as in Java; the text is not trimmed.
+fn parse_flag(value: Option<&ConfigValue>) -> bool {
+    value.is_some_and(|flag| flag.to_display_string().eq_ignore_ascii_case("true"))
 }
 
 /// Parse a duration like `30s`, `500ms`, `2m` (default 30 s; clamped 1 s–5 m,
@@ -746,6 +757,95 @@ headers:
         assert!(route.tracing);
         assert!(route.cors.is_some());
         assert!(route.headers.is_some());
+    }
+
+    /// `(tracing, stream)`: whether each flag is on when it is written as
+    /// `value` - the YAML as authored, quotes included. Each is written in an
+    /// entry of its own, where the flag that is not written must stay off.
+    fn flags_written_as(value: &str) -> (bool, bool) {
+        let read = |flag: &str| {
+            let table = table(&format!(
+                "rest:\n  - service: x.y\n    methods: ['GET']\n    url: /a\n    {flag}: {value}\n"
+            ))
+            .unwrap();
+            let route = &table.routes()[0];
+            (route.tracing, route.stream_response)
+        };
+        let (tracing, stream_left_out) = read("tracing");
+        let (tracing_left_out, stream) = read("stream");
+        assert!(
+            !stream_left_out && !tracing_left_out,
+            "{value} turned on the flag it was not written for"
+        );
+        (tracing, stream)
+    }
+
+    #[test]
+    fn flag_is_on_for_the_boolean_true() {
+        assert_eq!(flags_written_as("true"), (true, true));
+        assert_eq!(flags_written_as("false"), (false, false));
+        // neither key written
+        let table = table("rest:\n  - service: x.y\n    methods: ['GET']\n    url: /a\n").unwrap();
+        assert!(!table.routes()[0].tracing);
+        assert!(!table.routes()[0].stream_response);
+    }
+
+    /// Java reads a flag as text and compares it with `true` ignoring case
+    /// (`RoutingEntry.loadRestEntry`), so the quoted forms are on as well.
+    #[test]
+    fn flag_is_on_for_the_text_true_in_any_letter_case() {
+        for value in ["\"true\"", "'TRUE'", "\"True\""] {
+            assert_eq!(flags_written_as(value), (true, true), "{value}");
+        }
+    }
+
+    /// Everything else is off without an error, as in Java: other words, a
+    /// number, text that only contains `true` (no trimming), an empty value.
+    /// `yes` and `on` are written quoted: unquoted, this engine's YAML reader
+    /// keeps them as text while the Java engine's (YAML 1.1) reads the boolean
+    /// `true` - a difference of the two YAML readers, not of this flag.
+    #[test]
+    fn flag_is_off_for_any_other_value() {
+        for value in [
+            "\"false\"",
+            "\"yes\"",
+            "\"on\"",
+            "\"1\"",
+            "1",
+            "\" true \"",
+            "\"\"",
+            "",
+            "[true]",
+        ] {
+            assert_eq!(flags_written_as(value), (false, false), "{value}");
+        }
+    }
+
+    /// A `${...}` reference is resolved when the file is loaded, and what it
+    /// resolves to is text, never a boolean - so `tracing: ${TRACING:true}`
+    /// depends on the text being read. The REST server reads the application
+    /// configuration before `rest.yaml`; the test does the same, since a
+    /// reference is resolved only once that base exists.
+    #[test]
+    fn flag_reads_the_text_a_reference_resolves_to() {
+        let _ = crate::util::app_config_reader::AppConfigReader::get_instance();
+        let resolved = ConfigReader::from_yaml_text("flag: ${REST_FLAG_NOT_SET:true}\n").unwrap();
+        assert_eq!(resolved.get("flag"), Some(ConfigValue::Text("true".into())));
+        for (value, on) in [
+            // the reference's own default
+            ("${REST_FLAG_NOT_SET:true}", true),
+            ("${REST_FLAG_NOT_SET:TRUE}", true),
+            ("${REST_FLAG_NOT_SET:false}", false),
+            // a reference that resolves to nothing is no value
+            ("${REST_FLAG_NOT_SET}", false),
+        ] {
+            assert_eq!(flags_written_as(value), (on, on), "{value}");
+        }
+        // a configuration key, set here the way a runtime argument sets one
+        crate::util::overrides::set("rest.flag.unit.test", "True");
+        let supplied = flags_written_as("${rest.flag.unit.test}");
+        crate::util::overrides::clear("rest.flag.unit.test");
+        assert_eq!(supplied, (true, true));
     }
 
     #[test]

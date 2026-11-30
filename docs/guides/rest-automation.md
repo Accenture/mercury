@@ -200,6 +200,10 @@ otherwise a fresh id is generated. See
 [Function Execution — tracing](event-driven/function-execution.md#tracing-behavior-per-call-type)
 for what happens downstream.
 
+`tracing` and [`stream`](#stream) are on for the boolean `true` and for the text `true` in any
+letter case, so a quoted `"true"` and a reference that resolves to it, such as
+`tracing: ${TRACING:true}`, turn the flag on; any other value leaves it off, without an error.
+
 #### `trace.id.header` / `correlation.id.header` / `traceparent.header`
 
 | Type | Default |
