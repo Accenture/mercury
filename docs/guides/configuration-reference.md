@@ -9,7 +9,7 @@ Applications are configured through `resources/application.yml` (or the equivale
 `application.properties`). The configuration syntax is kept **verbatim** from the Java
 original — `classpath:/` and `file:/` location prefixes, `${ENV_VAR:default}` environment
 substitution, and dot/bracket composite keys — so configuration files port between the two
-implementations unchanged.
+implementations unchanged, when their YAML is written as [recommended below](#yaml-1-2-2).
 
 Resolution order for any key: `-Dkey=value` **runtime arguments** (the JVM `-D` analog,
 passed after `--` on the cargo command line) win over configuration-file values, and the
@@ -32,6 +32,34 @@ application.
     `protect.info.endpoints`), and serialization extras (`snake.case.serialization`,
     `custom.content.types`, `mime.types`). If a key is not on this page, the Rust port
     does not read it.
+
+## Writing a YAML file: YAML 1.2.2 {#yaml-1-2-2}
+
+Write every YAML file of an application - `application.yml`, `rest.yaml`, `flows.yaml`, a flow, and any
+other file a `yaml.*` key names - to the [YAML 1.2.2 specification](https://yaml.org/spec/1.2.2/), and
+do not use the additional syntax of YAML 1.1. This is the recommendation for developers and for the AI
+assistants that write configuration with them, the same in every Mercury runtime.
+
+This engine reads YAML 1.2, and the Python and Node.js language packs do from their next release. The
+Java engine's reader (SnakeYAML) is a YAML 1.1 reader and still accepts the older forms, which YAML 1.2
+dropped to be compatible with JSON. So a file that uses them reads one way in a Java application and
+another way here, and a configuration file ports between the two engines unchanged only when it is
+written as this table says.
+
+| Write | Do not write | Why |
+|:---|:---|:---|
+| `true`, `false` | `yes`, `no`, `on`, `off` | Booleans in YAML 1.1 only: the Java engine reads `yes` as `true`, this engine reads the text `yes` |
+| `10` | `010`, `0o10` | A leading zero is octal in YAML 1.1, so the Java engine reads `010` as 8, and this engine keeps it as text; YAML 1.2 writes octal as `0o10`, which this engine reads as 8 and the Java engine as text |
+| `16000` | `16_000` | An underscore in a number is YAML 1.1 only: text here, 16000 in the Java engine |
+| `90` or `'1:30'` | `1:30` | Base 60 is YAML 1.1 only: text here, 90 in the Java engine |
+| `5` | `0b101` | Binary is YAML 1.1 only: both engines read 5, a language pack reads text |
+| `'2026-11-30'` | `2026-11-30` | An unquoted date is a date in YAML 1.1 only: text here, and in the Java engine a moment written in the time zone of its JVM |
+| each key written out | the merge key `<<` | Not part of YAML 1.2: here `<<` is an ordinary key, and nothing is merged |
+
+Put quotes around any text that could be read as something else: `'yes'`, `'on'`, `'NO'`, `'010'`,
+`'1:30'`, `'null'`, `'~'`, and `'1.0'` when it is a version - a float with a whole value is written back
+without its point here (`1.0` reads as the text `1`). A number in hexadecimal (`0x1F`), with a fraction
+(`1.5`) or with an exponent (`1e3`), and `null` or `~` for no value, read the same in every runtime.
 
 ## Bootstrap: files, profiles, and overrides
 

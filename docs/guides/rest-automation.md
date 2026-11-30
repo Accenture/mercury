@@ -75,6 +75,10 @@ table is always visible in the application log.
 
 ## A `rest:` endpoint entry
 
+Write `rest.yaml` as YAML 1.2.2, without the additional syntax of YAML 1.1: `true` and `false` for a
+flag, never `yes` or `on`, which this engine reads as text. See
+[Writing a YAML file](configuration-reference.md#yaml-1-2-2).
+
 #### `service`
 
 | Type | Required |

@@ -66,6 +66,7 @@
     "fork requires join; pipeline requires a pipeline list",
     "a name is required when the same process appears in more than one task",
     "ext: targets require external.state.machine to be declared",
-    "a task ttl is only valid on a sub-flow (flow://) task, and must be < flow.ttl"
+    "a task ttl is only valid on a sub-flow (flow://) task, and must be < flow.ttl",
+    "the file is YAML 1.2.2 without the additional syntax of YAML 1.1: booleans are true/false (never yes/no/on/off), numbers are plain decimals (no leading zero, underscore, 1:30 or 0b), text that could be read as one of those is quoted, no merge key <<"
   ]
 }

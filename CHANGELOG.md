@@ -373,6 +373,19 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    registry to `text_value_statements_match_java_semantics`, which gains the two cases. **Upgrade note:** none -
    documentation and a test.
 
+6. **The guides recommend YAML 1.2.2 for every YAML file, without the additional syntax of YAML 1.1 (the
+   maintainer's ruling of 2026-11-29; the twin of mercury-composable #690).** This engine reads YAML 1.2; the Java
+   engine's reader (SnakeYAML) is a YAML 1.1 reader and also takes `yes`, `no`, `on` and `off` as booleans, `010`
+   as octal 8, `16_000` as 16000, `1:30` as 90, an unquoted date as a moment in its JVM's time zone, and the merge
+   key. So a file that uses those forms reads one way in a Java application and another way here. The
+   Configuration Reference gains *Writing a YAML file: YAML 1.2.2*, with what to write and what not to write, and
+   what this engine makes of each form as measured through `ConfigReader`: `yes` and `on` are text, a number with
+   a leading zero is text, `0o10` is 8, `0b101` is 5, `16_000` and `1:30` are text, a date is text, `<<` is an
+   ordinary key, and `1.0` reads back as the text `1`. The AI developer guide's invariants, the Event Script AI
+   agent guide's pre-write checklist, the flow catalog's invariants, the REST automation guide and `llms.txt`
+   carry the rule, so that an AI assistant meets it before it writes a file. No reader changes. **Upgrade
+   note:** none - documentation.
+
 ---
 ## Version 4.12.30, 11/5/2026
 

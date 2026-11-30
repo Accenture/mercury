@@ -156,7 +156,11 @@ repo's own source, so it answers the question without opening `crates/`.
 - [Configuration reference](guides/configuration-reference.md) — every key the port actually reads,
   with type, default and the crate reading it; `resources/application.yml`, the `classpath:/` and
   `file:/` prefixes, `${ENV_VAR:default}` substitution, and override precedence (`-Dkey=value`
-  runtime arguments win over any configuration-file value; files merge in manifest order).
+  runtime arguments win over any configuration-file value; files merge in manifest order); and the
+  recommendation for every YAML file: write YAML 1.2.2 and never the additional syntax of YAML 1.1
+  (booleans `true`/`false`, not `yes`/`no`/`on`/`off`; plain decimal numbers; quoted text; no merge
+  key) - the Java engine's reader still accepts the older forms, this engine and the language packs
+  do not.
 - [claims-registry.json](guides/claims-registry.json) — the machine-readable registry of
   **CI-pinned documentation behavior claims**: each entry names its normative sentence, its pages,
   and the engine test that pins the behavior; an agent may treat these claims as source-verified.
