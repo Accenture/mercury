@@ -54,6 +54,10 @@ fields, and mapping namespaces; use [`flow-grammar.md`](flow-grammar.md) for the
 > - [ ] If the same `process` is used twice, each such task has a unique `name`.
 > - [ ] Every `source -> target` uses valid namespaces (see the grammar's mapping section);
 >       `ext:` targets require `external.state.machine`.
+> - [ ] The file is YAML 1.2.2 without the additional syntax of YAML 1.1: a boolean is `true` or `false`
+>       (never `yes`, `no`, `on`, `off`), a number is a plain decimal (no leading zero, underscore or
+>       `1:30`), text that could be read as one of those is quoted, and there is no merge key `<<`
+>       ([why](../configuration-reference.md#yaml-1-2-2)).
 
 ## Recipe {#recipe}
 

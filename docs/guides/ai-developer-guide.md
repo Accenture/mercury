@@ -307,6 +307,13 @@ application never collides with the test instance.
   To pass a list through a flow, use the `*` whole-body passthrough (`model.list -> *`).
 - **Never block the async runtime.** `handle_event` runs on tokio; wrap blocking or CPU-heavy
   work in `tokio::task::spawn_blocking`.
+- **Write YAML 1.2.2, never the additional syntax of YAML 1.1.** In `application.yml`,
+  `rest.yaml` and a flow, a boolean is `true` or `false` (not `yes`, `no`, `on`, `off`); a
+  number is a plain decimal (no leading zero, no underscore, no `1:30`, no `0b`); text that
+  could be read as a boolean, a number, a date or null goes in quotes; there is no merge key
+  `<<`. The Java engine's reader still accepts the YAML 1.1 forms and this engine and the
+  language packs do not, so a file that uses them reads differently across runtimes. See
+  [Writing a YAML file](configuration-reference.md#yaml-1-2-2).
 - **Serde rules, not Java gotchas.** The Java engine's Gson/MsgPack integer-downcast gotchas
   do not carry over. The rules here: header values are always strings (parse numerics
   explicitly); map keys are always strings on the wire; map entries with null values are
