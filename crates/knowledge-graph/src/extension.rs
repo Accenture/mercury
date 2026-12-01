@@ -63,6 +63,10 @@ const GRAPH_EXECUTOR_FLOW: &str = "graph-executor";
 // an asynchronous run is waited on (to start the next element of a fan-out and to log its end)
 // for its own TTL plus this margin; the target answers 408 itself when its TTL expires
 const ASYNC_MARGIN_MS: i64 = 5000;
+// A synchronous target's flow runs under the node's deadline plus this margin. A flow's timeout must
+// be larger than the timeout of the task that waits for it. With the same value the two timers race,
+// and the target's own 408 "Flow timeout" can answer before the node's wait expires with its "Timeout".
+const TARGET_MARGIN_MS: i64 = 1000;
 const DEFAULT_CONCURRENCY: i32 = 3;
 const MAX_CONCURRENCY: i32 = 30;
 
@@ -185,7 +189,9 @@ async fn call_extension(
         &instance.graph_id,
         extension,
         parameters,
-        Some(ttl),
+        // the target's flow outlives this node's wait, so a target that does not answer in time is
+        // this node's 408
+        Some(ttl + TARGET_MARGIN_MS),
         business_cid.as_deref(),
         None,
         return_path.as_deref(),
@@ -270,7 +276,7 @@ async fn call_extension_with_fork_join(
                 &instance.graph_id,
                 extension,
                 Value::Map(parameters),
-                Some(timeout),
+                Some(timeout + TARGET_MARGIN_MS),
                 business_cid.as_deref(),
                 Some(i),
                 return_path.as_deref(),

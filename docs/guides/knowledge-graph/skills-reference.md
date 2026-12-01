@@ -678,7 +678,12 @@ output[]=result.sales_performance -> output.body.sales_performance
   the **deadline for the delegated call** — a shorter child deadline lets the sub-graph or flow
   time out first, so this node's `exception=` route catches the timeout and can retry within the
   parent graph's remaining budget (same parameter as [`graph.api.fetcher`](#api-fetcher) and
-  [`graph.task`](#task)).
+  [`graph.task`](#task)). The target's flow runs under that deadline plus one second: a flow's
+  timeout has to be larger than the timeout of the task that waits for it, so the node's own wait
+  always expires first, and a target that does not answer in time is this node's `408`
+  `Timeout for N ms`, never the target's own `Flow timeout`. The target therefore sees a
+  `model.ttl` one second above the node's deadline. An asynchronous node is not waited for and
+  keeps the rule of its own section.
 - The delegated graph or flow **inherits the caller's business correlation ID** (`model.cid`),
   the same way an Event Script sub-flow does — so a sub-graph that suspends persists its record
   under the shared cid scoped by its own graph id, and re-invoking with the same cid resumes it

@@ -1,0 +1,90 @@
+{
+  "nodes": [
+    {
+      "types": [
+        "Root"
+      ],
+      "alias": "root",
+      "properties": {
+        "name": "unit-test-ttl-extension",
+        "purpose": "a single graph.extension call and a for_each fan-out, each with a 2-second node ttl: the target's flow must time out later than the node that waits for it"
+      }
+    },
+    {
+      "types": [
+        "Extension"
+      ],
+      "alias": "single",
+      "properties": {
+        "skill": "graph.extension",
+        "extension": "unit-test-ttl-sub",
+        "input": [
+          "text(one) -> item"
+        ],
+        "output": [
+          "result.ttl -> output.body.single"
+        ],
+        "ttl": "2s"
+      }
+    },
+    {
+      "types": [
+        "Extension"
+      ],
+      "alias": "fan-out",
+      "properties": {
+        "skill": "graph.extension",
+        "extension": "unit-test-ttl-sub",
+        "for_each": [
+          "input.body.items -> model.item"
+        ],
+        "input": [
+          "model.item -> item"
+        ],
+        "output": [
+          "result -> output.body.each"
+        ],
+        "ttl": "2s"
+      }
+    },
+    {
+      "types": [
+        "End"
+      ],
+      "alias": "end",
+      "properties": {}
+    }
+  ],
+  "connections": [
+    {
+      "source": "root",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "single"
+    },
+    {
+      "source": "single",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "fan-out"
+    },
+    {
+      "source": "fan-out",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "end"
+    }
+  ]
+}
