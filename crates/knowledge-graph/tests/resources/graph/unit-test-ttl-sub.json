@@ -1,0 +1,56 @@
+{
+  "nodes": [
+    {
+      "types": [
+        "Root"
+      ],
+      "alias": "root",
+      "properties": {
+        "name": "unit-test-ttl-sub",
+        "purpose": "a target that answers with the deadline its own flow runs under"
+      }
+    },
+    {
+      "types": [
+        "Mapper"
+      ],
+      "alias": "report",
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "model.ttl -> output.body.ttl",
+          "input.body.item -> output.body.item"
+        ]
+      }
+    },
+    {
+      "types": [
+        "End"
+      ],
+      "alias": "end",
+      "properties": {}
+    }
+  ],
+  "connections": [
+    {
+      "source": "root",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "report"
+    },
+    {
+      "source": "report",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "end"
+    }
+  ]
+}

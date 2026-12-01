@@ -723,6 +723,7 @@ async fn graph_runtime_end_to_end() {
     decimal_precision_matches_java_semantics(&platform).await;
     join_loop_retirement_and_health(&platform).await;
     api_fetcher_matches_java_semantics(&platform).await;
+    a_synchronous_target_outlives_the_node_that_waits_for_it(&platform).await;
     fetcher_cache_key_uses_dictionary_declared_inputs_only(&platform).await;
     graph_extension_matches_java_semantics(&platform).await;
     activated_hello_graphs_match_java_semantics(&platform).await;
@@ -1495,6 +1496,45 @@ async fn api_fetcher_matches_java_semantics(platform: &Platform) {
         mm.get_element("observed_ttl"),
         "the api.fetcher must stamp the propagated model.ttl when no node ttl is declared"
     );
+}
+
+/// A synchronous `graph.extension` target outlives the node that waits for it (the Java
+/// `DeadlineEnforcementTest` twin): a flow's timeout must be larger than the timeout of the task
+/// that waits for it, or the two timers race.
+async fn a_synchronous_target_outlives_the_node_that_waits_for_it(platform: &Platform) {
+    // Both nodes declare ttl 2s, which is how long each waits for its target. The target's flow
+    // is given one second more, so the node's wait always expires first and a target that does
+    // not answer in time is the node's 408. The target answers with the deadline its flow runs
+    // under.
+    let reply = run_graph(
+        platform,
+        "unit-test-ttl-extension",
+        serde_json::json!({"items": ["a", "b"]}),
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(
+        200,
+        reply.status(),
+        "ttl-extension failed: {:?}",
+        reply.body()
+    );
+    let mm = body_map(&reply);
+    assert_eq!(
+        "3000",
+        text_of(&mm, "single"),
+        "a single call's target must run under the node's deadline plus the margin: {:?}",
+        reply.body()
+    );
+    for (index, item) in ["a", "b"].iter().enumerate() {
+        assert_eq!(*item, text_of(&mm, &format!("each[{index}].item")));
+        assert_eq!(
+            "3000",
+            text_of(&mm, &format!("each[{index}].ttl")),
+            "each element's target must run under the node's deadline plus the margin: {:?}",
+            reply.body()
+        );
+    }
 }
 
 async fn graphs_run_end_to_end_like_java(platform: &Platform) {

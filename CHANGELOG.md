@@ -15,6 +15,22 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 
 Each change merged to `main` after v4.12.31 is listed here; it moves under its release heading when the version is cut.
 
+### Fixed
+
+1. **A synchronous `graph.extension` target runs under the node's deadline plus one second, so the node's own
+   timeout always reports first (Increment 228; the twin of the Java engine's change, mercury-composable #705).**
+   The skill gave the target's flow - a sub-graph or a `flow://` target, for a single call and for each element of a
+   `for_each` - exactly the deadline it waited for the answer itself. Two timers of one value raced: usually the
+   node's wait ended first with `Timeout for N ms`, but the target's flow could end first and answer
+   `Flow timeout for N ms`. Both were a `408`, and which message a run carried depended on scheduling; a CI run of
+   the Java engine failed a test on it on 2026-12-01. A flow's timeout has to be larger than the timeout of the task
+   that waits for it, so the target's flow now gets the node's deadline plus a margin of one second: the node's wait
+   always expires first, and a call or an element that does not answer in time is the node's `408` with
+   `Timeout for N ms`. The target's run ends by its own timeout one second later, and its late answer is dropped.
+   **Upgrade note:** a synchronous target sees a `model.ttl` one second above the calling node's deadline. A handler
+   that tested the message for `Flow timeout` tests `error.code` for `408` instead. An asynchronous node
+   (`async=true`) is unchanged.
+
 ### Security
 
 1. **The tutorial mock `mock.account.details` no longer writes the `Authorization` header's value to the log

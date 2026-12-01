@@ -102,10 +102,12 @@ fn manifest_listed_graphs_are_compiled() {
     // a text value in a graph.math expression is one value, never more expression, Java #683)
     // + the three compute-ternary fixtures (compute-ternary, -quoted and -boolean: a COMPUTE with a
     // ternary computes its branch's value, as a DECIMAL does, Java #686)
+    // + the two extension-deadline fixtures (ttl-sub and ttl-extension: a synchronous graph.extension
+    // target runs under the node's deadline plus a margin, Java #705)
     let mut all = graphs::get_all_graphs();
     all.sort();
     assert_eq!(
-        105,
+        107,
         all.len(),
         "expected all valid manifest graphs to compile: {all:?}"
     );

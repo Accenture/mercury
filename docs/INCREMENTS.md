@@ -6408,3 +6408,34 @@ left this feature as it was and put the question.
 - **Not changed.** `log-response-headers`, which copies the headers of a provider's answer. The rule covers the
   `Authorization` header alone: a credential that an installation's feature puts into another header is copied as
   before.
+
+## Increment 228 — A synchronous `graph.extension` target outlives the node that waits for it (2026-12-01)
+
+The twin of the Java change (mercury-composable #705), on the maintainer's rule: "the flow timeout value needs to
+be larger than the individual task timeout."
+
+- **What failed.** The Java engine's CI on `main` failed once in `ForEachFailureTest`: a `for_each` element that
+  does not answer within the node's 2-second deadline came back as `Flow timeout for 2000 ms` where the test
+  expected `Timeout for 2000 ms`. The commit under test changed memory files only, and the same tree had passed
+  minutes before.
+- **Why.** `graph.extension` gave the target's flow the deadline it waited for the answer itself (`build_forward`
+  with `Some(ttl)`, then a wait of `ttl`). The node's wait starts a few milliseconds before the target's flow, so
+  it usually expired first; under load the target's flow expired and answered before the node's timer ran. Both
+  outcomes were a `408`; the message depended on scheduling. This engine had the same two equal timers, and its
+  twin test asserts the same message.
+- **The change.** `TARGET_MARGIN_MS`, one second, in `crates/knowledge-graph/src/extension.rs`: the forward of a
+  single call and of each `for_each` element carries the node's deadline plus the margin, and the node still waits
+  for its own deadline. The node's wait always expires first; the target's run ends by its own timeout a second
+  later and its late answer is dropped. The asynchronous path is unchanged: there the node does not wait, and the
+  background wait is already the target's TTL plus its own margin.
+- **The tests.** Two test graphs, the Java engine's files unchanged: `unit-test-ttl-sub` answers with the
+  `model.ttl` its flow runs under, and `unit-test-ttl-extension` calls it from a single node and from a `for_each`
+  node, each with `ttl=2s`. `a_synchronous_target_outlives_the_node_that_waits_for_it` in `tests/graph_runtime.rs`
+  expects `3000` three times; against the engine as it was it read `2000`. The fan-out's timeout scenario still
+  expects `Timeout for 2000 ms`, and no longer by the luck of a few milliseconds. `tests/compiler.rs` counts 107
+  graphs of the test manifest, two more.
+- **Pages.** One sentence in the skills reference's `graph.extension` section, pinned in the claims registry (70
+  claims); CHANGELOG Unreleased Fixed 1. No help page states the target's deadline for a synchronous call, so the
+  Playground bundle is not involved.
+- **Not changed.** The API fetcher stamps the node's deadline as `x-ttl`, and another Mercury application's ingress
+  takes it as its own timeout: the same two equal timers across the network, with the transit time between them.
