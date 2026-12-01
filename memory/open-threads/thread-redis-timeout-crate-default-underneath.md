@@ -5,4 +5,4 @@
   runner was not established; the `rust` run on the merge commit is green. Lesson: a client library's defaults are
   part of the contract when a setting is meant to be the only deadline. origin: 2026-11-27-003936.
   → serves: vision-mercury
-  <!-- id: redis-timeout-crate-default-underneath | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: working | origin: 2026-11-27-003936 -->
+  <!-- id: redis-timeout-crate-default-underneath | created: 2026-11-27 | last_used: 2026-11-27 | uses: 2 | tier: active | origin: 2026-11-27-003936 -->

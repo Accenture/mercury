@@ -33,4 +33,4 @@
     ([[conv-guides-follow-java-rust]]); a different document needs the maintainer's decision first.
   - origin: 2026-11-24-061701
   → serves: vision-mercury
-  <!-- id: guides-alignment-with-java | created: 2026-11-24 | last_used: 2026-11-24 | uses: 2 | tier: working | origin: 2026-11-24-061701 -->
+  <!-- id: guides-alignment-with-java | created: 2026-11-24 | last_used: 2026-11-30 | uses: 5 | tier: working | origin: 2026-11-24-061701 -->

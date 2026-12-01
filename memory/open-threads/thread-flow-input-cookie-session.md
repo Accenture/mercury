@@ -6,4 +6,4 @@
   an identical one. Lesson: a module note that calls something deferred goes stale when the deferral lands elsewhere;
   check the note against the code before writing it into a guide. origin: 2026-11-24-050812.
   → serves: vision-mercury
-  <!-- id: flow-input-cookie-session | created: 2026-11-24 | last_used: 2026-11-24 | uses: 1 | tier: working | origin: 2026-11-24-050812 -->
+  <!-- id: flow-input-cookie-session | created: 2026-11-24 | last_used: 2026-11-24 | uses: 1 | tier: archive-candidate | origin: 2026-11-24-050812 -->

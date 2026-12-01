@@ -6,4 +6,4 @@
   (#433). Lesson: a new flag of an entry is read through `parse_flag`, never by matching `ConfigValue::Bool` - a
   `${...}` reference always resolves to text. origin: 2026-11-30-065731.
   → serves: vision-mercury
-  <!-- id: rest-yaml-flag-text-true | created: 2026-11-29 | last_used: 2026-11-29 | uses: 1 | tier: working | origin: 2026-11-30-065731 -->
+  <!-- id: rest-yaml-flag-text-true | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: working | origin: 2026-11-30-065731 -->

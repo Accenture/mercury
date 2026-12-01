@@ -21,4 +21,4 @@
     repository's #680. The maintainer ratified the 404 for a switch that is off: the `#[optional_service]` shape
     stands.** Left: the merge.
   → serves: vision-mercury
-  <!-- id: hot-deploy-graph-sets | created: 2026-11-24 | last_used: 2026-11-24 | uses: 1 | tier: working | origin: 2026-11-25-023528 -->
+  <!-- id: hot-deploy-graph-sets | created: 2026-11-24 | last_used: 2026-11-25 | uses: 2 | tier: working | origin: 2026-11-25-023528 -->
