@@ -64,6 +64,18 @@
     },
     {
       "types": [
+        "Mapper"
+      ],
+      "alias": "logged",
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "fetcher.header.request -> output.body.request_headers"
+        ]
+      }
+    },
+    {
+      "types": [
         "End"
       ],
       "alias": "end",
@@ -83,6 +95,16 @@
     },
     {
       "source": "fetcher",
+      "relations": [
+        {
+          "type": "logged",
+          "properties": {}
+        }
+      ],
+      "target": "logged"
+    },
+    {
+      "source": "logged",
       "relations": [
         {
           "type": "done",

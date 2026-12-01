@@ -6366,3 +6366,45 @@ The twin of the Java change (mercury-composable #702), on the maintainer's rulin
   bundle is not involved.
 - **Not changed.** The API fetcher's `log-request-headers` feature, which copies a request's headers into the
   graph's state under the node's name: it is the feature's purpose, and the tutorial presents it as a template.
+
+## Increment 227 — The request-header log of the API fetcher shows an `Authorization` header as `***` (2026-12-01)
+
+The twin of the Java change (mercury-composable #703), on the maintainer's ruling of the same day: Increment 226
+left this feature as it was and put the question.
+
+- **The feature.** `log-request-headers` (`crates/knowledge-graph/src/features.rs`, the twin of the Java engine's
+  `LogRequestHeaders`) is one of the two built-in fetch features. It runs before a provider's call and copies the
+  request's headers into the fetcher node's `header.request` section of the graph's state.
+- **Why it matters.** Its purpose, in the maintainer's words, is to show that the auth feature inserted the
+  `Authorization` header. Declared after such a feature - tutorial 6 lists it after the `oauth2-bearer`
+  placeholder, which an installation implements to insert its bearer token - it copied the token as well, and any
+  later node can read the section. The negative control shows it: against the feature as it was, the mapper node of
+  the test graph returned `Bearer fetcher` in the graph's response.
+- **The ruling.** A switch in the application's configuration was considered and set aside: a call that needs the
+  token gets it where the fetcher does, from the auth feature on its own provider, so no case needs the value in
+  the state. Leaving the header out was set aside too, because the log would no longer show that the header was
+  inserted. The log keeps the header's name and saves `***` as its value.
+- **The change.** The name is compared without regard to case, and the entry keeps the name as the auth feature
+  wrote it (`Authorization: ***`). The request is sent unchanged, every other header is logged as before, and a
+  request without the header gets no entry for it.
+- **The principle, in the maintainer's words.** "Saving credentials in a state machine is not the issue but
+  leaking it in application log is. This patch is a best effort to avoid this." The application's developer, a
+  person or an AI assistant, handles a credential by design, and the pages give the facts for that decision. One of
+  them was read from the code for this increment: for each call the fetcher logs the method and the target URL at
+  INFO and annotates the trace with it, and the URL carries the path and the query string - so a credential in a
+  `query.` or `path_parameter.` target is written to the log and to the trace record, and one in a `header.` target
+  is not. The Java engine's HTTP client also writes every request and response in full at DEBUG; this engine's has
+  no such line.
+- **The tests.** Three unit tests in `features.rs`: the three spellings of the name, a request without the header,
+  no request. In `tests/graph_runtime.rs` the `rust-auth` graph gains a mapper node that copies the section to the
+  output, and the scenario checks that the provider received `Bearer fetcher` while the section holds `***` and no
+  entry holds the token. The masking test and the scenario failed against the feature as it was.
+- **Pages.** *Credentials - security by design*, a new part of the skills reference's API fetcher section; one
+  item of the AI agent guide's checklist; the command reference, in three places, and its catalog
+  `minigraph-commands.json`; the `#[fetch_feature]` notes of the macros reference; the help pages of the API
+  fetcher, the data dictionary and tutorial 6, mirrored from the Java repository with the rebuilt bundle (one chunk
+  and the entry page, the chunk differing from the one before this increment by the help text alone); one claim in
+  the registry, pinned to the unit test (69 claims); CHANGELOG Unreleased Security 2.
+- **Not changed.** `log-response-headers`, which copies the headers of a provider's answer. The rule covers the
+  `Authorization` header alone: a credential that an installation's feature puts into another header is copied as
+  before.

@@ -222,6 +222,13 @@ engines):
 >       quotes text for you ([the dialect](skills-reference.md#math-dialect)). Quotes make a string, not a text
 >       comparison: two strings that are both canonical numbers still compare as numbers (`'100.5' >= '99.5'` is
 >       true), while a zero-padded code such as `'007'` compares as text.
+> - [ ] **A credential is handled by design.** One in the graph's state is not the issue - the caller's
+>       `Authorization` header is already there, as `input.header.authorization` - and one in the application log
+>       is. Send it in a `header.` target, never in `query.` or `path_parameter.`: the fetcher logs each call's
+>       URL. Map it to `output.` or to `model.` only on purpose: the first returns it to the caller, the second
+>       is saved by a graph that suspends. Never log a request, a header or an input that carries one in a
+>       composable function or a fetch feature. `log-request-headers` shows an `Authorization` header as `***`,
+>       a best effort for that one header ([credentials](skills-reference.md#credentials)).
 > - [ ] A `$` source is an **RFC 9535** JSONPath query, used only as a data mapping's source: no Jayway forms
 >       (`in`, `=~`, `.length()`), and no JSONPath inside a `{reference}`
 >       ([JSON Path](../event-script/syntax.md#json-path)).

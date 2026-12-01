@@ -457,11 +457,16 @@ input[]={source} -> {target}
 - `input[]` **source**: a [constant](#constants), a Dictionary **parameter name** (bare), or a
   state-machine value (`model.*`). **Target**: `header.{name}`, `query.{name}`,
   `path_parameter.{name}`, `body.{key}` — or the whole `body` (e.g. to send a string or array as
-  the request body).
+  the request body). A credential goes in a `header.` target: the fetcher logs each call's URL,
+  path and query string included ([credentials](skills-reference.md#credentials)).
 - `feature[]` entries declare capabilities the calling fetcher must support (e.g. an auth
   mechanism). Built-ins: `log-request-headers` / `log-response-headers` — the fetcher logs the
-  request/response headers into its node's `header` section. An unsupported feature produces a
-  warning from `graph.api.fetcher` (a custom fetcher may enforce it).
+  request/response headers into its node's `header` section. The value of a request's
+  `authorization` header is logged as `***`: the log shows that an auth feature inserted the
+  header and never holds the credential. That is a best effort for this one header, and a feature
+  is optional: a provider gets one only by listing it, and a feature of your own may take a
+  built-in's place ([credentials](skills-reference.md#credentials)). An unsupported feature
+  produces a warning from `graph.api.fetcher` (a custom fetcher may enforce it).
 
 **Dictionary** — defines one data attribute retrievable through a Provider:
 
@@ -493,7 +498,7 @@ output[]=response.{path} -> result.{key}
   readable there, not just failures); response **headers** are captured on request with
   `feature[]=log-response-headers` on the Provider, landing at
   `{fetcher-node}.header.response.{name}` (request headers: `log-request-headers` →
-  `{fetcher-node}.header.request.{name}`).
+  `{fetcher-node}.header.request.{name}`, where an `authorization` header reads `***`).
 - **The fetcher never follows redirects** — one Provider call is exactly one HTTP request. A
   `3xx` answer is a non-failure: its status and body are captured like any other response and
   traversal proceeds (only ≥ 400 triggers [failure routing](#failure-routing)). To land on the

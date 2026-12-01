@@ -79,11 +79,17 @@ input[]={source} -> {target}
   parameter name (bare), or a state-machine value (model.*). Targets:
   header.{name}, query.{name}, path_parameter.{name}, body.{key} - or the
   whole "body" (e.g. to send a string or an array as the request body).
+  Send a credential in a header.{name} target: the fetcher logs each
+  call's URL, path and query string included.
 - feature[] entries declare capabilities the calling fetcher must support
   (e.g. an auth mechanism). Built-ins: log-request-headers and
   log-response-headers - the fetcher logs request/response headers into the
-  "header" section of its properties. graph.api.fetcher prints a warning
-  for a feature it does not support (a custom fetcher may enforce it).
+  "header" section of its properties. The value of a request's
+  authorization header is logged as `***`: the log shows that an auth
+  feature inserted the header and never holds the credential. That is a
+  best effort for this one header - see the notes of
+  'help graph-api-fetcher'. graph.api.fetcher prints a warning for a
+  feature it does not support (a custom fetcher may enforce it).
 
 GET example - a URL path placeholder filled from a dictionary parameter,
 plus a JSON accept header:
