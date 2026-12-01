@@ -53,6 +53,7 @@ references/test-reports/llm-helper-certification.md
 references/test-reports/minimalist-kafka-interop.md
 references/test-reports/otel-dynatrace-certification.md
 references/test-reports/progressive-rendering-interop.md
+references/test-reports/release-4-12-31-live-drive.md
 references/test-reports/streaming-return-route-cross-pod.md
 references/test-reports/streaming-return-route-polyglot.md
 references/test-reports/suspend-resume-interop.md
