@@ -330,6 +330,19 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    `url` requires). **Upgrade note:** none - a lockfile bump; an application that builds a Redis extension with its own
    lockfile updates `url` itself (`cargo update -p url`).
 
+3. **The Playground bundle is rebuilt with React Router 8.5.1 (Increment 224; the twin of mercury-composable #698).**
+   Three advisories reached the Playground webapp in the Java repository on 2026-12-01. It locked React Router 8.3.0
+   and compiled it into the bundle this repository deploys: GHSA-2rq8-3rm6-2w8f (high: a denial of service through
+   unbounded route-manifest path expansion while a server renders a document), GHSA-qhgm-jj2j-75wj (high: prototype
+   pollution through the vendored turbo-stream deserializer) and GHSA-mjj8-rxh9-q8f5 (medium: cross-site scripting
+   through the attributes of a meta refresh); 8.5.1 fixes all three. The first and the third are in the router's
+   server rendering, the second in its decoding of framework data. The Playground uses the client-side router alone,
+   defines no loader, fetches no route data and renders nothing on a server. The bundle here is the Java
+   repository's rebuild byte for byte: the router chunk, the index chunk that imports it and the entry page change,
+   every other file is the previous build, and the notices file names React Router 8.5.1. This repository holds no
+   lock file for the webapp, so no scanner reported it here; the bundle is what it ships.
+   **Upgrade note:** none.
+
 ### Documentation
 
 1. **The flow schema reference and the command reference follow the Java pages (Increment 210).** This repository's
