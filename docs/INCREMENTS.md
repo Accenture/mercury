@@ -6278,3 +6278,27 @@ without their notices.
 - **Not changed.** The engine's code: the file is static content like the chunks beside it, and `cargo package`
   lists it with the crate's other resources.
 
+## Increment 224 — The Playground bundle is rebuilt with React Router 8.5.1 (2026-12-01)
+
+The twin of the Java change (mercury-composable #698), on the maintainer's word, before the 4.12.31 release.
+
+- **The advisories.** On 2026-12-01 three advisories reached the Playground webapp in the Java repository, whose
+  lock file held React Router 8.3.0: GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj, both high, and
+  GHSA-mjj8-rxh9-q8f5, medium. 8.3.0 is in the range of all three and 8.5.1 in none. This repository has no lock
+  file for the webapp, so nothing was reported here; it deploys the bundle that webapp builds.
+- **What the Playground uses.** The client-side router alone: `BrowserRouter`, `Routes`, `Route`, `Navigate`,
+  `NavLink` and `useNavigate`. It defines no loader, fetches no route data and renders nothing on a server, and
+  the three advisories are in the router's server rendering and in its decoding of framework data.
+- **The change.** `npm run release:rust` in the Java webapp deployed its rebuild. `vendor-router-BRQpAp43.js`
+  and `index-OrligtV6.js` replace `vendor-router-0kPM4fIl.js` and `index-BuIypsdy.js`, `template/playground.html`
+  names them, and `THIRD-PARTY-LICENSES.md` names `react-router - 8.5.1`. Every other asset is unchanged, and so
+  are the 45 help pages. The eleven asset files and the entry page equal the Java repository's byte for byte. The
+  router's new dependency, `@remix-run/route-pattern`, is not compiled into the bundle, so the notices stay at 92
+  packages.
+- **Verification.** In the Java repository: the webapp's 504 tests, the engine module's 340 tests, and the
+  previous and the rebuilt bundle side by side in a Chromium browser - the two routes, the Tools menu's links and
+  their active state, back and forward, the fallback for an unknown route and *Send to JSON-Path* - with the same
+  result at every step. Here: the tests of `mercury-knowledge-graph`, which serve the entry page and read the
+  notices.
+- **Pages.** CHANGELOG Unreleased Security 3.
+- **Not changed.** The engine's code.
