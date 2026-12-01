@@ -13,7 +13,17 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 ---
 ## Unreleased
 
-Nothing yet. Each change merged to `main` after v4.12.31 is listed here; it moves under its release heading when the version is cut.
+Each change merged to `main` after v4.12.31 is listed here; it moves under its release heading when the version is cut.
+
+### Security
+
+1. **The tutorial mock `mock.account.details` no longer writes the `Authorization` header's value to the log
+   (Increment 226; the twin of the Java engine's change, mercury-composable #702).** The mock behind tutorial 6's data
+   provider (`POST /api/account/details`, registered with `app.env=dev` only) logged the request's parameters and the
+   header's value at INFO. The shipped tutorial sends no such header, but its help page tells an installation to
+   insert one in a pre-processing step, and a developer who tried that against the mock wrote the token into the
+   application log. The line now says whether the header is `present` or `absent`. **Upgrade note:** none - the mock
+   answers as before, and only the text of its log line changed.
 
 ---
 ## Version 4.12.31, 11/30/2026
