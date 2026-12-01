@@ -6336,9 +6336,13 @@ The twin of the Java example's change (mercury-composable #654 and #657), on the
   mapped. `tests/ask_person_unreachable.rs` is this repository's own: `person.ask` is mapped to a peer where
   nothing listens, so the engine itself fails to reach it, and for both graphs the hold stands, the decided run
   goes into the loop and ends with its staged answer - the three handlers, of which the Java tests reach the first.
-- **Not driven live.** The five graphs of Increment 205 ran live on this engine on 2026-11-18. The hold path and
-  `plan-assistant` ran live on the Java engine through both packs (mercury-composable
-  `docs/test-reports/ask-a-person-live-drive.md`); on this engine they are tested token-free.
+- **Driven live.** On 2026-12-01, on the maintainer's word, before the release: the seven AI graphs of the example
+  on the Java engine and on this engine, each through the Python pack and through the Node.js pack on Claude Haiku
+  4.5, with the packs' own applications on the person's side - the resume link and its page, `POST /ask/reply`, the
+  agent-question app's click and its React UI in a browser (`docs/test-reports/release-4-12-31-live-drive.md`).
+  Every scenario passed on both engines, and the two controls - `llm.chat` and `person.ask` mapped to a peer that
+  is not running - gave the same status and the same shape on both. Six readings, none of them in an engine; the
+  one an installation may meet is a pack's `stream: true` entry sending its response head with its first chunk.
 - **Pages.** The example's README and its graph README (the hold path, the `plan-assistant` section, the pack's
-  command, the link to the *Ask a Person* guide); CHANGELOG 4.12.31 Added 2 and the release's introduction, which
-  no longer names a part that is not here.
+  command, the link to the *Ask a Person* guide); the drive's report and its entry in the site's navigation;
+  CHANGELOG 4.12.31 Added 2 and the release's introduction, which no longer names a part that is not here.

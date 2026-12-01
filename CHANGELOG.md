@@ -71,16 +71,16 @@ carries its own note.
    down never fails the hold or the decided run. `plan-assistant` is the question shape: the model asks the owner
    through `ask_owner`, a catalog row marked `ask: true` with no route, and carries on with the answer as the
    call's result. The engine needed no change: the loop has held an ask row since Increment 198, and both models
-   compile as they are. **What was driven live, and what was not:** five graphs ran live on this engine through the
-   Python pack on Claude Haiku 4.5 (`docs/test-reports/agent-graphs-live-drive.md`, 2026-11-18), `order-assistant`
-   as it was before the hold path. The hold path and `plan-assistant` are tested token-free here -
-   `tests/agent_graphs.rs` with a stand-in for `person.ask`, the twin of the Java example's tests, and
-   `tests/ask_person_unreachable.rs` with the route mapped to a peer that is not running - and were driven live on
-   the Java engine through both packs (mercury-composable `docs/test-reports/ask-a-person-live-drive.md`), not on
-   this one. **Upgrade note:** none for the engine. A copy of the example's `order-assistant` that received
-   `decisions` or a `turn` with nothing waiting for the correlation id answered 400 for the missing question, or
-   started a conversation; it answers HTTP 410 now. Without the ask-person pack the two graphs run as before, and
-   the advice carries `notify_error`.
+   compile as they are. **Tested and driven:** `tests/agent_graphs.rs` runs the six graphs token-free with a
+   stand-in for `person.ask`, the twin of the Java example's tests, and `tests/ask_person_unreachable.rs` runs the
+   two graphs that ask a person with the route mapped to a peer that is not running. Five graphs were first driven
+   live on this engine on 2026-11-18 (`docs/test-reports/agent-graphs-live-drive.md`); before this release all of
+   them, with the hold path and `plan-assistant`, were driven live on both engines through both language packs on
+   Claude Haiku 4.5, the packs' own applications on the person's side
+   (`docs/test-reports/release-4-12-31-live-drive.md`). **Upgrade note:** none for the engine. A copy of the
+   example's `order-assistant` that received `decisions` or a `turn` with nothing waiting for the correlation id
+   answered 400 for the missing question, or started a conversation; it answers HTTP 410 now. Without the
+   ask-person pack the two graphs run as before, and the advice carries `notify_error`.
 
 3. **`f:addMonths`, `f:monthsBetween`, `f:addYears` and `f:yearsBetween` - calendar-month and calendar-year arithmetic
    beside `f:addDays` (Increment 210; the twin of the Java engine's plugins, mercury-composable #667, part of its issue
