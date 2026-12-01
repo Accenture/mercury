@@ -82,8 +82,11 @@ input[]={source} -> {target}
 - feature[] entries declare capabilities the calling fetcher must support
   (e.g. an auth mechanism). Built-ins: log-request-headers and
   log-response-headers - the fetcher logs request/response headers into the
-  "header" section of its properties. graph.api.fetcher prints a warning
-  for a feature it does not support (a custom fetcher may enforce it).
+  "header" section of its properties. The value of a request's
+  authorization header is logged as `***`: the log shows that an auth
+  feature inserted the header and never holds the credential.
+  graph.api.fetcher prints a warning for a feature it does not support (a
+  custom fetcher may enforce it).
 
 GET example - a URL path placeholder filled from a dictionary parameter,
 plus a JSON accept header:

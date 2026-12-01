@@ -122,8 +122,16 @@ pub fn get_feature(name: &str) -> Option<Arc<dyn FeatureRunner>> {
         .cloned()
 }
 
+/// The header whose value is a credential (a header name is case-insensitive).
+const AUTHORIZATION: &str = "authorization";
+/// What the request-header log saves in place of a credential.
+const MASKED: &str = "***";
+
 /// Java `LogRequestHeaders` (`log-request-headers`): saves outbound request
-/// headers into the state machine under `{node}.header.request.*`.
+/// headers into the state machine under `{node}.header.request.*`. The value
+/// of the `Authorization` header is a credential, and any later node can read
+/// the state and map it to the response: the log shows that the header is
+/// there, under the name the auth feature gave it, and never what it holds.
 #[fetch_feature("log-request-headers")]
 struct LogRequestHeaders;
 
@@ -141,9 +149,14 @@ impl FeatureRunner for LogRequestHeaders {
     ) {
         if let Some(request) = request {
             for (key, value) in request.headers() {
+                let logged = if key.eq_ignore_ascii_case(AUTHORIZATION) {
+                    MASKED
+                } else {
+                    value.as_str()
+                };
                 let _ = state.set_element(
                     &format!("{node_name}.header.request.{key}"),
-                    Value::from(value.as_str()),
+                    Value::from(logged),
                 );
             }
         }
@@ -175,5 +188,67 @@ impl FeatureRunner for LogResponseHeaders {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NODE: &str = "fetcher";
+    const ACCEPT: &str = "fetcher.header.request.accept";
+    const JSON: &str = "application/json";
+    // the test's token is no credential
+    const TOKEN: &str = "Bearer demo-token";
+
+    /// What the request-header log writes for one request.
+    fn logged(request: &mut AsyncHttpRequest) -> MultiLevelMap {
+        let mut state = MultiLevelMap::new();
+        LogRequestHeaders.execute(Some(request), None, &mut state, NODE);
+        state
+    }
+
+    #[test]
+    fn the_authorization_header_is_logged_by_name_with_its_value_masked() {
+        assert!(LogRequestHeaders.run_before());
+        // a header name is case-insensitive, and the request keeps the name as the auth
+        // feature wrote it
+        for name in ["Authorization", "authorization", "AUTHORIZATION"] {
+            let mut request = AsyncHttpRequest::new()
+                .set_header("accept", JSON)
+                .set_header(name, TOKEN);
+            let state = logged(&mut request);
+            assert_eq!(
+                Some(Value::from("***")),
+                state.get_element(&format!("{NODE}.header.request.{name}")),
+                "{name}"
+            );
+            assert_eq!(Some(Value::from(JSON)), state.get_element(ACCEPT));
+            let all = format!("{:?}", state.to_value());
+            assert!(!all.contains("demo-token"), "{name}: {all}");
+            // the request is sent as the auth feature left it
+            assert_eq!(Some(TOKEN), request.header(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_request_without_the_header_logs_no_entry_for_it() {
+        let mut request = AsyncHttpRequest::new().set_header("accept", JSON);
+        let state = logged(&mut request);
+        assert_eq!(Some(Value::from(JSON)), state.get_element(ACCEPT));
+        let Some(Value::Map(entries)) = state.get_element("fetcher.header.request") else {
+            panic!(
+                "the header.request section is a map: {:?}",
+                state.to_value()
+            );
+        };
+        assert_eq!(1, entries.len(), "{entries:?}");
+    }
+
+    #[test]
+    fn nothing_is_logged_without_a_request() {
+        let mut state = MultiLevelMap::new();
+        LogRequestHeaders.execute(None, None, &mut state, NODE);
+        assert!(state.is_empty());
     }
 }

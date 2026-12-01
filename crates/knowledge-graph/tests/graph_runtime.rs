@@ -1125,6 +1125,26 @@ async fn activated_hello_graphs_match_java_semantics(platform: &Platform) {
     assert_eq!(200, reply.status(), "rust-auth failed: {:?}", reply.body());
     let mm = body_map(&reply);
     assert_eq!(Some(Value::from("Bearer fetcher")), mm.get_element("auth"));
+    // log-request-headers, declared after the auth feature, shows that the header was inserted
+    // and holds *** in place of its value: a mapper node copies the fetcher's header.request
+    // section to the output, and the token (the fetcher's node name) is not in it
+    assert_eq!(
+        Some(Value::from("***")),
+        mm.get_element("request_headers.Authorization")
+    );
+    assert_eq!(
+        Some(Value::from("application/json")),
+        mm.get_element("request_headers.accept")
+    );
+    assert_eq!(
+        Some(Value::from("application/json")),
+        mm.get_element("request_headers.content-type")
+    );
+    let logged = format!("{:?}", mm.get_element("request_headers"));
+    assert!(
+        !logged.contains("fetcher"),
+        "the request-header log must not hold the token: {logged}"
+    );
 
     // --- tutorial 113: the retry pattern (error-handler + clear-exception)
     let reply = run_graph(

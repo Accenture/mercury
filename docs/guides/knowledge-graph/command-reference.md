@@ -460,8 +460,10 @@ input[]={source} -> {target}
   the request body).
 - `feature[]` entries declare capabilities the calling fetcher must support (e.g. an auth
   mechanism). Built-ins: `log-request-headers` / `log-response-headers` — the fetcher logs the
-  request/response headers into its node's `header` section. An unsupported feature produces a
-  warning from `graph.api.fetcher` (a custom fetcher may enforce it).
+  request/response headers into its node's `header` section. The value of a request's
+  `authorization` header is logged as `***`: the log shows that an auth feature inserted the
+  header and never holds the credential. An unsupported feature produces a warning from
+  `graph.api.fetcher` (a custom fetcher may enforce it).
 
 **Dictionary** — defines one data attribute retrievable through a Provider:
 
@@ -493,7 +495,7 @@ output[]=response.{path} -> result.{key}
   readable there, not just failures); response **headers** are captured on request with
   `feature[]=log-response-headers` on the Provider, landing at
   `{fetcher-node}.header.response.{name}` (request headers: `log-request-headers` →
-  `{fetcher-node}.header.request.{name}`).
+  `{fetcher-node}.header.request.{name}`, where an `authorization` header reads `***`).
 - **The fetcher never follows redirects** — one Provider call is exactly one HTTP request. A
   `3xx` answer is a non-failure: its status and body are captured like any other response and
   traversal proceeds (only ≥ 400 triggers [failure routing](#failure-routing)). To land on the

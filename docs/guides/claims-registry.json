@@ -691,6 +691,16 @@
       "quote": "write its selector inside quotes",
       "test": "crates/knowledge-graph::graph_runtime::text_value_statements_match_java_semantics",
       "since": "4.12.31+"
+    },
+    {
+      "id": "fetcher-request-header-log-masks-authorization",
+      "claim": "The log-request-headers feature saves *** in place of the value of a request's authorization header, under the header's own name whatever its case; the request is sent as the auth feature left it.",
+      "pages": [
+        "docs/guides/knowledge-graph/command-reference.md"
+      ],
+      "quote": "the log shows that an auth feature inserted the header and never holds the credential",
+      "test": "crates/knowledge-graph::features::the_authorization_header_is_logged_by_name_with_its_value_masked",
+      "since": "4.12.32+"
     }
   ]
 }

@@ -24,6 +24,16 @@ Each change merged to `main` after v4.12.31 is listed here; it moves under its r
    insert one in a pre-processing step, and a developer who tried that against the mock wrote the token into the
    application log. The line now says whether the header is `present` or `absent`. **Upgrade note:** none - the mock
    answers as before, and only the text of its log line changed.
+2. **The API fetcher's `log-request-headers` feature saves `***` in place of an `Authorization` header's value
+   (Increment 227; the twin of the Java engine's change, mercury-composable #703).** The feature copies the headers
+   of a provider's request into the fetcher node's `header.request` section, to show what a pre-processing feature
+   inserted. Declared after an auth feature - tutorial 6 lists it after the `oauth2-bearer` placeholder - it copied
+   the bearer token too, and any later node can read that section: in a test, a mapper node returned the token in the
+   graph's response. The section now lists the header under the name the auth feature gave it, whatever its case,
+   with `***` as its value. The request is sent unchanged, and every other header is logged as before. Three help
+   pages, the command reference and the Playground bundle say so. **Upgrade note:** a graph that reads
+   `{node}.header.request.authorization` gets `***`. A call that needs the token declares the installation's auth
+   feature on its own provider; the log is not a source of it.
 
 ---
 ## Version 4.12.31, 11/30/2026

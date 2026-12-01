@@ -197,8 +197,10 @@ Notes
 - Provider feature[] flags declare capabilities this fetcher must support.
   Built-ins: log-request-headers and log-response-headers - the fetcher
   logs request/response headers into the "header" section of its
-  properties. An unsupported feature produces a warning (a custom fetcher
-  may enforce it).
+  properties. The value of a request's authorization header is logged as
+  `***`: the log shows that an auth feature inserted the header and never
+  holds the credential. An unsupported feature produces a warning (a custom
+  fetcher may enforce it).
 - Keep chains minimalist: fetchers can be chained to make multiple API
   calls, but an overly complex chain means slow performance. Take only the
   minimal set of data your application requires - don't abuse the

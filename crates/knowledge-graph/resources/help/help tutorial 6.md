@@ -101,6 +101,11 @@ required, and insert the "authorization" header in a pre-processing step of the 
 API Fetcher. The log-request-headers and log-response-headers features can serve as
 templates for implementing your own pre-processing and post-processing features.
 
+Once "oauth2-bearer" is implemented, the log-request-headers feature declared after it
+shows that the header was inserted: the "header.request" section of the fetcher node
+lists the header by name and holds `***` in place of its value, so the bearer token
+never enters the graph's state.
+
 ```
 create node account-details-provider
 with type Provider

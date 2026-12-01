@@ -790,7 +790,7 @@
         "body.{key}",
         "body (whole request body)"
       ],
-      "feature": "capability flags the calling fetcher must support; built-ins log-request-headers / log-response-headers log the HTTP headers into the fetcher node's 'header' section",
+      "feature": "capability flags the calling fetcher must support; built-ins log-request-headers / log-response-headers log the HTTP headers into the fetcher node's 'header' section, where the value of a request's authorization header reads *** (the credential is never logged)",
       "example": "create node mdm-profile\nwith type Provider\nwith properties\npurpose=MDM profile endpoint\nurl=http://127.0.0.1:${rest.server.port:8080}/api/mdm/profile/{id}\nmethod=GET\ninput[]=text(application/json) -> header.accept\ninput[]=person_id -> path_parameter.id"
     },
     "Dictionary": {
