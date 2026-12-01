@@ -199,8 +199,20 @@ Notes
   logs request/response headers into the "header" section of its
   properties. The value of a request's authorization header is logged as
   `***`: the log shows that an auth feature inserted the header and never
-  holds the credential. An unsupported feature produces a warning (a custom
-  fetcher may enforce it).
+  holds the credential. That is a best effort for this one header. A
+  feature is optional: a provider gets one only by listing it, and a
+  feature of your own may take a built-in's place. An unsupported feature
+  produces a warning (a custom fetcher may enforce it).
+- Credentials are a design decision of your application. A credential in
+  the graph's state is not the issue: the caller's headers arrive as
+  input.header.*, an Authorization header among them. A credential in the
+  application log is. The fetcher logs each call's method and URL, path
+  and query string included, and never the request's headers or body - so
+  send a credential in a header.{name} target, never in query.{name} or
+  path_parameter.{name}. Never log a request, a header or an input that
+  carries one in a function or a feature of your own. An output. mapping
+  returns its value to the caller, and a graph that suspends saves its
+  model. namespace to the state store.
 - Keep chains minimalist: fetchers can be chained to make multiple API
   calls, but an overly complex chain means slow performance. Take only the
   minimal set of data your application requires - don't abuse the

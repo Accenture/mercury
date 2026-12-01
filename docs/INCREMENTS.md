@@ -6387,13 +6387,23 @@ left this feature as it was and put the question.
 - **The change.** The name is compared without regard to case, and the entry keeps the name as the auth feature
   wrote it (`Authorization: ***`). The request is sent unchanged, every other header is logged as before, and a
   request without the header gets no entry for it.
+- **The principle, in the maintainer's words.** "Saving credentials in a state machine is not the issue but
+  leaking it in application log is. This patch is a best effort to avoid this." The application's developer, a
+  person or an AI assistant, handles a credential by design, and the pages give the facts for that decision. One of
+  them was read from the code for this increment: for each call the fetcher logs the method and the target URL at
+  INFO and annotates the trace with it, and the URL carries the path and the query string - so a credential in a
+  `query.` or `path_parameter.` target is written to the log and to the trace record, and one in a `header.` target
+  is not. The Java engine's HTTP client also writes every request and response in full at DEBUG; this engine's has
+  no such line.
 - **The tests.** Three unit tests in `features.rs`: the three spellings of the name, a request without the header,
   no request. In `tests/graph_runtime.rs` the `rust-auth` graph gains a mapper node that copies the section to the
   output, and the scenario checks that the provider received `Bearer fetcher` while the section holds `***` and no
   entry holds the token. The masking test and the scenario failed against the feature as it was.
-- **Pages.** The command reference, in two places, and its catalog `minigraph-commands.json`; the help pages of
-  the API fetcher, the data dictionary and tutorial 6, mirrored from the Java repository with the rebuilt bundle
-  (one chunk and the entry page, the chunk differing from the previous one by the help text alone); one claim in
+- **Pages.** *Credentials - security by design*, a new part of the skills reference's API fetcher section; one
+  item of the AI agent guide's checklist; the command reference, in three places, and its catalog
+  `minigraph-commands.json`; the `#[fetch_feature]` notes of the macros reference; the help pages of the API
+  fetcher, the data dictionary and tutorial 6, mirrored from the Java repository with the rebuilt bundle (one chunk
+  and the entry page, the chunk differing from the one before this increment by the help text alone); one claim in
   the registry, pinned to the unit test (69 claims); CHANGELOG Unreleased Security 2.
 - **Not changed.** `log-response-headers`, which copies the headers of a provider's answer. The rule covers the
   `Authorization` header alone: a credential that an installation's feature puts into another header is copied as

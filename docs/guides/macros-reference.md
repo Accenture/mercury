@@ -339,6 +339,12 @@ declarations, like Java's `@FetchFeature` classes. A duplicate feature name warn
 registration wins; an explicit `features::register()` call wins over a declarative entry
 because it runs later and replaces.
 
+A feature is optional by design: a provider gets one only by listing it in its `feature`
+property, and the two built-in features are demonstrations - give a feature of your own its
+own name. A feature reads and writes the request and the graph's state, so it handles a
+credential by design: it inserts the credential into a header and never writes it to the
+application log ([Credentials](knowledge-graph/skills-reference.md#credentials)).
+
 ## `auto_start_main!()`
 
 The Java `AutoStart.main(args)` one-liner: generates the application's entire `fn main()`.

@@ -32,6 +32,12 @@
 //! classes. A stacked `#[optional_service("condition")]` marker gates a
 //! declared feature on application configuration (Java `@OptionalService`,
 //! evaluated at boot).
+//!
+//! Credentials are handled by design. A credential in the state machine is
+//! not the issue and a credential in the application log is: a feature never
+//! logs a request, a header or a value that carries one. The request-header
+//! log saves `***` in place of an `Authorization` header's value, a best
+//! effort for that one header.
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};

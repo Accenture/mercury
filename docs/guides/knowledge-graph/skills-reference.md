@@ -598,6 +598,36 @@ after the 408. When the target is another Mercury application, its ingress honor
 `x-ttl` over the endpoint's configured timeout — the caller's deadline propagates end-to-end.
 Details and gotchas: [`graph.task`](#task).
 
+### Credentials — security by design {#credentials}
+
+How a credential is handled is a design decision of the application. The developer who takes it -
+a person or an AI assistant - needs to know where a value can go:
+
+- **A credential in a graph's state is not the issue.** The state lives in memory for the length
+  of the run and may well hold one: the caller's headers arrive as `input.header.*`, an
+  `Authorization` header among them, and a pre-processing feature or a function may hand a token
+  to a later step.
+- **A credential in the application log is the issue.** Two things write there, and the next two
+  items name them.
+- **The fetcher logs each call's URL.** At INFO it writes the method, the target URL with its path
+  and its query string, and the names of the parameters. It annotates the trace with the same URL,
+  so the URL is also in the trace record and, where telemetry forwarding is on, at the telemetry
+  backend. The request's headers and body are never in those lines. A credential therefore travels
+  in a `header.` target, never in a `query.` or `path_parameter.` one.
+- **Your own code logs what you tell it to.** A composable function or a fetch feature that logs
+  its request, its headers or its input writes whatever they carry.
+- **Two more ways out of a run** deserve the same thought: an `output.` mapping returns its value
+  to the caller, and [`graph.suspend`](#suspend) saves the `model.` namespace to the state store.
+- **`log-request-headers` masks one header, as a best effort.** It records a provider's request
+  headers at `{node}.header.request.{name}`, to show what a pre-processing feature inserted, and
+  saves `***` in place of the value of an `Authorization` header. It knows that header and no
+  other: a credential in a header of another name is recorded as it is.
+- **A fetch feature is optional.** A provider gets one only by listing it in `feature[]`; a
+  feature declared with a stacked `#[optional_service("condition")]` is loaded only where its
+  condition holds; and the two built-in header features are demonstrations - leave them out, or
+  put a `FeatureRunner` of your own in their place, under its own name, that records what your
+  security rules allow ([`#[fetch_feature]`](../macros-reference.md)).
+
 ## graph.extension {#extension}
 
 Delegates to another **graph model** or an **Event Script flow**, so you can compose larger
