@@ -92,12 +92,15 @@ impl ComposableFunction for AccountDetails {
         _instance: usize,
     ) -> Result<EventEnvelope, AppError> {
         let request: JsonValue = input.body_as()?;
+        // the header's value is a credential: the log says whether it arrived, never what it holds
+        let authorization = if request["headers"]["authorization"].is_null() {
+            "absent"
+        } else {
+            "present"
+        };
         log::info!(
-            "Got request parameters {} and Authorization='{}'",
-            request["body"],
-            request["headers"]["authorization"]
-                .as_str()
-                .unwrap_or_default()
+            "Got request parameters {} - Authorization header {authorization}",
+            request["body"]
         );
         let account_id = request["body"]["account_id"].as_str().map(str::to_string);
         let (Some(account_id), true) = (account_id, request["method"] == "POST") else {

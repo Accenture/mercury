@@ -6346,3 +6346,23 @@ The twin of the Java example's change (mercury-composable #654 and #657), on the
 - **Pages.** The example's README and its graph README (the hold path, the `plan-assistant` section, the pack's
   command, the link to the *Ask a Person* guide); the drive's report and its entry in the site's navigation;
   CHANGELOG 4.12.31 Added 2 and the release's introduction, which no longer names a part that is not here.
+
+## Increment 226 — The tutorial mock logs whether an `Authorization` header arrived, never its value (2026-12-01)
+
+The twin of the Java change (mercury-composable #702), on the maintainer's ruling: after the 4.12.31 tag.
+
+- **The line.** `mock.account.details` (`crates/knowledge-graph/src/mock.rs`, the twin of the Java engine's
+  `AccountDetails`, registered with `app.env=dev` only) is the mock behind tutorial 6's data provider. It logged
+  `Got request parameters ... and Authorization='...'` at INFO, with the header's value.
+- **Why it matters.** The shipped tutorial sends no `Authorization` header, but its help page tells an installation
+  to insert one in a pre-processing step of the API fetcher. A developer who tried that against the mock wrote the
+  token into the application log.
+- **How it was found.** On 2026-12-01 a test script of the release's live drive echoed a throwaway credential, and
+  the maintainer asked whether the echo was in the engine. It was not; a search of both engines' sources for a log
+  or error text that carries a credential found this one line.
+- **The change.** The line reads `Got request parameters ... - Authorization header present`, or `absent`. The
+  mock's answers are unchanged.
+- **Pages.** CHANGELOG Unreleased Security 1. No help page, guide or test quotes the old line, so the Playground
+  bundle is not involved.
+- **Not changed.** The API fetcher's `log-request-headers` feature, which copies a request's headers into the
+  graph's state under the node's name: it is the feature's purpose, and the tutorial presents it as a template.
