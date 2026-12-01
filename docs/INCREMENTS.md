@@ -6302,3 +6302,47 @@ The twin of the Java change (mercury-composable #698), on the maintainer's word,
   notices.
 - **Pages.** CHANGELOG Unreleased Security 3.
 - **Not changed.** The engine's code.
+
+## Increment 225 — The Playground example tells a person about a wait, and `plan-assistant` asks the owner (2026-12-01)
+
+The twin of the Java example's change (mercury-composable #654 and #657), on the maintainer's word, inside the
+4.12.31 release: a milestone release, so the two Playground examples ship the same graphs.
+
+- **The lag.** Increment 205 took the Java example's five agent graphs as they stood on 2026-11-18. A day later the
+  Java `order-assistant` gained the hold path of RFC-0014, and the Java example a sixth graph, `plan-assistant`.
+  The 4.12.31 preparation found this example one model behind and one graph short.
+- **The models.** `order-assistant.json` and `plan-assistant.json` are the Java example's files, copied and not
+  edited; with them the seven JSON models of `resources/graph/` equal the Java example's byte for byte.
+  `graphs.yaml` lists `plan-assistant`, and the peer map gains `person.ask` (`ask.peer.host`, `ask.peer.port`,
+  default 8091, the port of both packs' `extensions/ask-person`).
+- **What the hold path does.** On an approval the graph calls `person.ask` (`notify`) before the `advise`
+  checkpoint, with the graph's name and description, the correlation id, the turn, the waiting calls and the
+  suspension's `ttl`; the advice carries the `link`, `expires_at` and what was `delivered`. Only a fresh approval
+  notifies: a re-advice re-stages the advice. The resume node's fresh path has a `gate`: a request with decisions,
+  or with a turn, and nothing waiting is answered `nothing-waiting` with HTTP 410 and never starts a conversation.
+  A decided run sends an advice before the loop reruns (`acknowledge`) and the outcome after it (`report-answer`,
+  `report-stop`); a decision the loop refuses tells the person again with the reason (`notify-again`). Each call
+  has its handler (`notify-failed`, `ack-failed`, `report-failed`), so a pack that is down never fails the hold or
+  the decided run. `plan-assistant` is the question shape on the same path: one catalog row, `ask_owner`, marked
+  `ask: true` with no route, `kind: question`, and the owner's answer as the call's result.
+- **The engine.** No change. The loop has held a row marked `ask: true` since Increment 198, `graph.task` has sent
+  the graph's id and the node's name since Increment 204, and the gate compiles both models as they are.
+- **The tests.** `tests/common/agent_doubles.rs` gains the stand-in for `person.ask`, the twin of the Java
+  `MockAskPerson` (the message checked, recorded with the task node's graph context, a ticket, the link and the
+  expiry for a wait, `delivered` alone for an advice, a switch that makes it answer 503), and the planning
+  assistant's script. `tests/agent_graphs.rs` gains the hold-path cases of the Java `OrderAssistantTest` and the
+  scenario of `PlanAssistantTest`; the negative control, the same run without the stand-in, stops at the first
+  call with `task 'person.ask' does not exist`, the refusal both engines give for a route that is neither local nor
+  mapped. `tests/ask_person_unreachable.rs` is this repository's own: `person.ask` is mapped to a peer where
+  nothing listens, so the engine itself fails to reach it, and for both graphs the hold stands, the decided run
+  goes into the loop and ends with its staged answer - the three handlers, of which the Java tests reach the first.
+- **Driven live.** On 2026-12-01, on the maintainer's word, before the release: the seven AI graphs of the example
+  on the Java engine and on this engine, each through the Python pack and through the Node.js pack on Claude Haiku
+  4.5, with the packs' own applications on the person's side - the resume link and its page, `POST /ask/reply`, the
+  agent-question app's click and its React UI in a browser (`docs/test-reports/release-4-12-31-live-drive.md`).
+  Every scenario passed on both engines, and the two controls - `llm.chat` and `person.ask` mapped to a peer that
+  is not running - gave the same status and the same shape on both. Six readings, none of them in an engine; the
+  one an installation may meet is a pack's `stream: true` entry sending its response head with its first chunk.
+- **Pages.** The example's README and its graph README (the hold path, the `plan-assistant` section, the pack's
+  command, the link to the *Ask a Person* guide); the drive's report and its entry in the site's navigation;
+  CHANGELOG 4.12.31 Added 2 and the release's introduction, which no longer names a part that is not here.

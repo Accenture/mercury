@@ -13,7 +13,7 @@ categories = ["asynchronous"]
 name = "event_script"
 
 [dependencies]
-mercury-platform-core = { version = "4.12.30", path = "../platform-core" }
+mercury-platform-core = { version = "4.12.31", path = "../platform-core" }
 async-trait = "0.1"
 log = "0.4"
 # --- increment E-2: data-mapping engine ---
@@ -31,7 +31,7 @@ base64 = "0.22"
 # (the ZoneId.systemDefault() analog); tzdb-bundle-always keeps a copy of the database for a
 # container without /usr/share/zoneinfo, the system's copy winning where it exists
 jiff = { version = "1", features = ["tzdb-bundle-always"] }
-mercury-event-script-macros = { version = "4.12.30", path = "../event-script-macros" }
+mercury-event-script-macros = { version = "4.12.31", path = "../event-script-macros" }
 uuid = { version = "1", features = ["v4"] }
 # RFC-0001 / ADR-0025: exact decimal arithmetic for the f:decimal* plugins and the DECIMAL statement
 bigdecimal = "0.4"

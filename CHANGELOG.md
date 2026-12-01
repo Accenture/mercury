@@ -13,7 +13,36 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 ---
 ## Unreleased
 
-Each change merged to `main` after v4.12.30 is listed here; it moves under its release heading when the version is cut.
+Nothing yet. Each change merged to `main` after v4.12.31 is listed here; it moves under its release heading when the version is cut.
+
+---
+## Version 4.12.31, 11/30/2026
+
+The lock-step twin of Java 4.12.31: it carries the changes of that release that the two engines share, and its own.
+**`graph.math` and the fan-out:** a `DECIMAL` result has a precision limit (Changed 1), a text value in a number
+expression is one number (Fixed 6), a `COMPUTE` with a ternary computes its branch's value (Fixed 7), four date plugins
+count in calendar months and years (Added 3), and a failing element of a `for_each` fan-out always fails its node
+(Fixed 2). **Hot deployment:** a certified graph set is deployed to a running engine and removed by name, behind two
+switches that are off by default, and a task node may name its function's provider (Added 4, Documentation 4).
+**Agents:** `graph.task` carries the graph's id and the node's name to the function it calls (Added 1), and the
+Playground example runs the Java example's six agent graphs, two of which tell a person about a wait (Added 2).
+**This engine's own:** a flow reads the request's cookies and session values (Fixed 1), `redis.timeout.ms` is the one
+deadline of a Redis command (Fixed 4 and 5), a `rest.yaml` flag written as the text `true` is on (Fixed 8), an error
+body names its `target` once and a missing reply reads `Timeout for N ms` (Fixed 3), jiff replaces chrono (Changed 3),
+and two advisories are closed in the lockfile (Security 1 and 2). The Playground bundle carries the license notices of
+the packages compiled into it (Fixed 9) and is rebuilt with React Router 8.5.1, which closes three advisories published
+while this release was prepared (Security 3), and the guides recommend YAML 1.2.2 for every YAML file
+(Documentation 6). Three parts of the Java release have no counterpart here: its Spring Boot 4.2.0 round, its
+mini-scheduler change, and the license statements of its poms and jars.
+
+**Upgrade notes - READ:** a `DECIMAL` result with more than 6 decimal places is rounded to 6 unless its node sets
+`precision` (Changed 1); a graph that computed with text that is not one number fails at that statement (Fixed 6), and
+one that read the result of a `COMPUTE` ternary as a boolean reads a number (Fixed 7); a `for_each` node reports a
+failing element that a later success could mask before (Fixed 2); a `rest.yaml` entry that wrote `tracing` or `stream`
+as the text `true` has the flag on (Fixed 8); a Redis command slower than 500 ms and within `redis.timeout.ms`
+succeeds, and the texts of a timeout changed (Fixed 3, 4 and 5); a runtime argument that held a literal `${...}` is
+resolved (Changed 2); a mapping of the whole `input.cookie` or `input.session` answers a map (Fixed 1). Each entry
+carries its own note.
 
 ### Added
 
@@ -25,15 +54,33 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    audit store (mercury-python #59, mercury-nodejs #126). `llm_run_platform.rs` pins the copy onto the turns,
    `graph_runtime.rs` reads the two headers back in the demo task. **Upgrade note:** none.
 
-2. **The Playground example ships the Java example's five agent graphs and drives them live (Increment 205).**
-   `order-assistant`, `diagram-assistant`, `site-notes`, `document-ingest` and `document-query` in
-   `examples/minigraph-playground/resources/graph/` are the Java Playground's models unchanged, compiled by this engine
-   as they are; the example gains the order book's three tools (`src/order_book.rs`), `diagram.render` in front of the
-   pack's MCP-bound `mermaid.render` with the image stored out of band (`src/diagram.rs`), the `agent-loop` crate as a
-   dependency so `llm.run` registers, the peer map's `mermaid.render` and twelve built-in tool routes, the watched-run
-   entry `POST /api/stream/graph/{graph_id}`, the synthetic corpus and the token-free end-to-end test
-   `tests/agent_graphs.rs`. Driven live through the Python pack on Claude Haiku 4.5
-   (`docs/test-reports/agent-graphs-live-drive.md`).
+2. **The Playground example ships the Java example's six agent graphs, and two of them tell a person about a wait
+   (Increments 205 and 225).** `order-assistant`, `plan-assistant`, `diagram-assistant`, `site-notes`,
+   `document-ingest` and `document-query` in `examples/minigraph-playground/resources/graph/` are the Java
+   Playground's models of this release byte for byte, compiled by this engine as they are. The example gains the
+   order book's three tools (`src/order_book.rs`), `diagram.render` in front of the pack's MCP-bound
+   `mermaid.render` with the image stored out of band (`src/diagram.rs`), the `agent-loop` crate as a dependency so
+   `llm.run` registers, the peer map's `mermaid.render`, twelve built-in tool routes and `person.ask`, the
+   watched-run entry `POST /api/stream/graph/{graph_id}`, the synthetic corpus and the token-free end-to-end test
+   `tests/agent_graphs.rs`. **The hold path (RFC-0014; the twin of mercury-composable #654 and #657):**
+   `order-assistant` calls `person.ask`, a function of a language pack's `extensions/ask-person`, before it
+   suspends, and its advice carries the resume link, the expiry and what was delivered; a re-advice never tells the
+   channels again; a request with decisions, or with a turn, that finds nothing waiting is answered
+   `nothing-waiting` with HTTP 410 and never starts a conversation; a decided run sends an acknowledgement and then
+   the outcome as advices; a decision the loop refuses tells the person again, with the reason; and a pack that is
+   down never fails the hold or the decided run. `plan-assistant` is the question shape: the model asks the owner
+   through `ask_owner`, a catalog row marked `ask: true` with no route, and carries on with the answer as the
+   call's result. The engine needed no change: the loop has held an ask row since Increment 198, and both models
+   compile as they are. **Tested and driven:** `tests/agent_graphs.rs` runs the six graphs token-free with a
+   stand-in for `person.ask`, the twin of the Java example's tests, and `tests/ask_person_unreachable.rs` runs the
+   two graphs that ask a person with the route mapped to a peer that is not running. Five graphs were first driven
+   live on this engine on 2026-11-18 (`docs/test-reports/agent-graphs-live-drive.md`); before this release all of
+   them, with the hold path and `plan-assistant`, were driven live on both engines through both language packs on
+   Claude Haiku 4.5, the packs' own applications on the person's side
+   (`docs/test-reports/release-4-12-31-live-drive.md`). **Upgrade note:** none for the engine. A copy of the
+   example's `order-assistant` that received `decisions` or a `turn` with nothing waiting for the correlation id
+   answered 400 for the missing question, or started a conversation; it answers HTTP 410 now. Without the
+   ask-person pack the two graphs run as before, and the advice carries `notify_error`.
 
 3. **`f:addMonths`, `f:monthsBetween`, `f:addYears` and `f:yearsBetween` - calendar-month and calendar-year arithmetic
    beside `f:addDays` (Increment 210; the twin of the Java engine's plugins, mercury-composable #667, part of its issue
@@ -153,6 +200,10 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    to v7 and `rustsec/audit-check` is pinned to the commit that declares the Node 24 runtime, since GitHub's runners
    have retired Node 20 for actions and Node 24 is the newest runtime an action can declare. **Upgrade note:** none -
    documentation and CI only; no script changes behaviour.
+
+6. **The copyright line of `LICENSE` names Accenture Technology, the holder every source header names.** It said
+   Accenture. Accenture is the organization and Accenture Technology its technology arm; the five repositories of
+   the Mercury family changed the line together. **Upgrade note:** none.
 
 ### Fixed
 
@@ -330,8 +381,8 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    `url` requires). **Upgrade note:** none - a lockfile bump; an application that builds a Redis extension with its own
    lockfile updates `url` itself (`cargo update -p url`).
 
-3. **The Playground bundle is rebuilt with React Router 8.5.1 (Increment 224; the twin of mercury-composable #698).**
-   Three advisories reached the Playground webapp in the Java repository on 2026-12-01. It locked React Router 8.3.0
+3. **The Playground bundle is rebuilt with React Router 8.5.1 (Increment 224; the twin of mercury-composable
+   #698).** Three advisories reached the Playground webapp in the Java repository on 2026-12-01. It locked React Router 8.3.0
    and compiled it into the bundle this repository deploys: GHSA-2rq8-3rm6-2w8f (high: a denial of service through
    unbounded route-manifest path expansion while a server renders a document), GHSA-qhgm-jj2j-75wj (high: prototype
    pollution through the vendored turbo-stream deserializer) and GHSA-mjj8-rxh9-q8f5 (medium: cross-site scripting
@@ -411,6 +462,10 @@ Each change merged to `main` after v4.12.30 is listed here; it moves under its r
    agent guide's pre-write checklist, the flow catalog's invariants, the REST automation guide and `llms.txt`
    carry the rule, so that an AI assistant meets it before it writes a file. No reader changes. **Upgrade
    note:** none - documentation.
+
+7. **The README says where the legacy Java versions are.** This repository held the Java Mercury, 1.x to 3.x,
+   before it became the home of the Rust version. Its release branches are gone; each of those releases is a tag
+   and a GitHub release, `v1.12.8` to `v3.0.19`, and the README's note names that range. **Upgrade note:** none.
 
 ---
 ## Version 4.12.30, 11/5/2026

@@ -15,17 +15,26 @@
 //
 
 //! The agent demo graphs of the Playground, end to end and token-free - the Rust twin of the Java
-//! example's `OrderAssistantTest`, `DiagramAssistantTest` and `AgentToolsGraphsTest`. The model
-//! turns are scripted (`tests/common/agent_doubles.rs`), the tool routes and the Mermaid binding's
-//! route resolve to stand-ins with the real tools' shapes and refusals, and the Redis of the
-//! suspended runs is the RESP2 double of `tests/common/redis_double.rs`; the loop (`llm.run`), the
-//! catalogs, the graphs' decisions, the suspension of a supervised write and the example's own
-//! functions (the order book, `diagram.render`) are the real ones.
+//! example's `OrderAssistantTest`, `PlanAssistantTest`, `DiagramAssistantTest` and
+//! `AgentToolsGraphsTest`. The model turns are scripted (`tests/common/agent_doubles.rs`), the tool
+//! routes, the Mermaid binding's route and `person.ask` resolve to stand-ins with the real
+//! functions' shapes and refusals, and the Redis of the suspended runs is the RESP2 double of
+//! `tests/common/redis_double.rs`; the loop (`llm.run`), the catalogs, the graphs' decisions, the
+//! suspension of a call that waits and the example's own functions (the order book,
+//! `diagram.render`) are the real ones.
 //!
 //! - `order-assistant`: two reads, one write that waits for a supervisor through suspend and
 //!   resume; a resume without decisions re-advises, a bad decision is refused by name and the
 //!   transaction kept, a refusal reaches the model as the call's error, a second refund is the
-//!   order book's 409; a watched run streams the loop's events before the result;
+//!   order book's 409; a watched run streams the loop's events before the result. The hold path
+//!   tells a person (RFC-0014): the advice carries the resume link `person.ask` issued, a re-advice
+//!   never tells the channels again, a decision or a re-advice that finds nothing waiting is a 410
+//!   and never a conversation, the decided run acknowledges and reports, a refused decision tells
+//!   the person again with the reason, and a channel that is down never fails the hold;
+//! - `plan-assistant`: the question shape of RFC-0014 - the model drafts the plans and asks the
+//!   owner through `ask_owner`, a catalog row marked `ask: true` with no route; the call waits like
+//!   a marked write, the owner is told with `kind: question`, and the answer comes back into the
+//!   same conversation as the call's result;
 //! - `diagram-assistant`: the one tool reaches `diagram.render`, which calls the binding's route
 //!   and stores the image out of band, so the model reports a reference;
 //! - `site-notes`: a crawl of a documentation section, then a write of the notes that waits for a
@@ -53,10 +62,11 @@ mod agent_doubles;
 #[path = "common/redis_double.rs"]
 mod redis_double;
 
-use agent_doubles::{at, field, map, text_of, SECTION};
+use agent_doubles::{at, field, map, text_of, CHANNEL, REPLY_URL, SECTION};
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 const ORDER_ASSISTANT: &str = "order-assistant";
+const PLAN_ASSISTANT: &str = "plan-assistant";
 const DIAGRAM_ASSISTANT: &str = "diagram-assistant";
 const SITE_NOTES: &str = "site-notes";
 const DOCUMENT_INGEST: &str = "document-ingest";
@@ -238,6 +248,100 @@ fn question(text: &str) -> Value {
     map(vec![("question", Value::from(text))])
 }
 
+fn task(text: &str) -> Value {
+    map(vec![("task", Value::from(text))])
+}
+
+/// The texts of a list (the options of a question).
+fn strings(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(items) => items.iter().map(s).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The kinds of the messages `person.ask` took for one transaction, in order.
+fn kinds_told(cid: &str) -> Vec<String> {
+    agent_doubles::messages_for(cid)
+        .iter()
+        .map(|message| s(at(message, &["kind"])))
+        .collect()
+}
+
+/// Run 1's advice also carries what `person.ask` issued, and the channel got the message with
+/// the waiting call.
+fn assert_notified(advice: &Value, cid: &str) {
+    let link = s(at(advice, &["link"]));
+    assert!(link.starts_with(&format!("{REPLY_URL}/ask/t-")), "{link}");
+    assert!(!at(advice, &["expires_at"]).is_nil(), "{advice:?}");
+    assert_eq!(CHANNEL, s(at(advice, &["delivered", "0", "route"])));
+    assert_eq!(Some(true), at(advice, &["delivered", "0", "ok"]).as_bool());
+    let messages = agent_doubles::messages_for(cid);
+    assert_eq!(1, messages.len(), "{messages:?}");
+    let message = &messages[0];
+    assert_eq!(APPROVAL, s(at(message, &["kind"])));
+    assert_eq!(ORDER_ASSISTANT, s(at(message, &["graph_id"])));
+    assert_eq!(
+        ORDER_ASSISTANT,
+        s(at(message, &["x-graph-id"])),
+        "the task node's graph context names the graph"
+    );
+    assert_eq!("notify", s(at(message, &["x-node"])));
+    assert_eq!(
+        "assist",
+        s(at(message, &["node"])),
+        "the loop node that waits"
+    );
+    assert_eq!(2, int(at(message, &["turn"])));
+    assert_eq!("2d", s(at(message, &["ttl"])), "the suspend node's own ttl");
+    assert!(s(at(message, &["description"])).contains("refund"));
+    assert!(s(at(message, &["summary"])).contains("supervisor"));
+    assert_eq!(
+        "issue_refund",
+        s(at(message, &["calls", "0", "name"])),
+        "the approval block as the loop returned it"
+    );
+}
+
+/// What the channels heard, in order: the wait; the acknowledgement of the decision the loop then
+/// refused, and - because it was refused - the wait again with the error and a fresh ticket; the
+/// acknowledgement of the approval; the outcome.
+fn assert_acknowledged_and_reported(cid: &str, outcome: &str) {
+    let messages = agent_doubles::messages_for(cid);
+    assert_eq!(
+        vec![APPROVAL, "advice", APPROVAL, "advice", "advice"],
+        kinds_told(cid),
+        "{messages:?}"
+    );
+    let acknowledged = &messages[1];
+    assert_eq!("decide", s(at(acknowledged, &["node"])));
+    assert!(
+        s(at(acknowledged, &["summary"])).contains("received"),
+        "{acknowledged:?}"
+    );
+    assert!(
+        at(acknowledged, &["calls"]).is_nil(),
+        "an advice carries no calls"
+    );
+    let again = &messages[2];
+    assert_eq!("notify-again", s(at(again, &["x-node"])));
+    assert!(
+        s(at(again, &["summary"])).contains("not a call waiting for approval"),
+        "the refusal's reason reaches the person: {again:?}"
+    );
+    assert_eq!(
+        "issue_refund",
+        s(at(again, &["calls", "0", "name"])),
+        "the same call still waits"
+    );
+    let reported = &messages[4];
+    assert_eq!("respond", s(at(reported, &["node"])));
+    assert!(
+        s(at(reported, &["details"])).contains(outcome),
+        "{reported:?}"
+    );
+}
+
 fn event_names(lines: &[String]) -> Vec<String> {
     lines
         .iter()
@@ -374,8 +478,10 @@ async fn order_assistant(h: &Harness) {
     assert_eq!(vec!["ok", "ok"], each(&advice, "answered", "status"));
     let call_id = s(at(&advice, &["calls", "0", "id"]));
     assert!(!call_id.is_empty());
+    assert_notified(&advice, &lost);
 
-    // a resume without decisions keeps waiting and re-advises
+    // a resume without decisions keeps waiting and re-advises - the link persists, and the channels
+    // are not told again
     let again = body_of(
         &h.run_graph(
             ORDER_ASSISTANT,
@@ -391,6 +497,16 @@ async fn order_assistant(h: &Harness) {
         call_id,
         s(at(&again, &["calls", "0", "id"])),
         "the same call still waits"
+    );
+    assert_eq!(
+        s(at(&advice, &["link"])),
+        s(at(&again, &["link"])),
+        "the link persists in the model"
+    );
+    assert_eq!(
+        1,
+        agent_doubles::messages_for(&lost).len(),
+        "a re-advice never tells the channels again"
     );
 
     // decisions for another turn than the one that waits are not applied
@@ -447,6 +563,7 @@ async fn order_assistant(h: &Harness) {
     );
     assert_eq!(vec!["issue_refund"], each(&answer, "calls", "name"));
     assert_eq!(vec!["ok"], each(&answer, "calls", "status"), "{answer:?}");
+    assert_acknowledged_and_reported(&lost, "refund RF-");
 
     // a second transaction for the same order: the write fails with 409 and the model reads the error
     let second = cid();
@@ -526,6 +643,79 @@ async fn order_assistant(h: &Harness) {
         "{answer:?}"
     );
 
+    // a decision with nothing waiting is refused without a conversation: the gate answers 410
+    let late = cid();
+    let response = h
+        .run_graph(
+            ORDER_ASSISTANT,
+            &late,
+            decisions(2, vec![decision("toolu_late", true, "too late")]),
+        )
+        .await;
+    assert_eq!(410, response.status(), "{:?}", response.body());
+    let body = body_of(&response);
+    assert_eq!("nothing-waiting", s(at(&body, &["type"])), "{body:?}");
+    assert_eq!("fresh", s(at(&body, &["run"])));
+    assert_eq!(late, s(at(&body, &["cid"])));
+    assert!(
+        agent_doubles::messages_for(&late).is_empty(),
+        "no channel is told and no conversation is started"
+    );
+
+    // so is a re-advice with nothing waiting: the pack's reply page re-advises a dead wait with the
+    // ticket's turn and no decisions
+    let dead = cid();
+    let response = h
+        .run_graph(ORDER_ASSISTANT, &dead, map(vec![("turn", Value::from(2))]))
+        .await;
+    assert_eq!(410, response.status(), "{:?}", response.body());
+    let body = body_of(&response);
+    assert_eq!("nothing-waiting", s(at(&body, &["type"])), "{body:?}");
+    assert_eq!("fresh", s(at(&body, &["run"])));
+    assert!(
+        agent_doubles::messages_for(&dead).is_empty(),
+        "no channel is told and no conversation is started"
+    );
+
+    // the hold stands when the person's channel is down: no link, and the advice still shows the
+    // waiting call
+    let unreachable = cid();
+    agent_doubles::set_ask_down(true);
+    let response = h
+        .run_graph(
+            ORDER_ASSISTANT,
+            &unreachable,
+            question("Order ORD-1004 is lost; please refund it."),
+        )
+        .await;
+    agent_doubles::set_ask_down(false);
+    let advice = body_of(&response);
+    assert_eq!(APPROVAL, s(at(&advice, &["type"])), "{advice:?}");
+    assert!(
+        at(&advice, &["link"]).is_nil(),
+        "no link when the pack is down: {advice:?}"
+    );
+    assert!(
+        s(at(&advice, &["notify_error"])).contains("down"),
+        "{advice:?}"
+    );
+    assert!(agent_doubles::messages_for(&unreachable).is_empty());
+    let waiting_id = s(at(&advice, &["calls", "0", "id"]));
+    // the channel is back: the refusal is acknowledged and the outcome reported
+    let answer = body_of(
+        &h.run_graph(
+            ORDER_ASSISTANT,
+            &unreachable,
+            decisions(
+                int(at(&advice, &["turn"])),
+                vec![decision(&waiting_id, false, "A replacement ships instead")],
+            ),
+        )
+        .await,
+    );
+    assert_eq!(ANSWER, s(at(&answer, &["type"])), "{answer:?}");
+    assert_eq!(vec!["advice", "advice"], kinds_told(&unreachable));
+
     // a watched run streams its progress events, then the result
     let watched = cid();
     let (status, lines) = h
@@ -584,6 +774,188 @@ async fn order_assistant(h: &Harness) {
         js(result, &["body", "message"]).contains("in_transit"),
         "{result}"
     );
+}
+
+async fn plan_assistant(h: &Harness) {
+    const MIGRATION: &str = "Ship the payment-service migration";
+    // a task is required
+    let rejected = h
+        .run_graph(
+            PLAN_ASSISTANT,
+            &cid(),
+            map(vec![("owner", Value::from("anonymous"))]),
+        )
+        .await;
+    assert_eq!(400, rejected.status(), "{:?}", rejected.body());
+    let rejected = body_of(&rejected);
+    assert_eq!("rejected", s(at(&rejected, &["type"])));
+    assert!(
+        s(at(&rejected, &["message"])).contains("task"),
+        "{rejected:?}"
+    );
+
+    // run 1: the model drafts the plans and asks - the ask row waits
+    let asked = cid();
+    let advice = body_of(&h.run_graph(PLAN_ASSISTANT, &asked, task(MIGRATION)).await);
+    assert_eq!(APPROVAL, s(at(&advice, &["type"])), "{advice:?}");
+    assert_eq!("fresh", s(at(&advice, &["run"])));
+    assert_eq!(
+        1,
+        int(at(&advice, &["turn"])),
+        "the question is asked on the first model turn"
+    );
+    assert!(s(at(&advice, &["message"])).contains("owner"), "{advice:?}");
+    assert_eq!(
+        vec!["ask_owner"],
+        each(&advice, "calls", "name"),
+        "{advice:?}"
+    );
+    let waiting = at(&advice, &["calls", "0"]);
+    assert_eq!(Some(true), at(waiting, &["ask"]).as_bool(), "an ask row");
+    assert!(at(waiting, &["route"]).is_nil(), "an ask row has no route");
+    assert_eq!(Some(true), at(waiting, &["wait"]).as_bool());
+    assert!(
+        s(at(waiting, &["input", "question"])).contains("payment-service migration"),
+        "{waiting:?}"
+    );
+    let options = strings(at(waiting, &["input", "options"]));
+    assert_eq!(3, options.len(), "{options:?}");
+    assert!(
+        s(at(&advice, &["link"])).starts_with(&format!("{REPLY_URL}/ask/t-")),
+        "{advice:?}"
+    );
+    let context = agent_doubles::last_graph_context();
+    assert_eq!(
+        Some(&PLAN_ASSISTANT.to_string()),
+        context.get("x-graph-id"),
+        "{context:?}"
+    );
+    assert_eq!(
+        Some(&"plan".to_string()),
+        context.get("x-node"),
+        "{context:?}"
+    );
+    // the owner is told of the question through person.ask
+    let told = agent_doubles::messages_for(&asked);
+    assert_eq!(1, told.len(), "{told:?}");
+    assert_eq!(
+        "question",
+        s(at(&told[0], &["kind"])),
+        "the kind of a wait on an ask row"
+    );
+    assert_eq!(PLAN_ASSISTANT, s(at(&told[0], &["graph_id"])));
+    assert_eq!("plan", s(at(&told[0], &["node"])));
+    assert_eq!("2d", s(at(&told[0], &["ttl"])));
+    assert_eq!(
+        Some(true),
+        at(&told[0], &["calls", "0", "ask"]).as_bool(),
+        "{told:?}"
+    );
+
+    // run 2: the owner answers - the answer is the ask call's result and the model writes the plan
+    let chosen = options[1].clone();
+    let question_id = s(at(waiting, &["id"]));
+    let answer = body_of(
+        &h.run_graph(
+            PLAN_ASSISTANT,
+            &asked,
+            decisions(
+                1,
+                vec![map(vec![
+                    ("id", Value::from(question_id.as_str())),
+                    ("answer", Value::from(chosen.as_str())),
+                ])],
+            ),
+        )
+        .await,
+    );
+    assert_eq!(ANSWER, s(at(&answer, &["type"])), "{answer:?}");
+    assert_eq!("resume", s(at(&answer, &["run"])));
+    assert_eq!(2, int(at(&answer, &["turn"])));
+    let text = s(at(&answer, &["message"]));
+    assert!(
+        text.contains(&format!("the owner chose {chosen}")) && text.contains("Steps:"),
+        "{text}"
+    );
+    assert_eq!(
+        vec!["ask_owner"],
+        each(&answer, "calls", "name"),
+        "{answer:?}"
+    );
+    assert_eq!(
+        vec!["answered"],
+        each(&answer, "calls", "status"),
+        "{answer:?}"
+    );
+    assert_eq!(
+        vec!["question", "advice", "advice"],
+        kinds_told(&asked),
+        "the question, the acknowledgement, the outcome"
+    );
+    let reported = &agent_doubles::messages_for(&asked)[2];
+    assert_eq!("respond", s(at(reported, &["node"])));
+    assert!(
+        s(at(reported, &["details"])).contains(&chosen),
+        "{reported:?}"
+    );
+
+    // a resume without an answer asks again without telling the channels
+    let thinking = cid();
+    let advice = body_of(
+        &h.run_graph(PLAN_ASSISTANT, &thinking, task("Rotate the signing keys"))
+            .await,
+    );
+    assert_eq!(APPROVAL, s(at(&advice, &["type"])), "{advice:?}");
+    let again = body_of(
+        &h.run_graph(
+            PLAN_ASSISTANT,
+            &thinking,
+            map(vec![("note", Value::from("still thinking"))]),
+        )
+        .await,
+    );
+    assert_eq!(APPROVAL, s(at(&again, &["type"])), "{again:?}");
+    assert_eq!("resume", s(at(&again, &["run"])));
+    assert_eq!(
+        s(at(&advice, &["link"])),
+        s(at(&again, &["link"])),
+        "the same link, kept in the model"
+    );
+    assert_eq!(
+        1,
+        agent_doubles::messages_for(&thinking).len(),
+        "a re-advice never tells the channels again"
+    );
+
+    // an answer with nothing waiting is refused
+    let late = cid();
+    let response = h
+        .run_graph(
+            PLAN_ASSISTANT,
+            &late,
+            decisions(
+                1,
+                vec![map(vec![
+                    ("id", Value::from("toolu_late")),
+                    ("answer", Value::from("A")),
+                ])],
+            ),
+        )
+        .await;
+    assert_eq!(410, response.status(), "{:?}", response.body());
+    assert_eq!("nothing-waiting", s(at(&body_of(&response), &["type"])));
+    assert!(agent_doubles::messages_for(&late).is_empty());
+
+    // and so is a re-advice with nothing waiting
+    let dead = cid();
+    let response = h
+        .run_graph(PLAN_ASSISTANT, &dead, map(vec![("turn", Value::from(1))]))
+        .await;
+    assert_eq!(410, response.status(), "{:?}", response.body());
+    let body = body_of(&response);
+    assert_eq!("nothing-waiting", s(at(&body, &["type"])), "{body:?}");
+    assert_eq!("fresh", s(at(&body, &["run"])));
+    assert!(agent_doubles::messages_for(&dead).is_empty());
 }
 
 async fn diagram_assistant(h: &Harness) {
@@ -1134,6 +1506,7 @@ async fn agent_demo_graphs() {
     let graphs = knowledge_graph::graphs::get_all_graphs();
     for graph in [
         ORDER_ASSISTANT,
+        PLAN_ASSISTANT,
         DIAGRAM_ASSISTANT,
         SITE_NOTES,
         DOCUMENT_INGEST,
@@ -1152,9 +1525,10 @@ async fn agent_demo_graphs() {
         store,
     };
     order_assistant(&harness).await;
+    plan_assistant(&harness).await;
     diagram_assistant(&harness).await;
     site_notes(&harness).await;
     document_ingest(&harness).await;
     document_query(&harness).await;
-    log::info!("the five agent demo graphs ran end to end, token-free");
+    log::info!("the six agent demo graphs ran end to end, token-free");
 }

@@ -15,22 +15,26 @@
 //
 
 //! Scripted stand-ins for the routes the agent demo graphs reach - the twins of the Java example's
-//! `MockLlmChat`, `MockAgentTools` and `MockDiagramRender`, so the graphs run in the test scope
-//! without tokens, credentials, a network, a pack or a graph database.
+//! `MockLlmChat`, `MockAgentTools`, `MockDiagramRender` and `MockAskPerson`, so the graphs run in
+//! the test scope without tokens, credentials, a network, a pack or a graph database.
 //!
 //! In production `llm.chat` resolves to the LLM helper app of a language pack, the tool routes to
-//! the pack's `extensions/agent-tools` and `mermaid.render` to the pack's MCP binding, each through
-//! declarative Event-over-HTTP; here the same route names resolve to these functions - the
-//! route-decoupling contract is what makes an LLM node, a tool and an MCP-bound route testable by
-//! configuration. The scripted model serves two contracts: a plain chat (the support-triage graph)
-//! and a loop turn (a request with `tools`), following the loop contract of RFC-0011 section 3.2 -
-//! `tool_use` with the calls, or `done` with the text, a conversation reference and a turn count
-//! the next turn must echo, a 409 when it does not - and plays a careful assistant: it looks the
-//! order up and checks the shipment, proposes a refund only for a lost shipment, drafts and
-//! validates a diagram, crawls a section and writes the notes, extracts a document's facts into one
-//! idempotent ingest, and answers a question from the graph with the sources.
+//! the pack's `extensions/agent-tools`, `mermaid.render` to the pack's MCP binding and `person.ask`
+//! to the pack's `extensions/ask-person`, each through declarative Event-over-HTTP; here the same
+//! route names resolve to these functions - the route-decoupling contract is what makes an LLM
+//! node, a tool, an MCP-bound route and a call to a person testable by configuration. The scripted
+//! model serves two contracts: a plain chat (the support-triage graph) and a loop turn (a request
+//! with `tools`), following the loop contract of RFC-0011 section 3.2 - `tool_use` with the calls,
+//! or `done` with the text, a conversation reference and a turn count the next turn must echo, a
+//! 409 when it does not - and plays a careful assistant: it looks the order up and checks the
+//! shipment, proposes a refund only for a lost shipment, drafts and validates a diagram, crawls a
+//! section and writes the notes, extracts a document's facts into one idempotent ingest, answers a
+//! question from the graph with the sources, and drafts the plans for a task, asks the owner
+//! through the ask row (RFC-0014) and writes the plan for the option the owner picked.
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use platform_core::{AppError, ComposableFunction, EventEnvelope, Platform};
@@ -53,6 +57,10 @@ pub const TOOL_ROUTES: [&str; 7] = [
     "graph.schema",
     "graph.query",
 ];
+/// The base of the resume links the `person.ask` stand-in issues.
+pub const REPLY_URL: &str = "https://ask.example.test";
+/// The one channel the `person.ask` stand-in reports a delivery to.
+pub const CHANNEL: &str = "agent.question.inbox";
 
 const DIAGRAM_CODE: &str =
     "flowchart TD\n  A[Request] --> B{Review}\n  B -->|approve| C[Approved]\n  B -->|reject| D[Rejected]";
@@ -68,6 +76,13 @@ const EXTRACT_CALL: &str = "g1";
 const INGEST_CALL: &str = "g2";
 const SCHEMA_CALL: &str = "q1";
 const QUERY_CALL: &str = "q2";
+const ASK_CALL: &str = "p1";
+const ASK_TOOL: &str = "ask_owner";
+const PLANS: [&str; 3] = [
+    "A: one release behind a feature flag",
+    "B: two releases, the data migration first",
+    "C: a canary in one region before the rest",
+];
 
 // ---- MsgPack value helpers ----
 
@@ -155,6 +170,7 @@ enum Kind {
     Notes,
     Ingest,
     Query,
+    Plan,
 }
 
 #[derive(Default)]
@@ -195,6 +211,9 @@ struct Conversation {
     shipment_error: Option<String>,
     refund: Option<Value>,
     refund_error: Option<String>,
+    task: Option<String>,
+    answer: Option<Value>,
+    answer_error: Option<String>,
 }
 
 fn conversations() -> &'static Mutex<HashMap<String, Conversation>> {
@@ -312,6 +331,8 @@ fn loop_turn(body: &Value) -> Result<Value, AppError> {
             Kind::Ingest
         } else if has_tool(tools, "graph_query") {
             Kind::Query
+        } else if has_tool(tools, ASK_TOOL) {
+            Kind::Plan
         } else if has_tool(tools, "render_diagram") {
             Kind::Diagram
         } else {
@@ -324,6 +345,7 @@ fn loop_turn(body: &Value) -> Result<Value, AppError> {
             Kind::Notes => later_notes_turn(conversation, &mut reply),
             Kind::Ingest => later_ingest_turn(conversation, &mut reply),
             Kind::Query => later_query_turn(conversation, &mut reply),
+            Kind::Plan => later_plan_turn(conversation, &mut reply),
             Kind::Order => later_turn(conversation, &mut reply),
         }
     }
@@ -435,6 +457,28 @@ fn first_turn(
         Kind::Query => {
             conversation.topic = Some(prompt.to_string());
             calls(reply, vec![call(SCHEMA_CALL, "graph_schema", map(vec![]))]);
+        }
+        Kind::Plan => {
+            // the planning assistant drafts the options and asks the owner - the ask row waits like
+            // a marked write
+            conversation.task = Some(prompt.to_string());
+            calls(
+                reply,
+                vec![call(
+                    ASK_CALL,
+                    ASK_TOOL,
+                    map(vec![
+                        (
+                            "question",
+                            Value::from(format!("Which plan should '{prompt}' follow?")),
+                        ),
+                        (
+                            "options",
+                            Value::Array(PLANS.iter().map(|plan| Value::from(*plan)).collect()),
+                        ),
+                    ]),
+                )],
+            );
         }
         Kind::Diagram => {
             // the diagram assistant drafts the code and validates it before answering
@@ -785,6 +829,28 @@ fn extraction(conversation: &mut Conversation) -> Value {
     ])
 }
 
+/// The planning assistant: the owner's answer is the ask call's result, and the plan follows the
+/// option picked.
+fn later_plan_turn(conversation: &mut Conversation, reply: &mut Vec<(&'static str, Value)>) {
+    if let Some(error) = &conversation.answer_error {
+        done(
+            reply,
+            format!("The owner did not answer: {error}. I will wait for the decision."),
+        );
+    } else {
+        done(
+            reply,
+            format!(
+                "Plan for '{}' - the owner chose {}. Steps: 1. agree the cut-over window with the team; \
+                 2. prepare the rollback; 3. ship as chosen; 4. watch the error budget for a day; \
+                 5. close the task.",
+                conversation.task.clone().unwrap_or_default(),
+                text_of(conversation.answer.as_ref())
+            ),
+        );
+    }
+}
+
 fn later_diagram_turn(conversation: &mut Conversation, reply: &mut Vec<(&'static str, Value)>) {
     if let Some(error) = &conversation.render_error {
         done(reply, format!("I could not validate the diagram: {error}."));
@@ -858,6 +924,13 @@ fn remember(conversation: &mut Conversation, results: &[Value]) {
             SCHEMA_CALL => {
                 conversation.schema = output;
                 conversation.schema_error = error;
+            }
+            ASK_CALL => {
+                // the owner's answer is the call's result as given: a text, not a map
+                conversation.answer = field(result, "output")
+                    .filter(|value| !value.is_nil())
+                    .cloned();
+                conversation.answer_error = error;
             }
             QUERY_CALL => {
                 conversation.rows =
@@ -1323,9 +1396,149 @@ impl ComposableFunction for MermaidDouble {
     }
 }
 
-/// Register every stand-in on the platform: the scripted model, the seven tool routes and the
-/// Mermaid binding's route - private functions, reached locally like the pack's would be over
-/// Event-over-HTTP.
+// ---- the stand-in for person.ask ----
+
+/// The route `person.ask`, the main flow of RFC-0014 served by a language pack's ask-person
+/// extension - the twin of the Java example's `MockAskPerson`. It checks the message a hold path
+/// sends - the kind, the graph's name and description, the correlation id and the summary, and for
+/// a wait the turn, the waiting calls and the suspension's ttl - records it with the graph context
+/// the task node sends, and answers as the extension does: a ticket, the resume link and the expiry
+/// for a wait, and what was delivered; `delivered` alone for an advice. [`set_ask_down`] makes it
+/// fail like a pack that is not running, so the graphs' handlers are exercised: the hold stands
+/// without a link, and a resumed run goes on.
+pub struct AskPersonDouble;
+
+static ASK_DOWN: AtomicBool = AtomicBool::new(false);
+static TICKETS: AtomicU64 = AtomicU64::new(0);
+
+fn asked() -> &'static Mutex<Vec<Value>> {
+    static MESSAGES: OnceLock<Mutex<Vec<Value>>> = OnceLock::new();
+    MESSAGES.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// The messages `person.ask` took for one transaction, in order, each with the `x-graph-id` and
+/// `x-node` headers it arrived with.
+pub fn messages_for(correlation_id: &str) -> Vec<Value> {
+    asked()
+        .lock()
+        .expect("messages")
+        .iter()
+        .filter(|message| {
+            field(message, "correlation_id").and_then(Value::as_str) == Some(correlation_id)
+        })
+        .cloned()
+        .collect()
+}
+
+/// `true` makes `person.ask` fail with a 503, as a pack that is down would.
+pub fn set_ask_down(down: bool) {
+    ASK_DOWN.store(down, Ordering::SeqCst);
+}
+
+/// A suspension's ttl in seconds: a whole number, or a number with a unit (`ms`, `s`, `m`, `h`, `d`).
+fn ttl_seconds(ttl: Option<&Value>) -> Result<u64, AppError> {
+    const SHAPE: &str = "ttl must be a duration such as 30m, 12h or 2d (seconds, s, m, h, d) > 0";
+    static DURATION: OnceLock<Regex> = OnceLock::new();
+    let text = match ttl {
+        Some(Value::String(text)) => text.as_str().map(|text| text.trim().to_string()),
+        Some(Value::Integer(number)) => number.as_i64().map(|number| number.to_string()),
+        Some(Value::F64(number)) => Some((*number as i64).to_string()),
+        _ => None,
+    };
+    let text = text.ok_or_else(|| AppError::new(400, SHAPE))?;
+    let parts = regex(&DURATION, r"^(\d+)\s*(ms|s|m|h|d)?$")
+        .captures(&text)
+        .ok_or_else(|| AppError::new(400, SHAPE))?;
+    let unit: u64 = match parts.get(2).map(|unit| unit.as_str()) {
+        Some("ms") => 0,
+        Some("m") => 60,
+        Some("h") => 3600,
+        Some("d") => 86_400,
+        _ => 1,
+    };
+    let seconds = parts[1].parse::<u64>().unwrap_or(0).saturating_mul(unit);
+    if seconds == 0 {
+        return Err(AppError::new(400, SHAPE));
+    }
+    Ok(seconds)
+}
+
+#[async_trait]
+impl ComposableFunction for AskPersonDouble {
+    async fn handle_event(
+        &self,
+        headers: HashMap<String, String>,
+        input: EventEnvelope,
+        _instance: usize,
+    ) -> Result<EventEnvelope, AppError> {
+        if ASK_DOWN.load(Ordering::SeqCst) {
+            return Err(AppError::new(503, "person.ask is down"));
+        }
+        let body = input.body();
+        let kind = string(body, "kind").unwrap_or_default();
+        if !["approval", "question", "advice"].contains(&kind.as_str()) {
+            return Err(AppError::new(
+                400,
+                "kind must be one of approval, question, advice",
+            ));
+        }
+        for name in ["graph_id", "description", "correlation_id", "summary"] {
+            required_text(body, name)?;
+        }
+        let mut result = vec![(
+            "delivered",
+            Value::Array(vec![map(vec![
+                ("route", Value::from(CHANNEL)),
+                ("ok", Value::Boolean(true)),
+                ("status", Value::from(200)),
+            ])]),
+        )];
+        if kind != "advice" {
+            if !matches!(
+                field(body, "turn"),
+                Some(Value::Integer(_) | Value::F32(_) | Value::F64(_))
+            ) {
+                return Err(AppError::new(
+                    400,
+                    "turn is required for an approval or a question",
+                ));
+            }
+            if array(body, "calls").is_empty() {
+                return Err(AppError::new(
+                    400,
+                    "calls must be a non-empty list of the waiting calls, each with an id",
+                ));
+            }
+            let seconds = ttl_seconds(field(body, "ttl"))?;
+            let ticket = format!("t-{}", TICKETS.fetch_add(1, Ordering::SeqCst) + 1);
+            let expires = SystemTime::now() + Duration::from_secs(seconds);
+            result.push(("link", Value::from(format!("{REPLY_URL}/ask/{ticket}"))));
+            result.push(("ticket", Value::from(ticket)));
+            result.push((
+                "expires_at",
+                Value::from(platform_core::trace::iso8601_utc(expires)),
+            ));
+        } else if field(body, "calls").is_some() || field(body, "ttl").is_some() {
+            return Err(AppError::new(400, "an advice carries no calls and no ttl"));
+        }
+        let mut record = match body {
+            Value::Map(entries) => entries.clone(),
+            _ => Vec::new(),
+        };
+        for name in ["x-graph-id", "x-node"] {
+            let value = headers
+                .get(name)
+                .map_or(Value::Nil, |value| Value::from(value.as_str()));
+            record.push((Value::from(name), value));
+        }
+        asked().lock().expect("messages").push(Value::Map(record));
+        Ok(EventEnvelope::new().set_raw_body(map(result)))
+    }
+}
+
+/// Register every stand-in on the platform: the scripted model, the seven tool routes, the Mermaid
+/// binding's route and `person.ask` - private functions, reached locally like the pack's would be
+/// over Event-over-HTTP.
 pub fn register_doubles(platform: &Platform) {
     platform
         .register_private("llm.chat", Arc::new(ScriptedModel), 10)
@@ -1338,4 +1551,7 @@ pub fn register_doubles(platform: &Platform) {
     platform
         .register_private("mermaid.render", Arc::new(MermaidDouble), 10)
         .expect("mermaid.render");
+    platform
+        .register_private("person.ask", Arc::new(AskPersonDouble), 10)
+        .expect("person.ask");
 }
