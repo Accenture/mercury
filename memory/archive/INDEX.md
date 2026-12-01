@@ -142,3 +142,7 @@
 - confluent-client-parity-rust — The Schema Registry client follows the mechanisms of the Confluent client the Java engine… — faded — 2026-Q4.md
 - release-4-12-26 — Release v4.12.26 — SHIPPED 2026-10-26: the lock-step twin of Java 4.12.26, catching up fro… — completed thread swept (older than archive_window) — 2026-Q4.md
 - release-4-12-27 — Release v4.12.27 — SHIPPED 2026-10-30: the lock-step twin of Java 4.12.27 (the dead-letter… — completed thread swept (older than archive_window) — 2026-Q4.md
+- decimal-result-precision-limit-rust — A `DECIMAL` result carries at most a configured number of decimal places - the node's `pre… — faded — 2026-Q4.md
+- historical-releases-tags-and-pages-rust — The Java Mercury's releases v1.12.8 to v3.0.19 live here as tags and GitHub releases; thei… — faded — 2026-Q4.md
+- catch-up-java-4-12-29 — Catch up the Java engine's common features since 4.12.27, the mini-scheduler excepted (Eri… — faded — 2026-Q4.md
+- release-4-12-30 — Release v4.12.30 — SHIPPED 2026-11-05: the lock-step twin of Java 4.12.30, catching up fro… — faded — 2026-Q4.md

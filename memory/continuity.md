@@ -71,18 +71,17 @@
   facade, `Platform::keep_running`, `group.protocol=auto`; 12 crates. Origin 2026-09-22-010413.md.) Prior: v4.12.12
   (2026-09-21 — the catch-up release 4.12.7 → 4.12.12 in one step, PR #296 → `983e7550`, tag → `1ef183cb`; Increments 118–124.)
 - **last_enabled:** 2026-07-15
-- **last_review:** 2026-11-24 | through 2026-11-24-064252.md (ON COMMAND + CADENCE — 14 sessions since the 2026-11-13 review,
-  this log included: `refresh-metadata` refreshed 11 footers (8 before the review log, 3 after it), tier changes 8
-  (`conv-guides-follow-java-rust`, `date-month-year-plugins` and `conv-tests-remove-temp-files-rust` → active;
-  `decimal-result-precision-limit-rust`, `historical-releases-tags-and-pages-rust`, `playground-agent-graphs-twin`,
-  `catch-up-java-4-12-29` and `release-4-12-30` → archive-candidate);
-  archived 1 faded fact (`confluent-client-parity-rust`, 29 sessions) after step 6 found no commit on the registry
-  client and no mention of its subject in the window; KEPT `conv-tests-remove-temp-files-rust` (29) as a declaration
-  gap, its third: Increments 199 and 205 added test binaries that register `run_at_exit` and write under `temp_path`
-  without declaring it (2026-11-05-192553, 2026-11-18-105101); swept 2 completed threads (`release-4-12-26` 30,
-  `release-4-12-27` 27); reactivated 0, superseded 0; archive-verify pass; invariants not due (13 of 40 since
-  2026-11-13-032326); stalled threads none (one unchecked thread, `guides-alignment-with-java`, opened today);
-  contradictions none; Doc Gaps: none in the window; live facts 22 → 19. Smoke test not run.)
+- **last_review:** 2026-12-01 | through 2026-12-01-015307.md (CADENCE — 10 sessions since the 2026-11-24 review:
+  `refresh-metadata` refreshed 14 footers before the review log and 7 once it existed, tier changes 14; archived 2
+  faded facts (`decimal-result-precision-limit-rust`, 22 sessions, and `historical-releases-tags-and-pages-rust`, 25)
+  after step 6 found no use of either subject in the window's 71 commits and 20 logs; swept 2 completed threads
+  (`catch-up-java-4-12-29` 29, `release-4-12-30` 26); closed `hot-deploy-graph-sets` at the scan of the unchecked
+  threads, every item delivered (#425 merged, ADR-0038 decided in the Java repository); reactivated 0, superseded 0;
+  archive-verify pass; invariants not due (24 of 40 since 2026-11-13-032326); stalled threads none; contradictions
+  none; live facts 30 → 26. Smoke test not run.)
+  Prior: 2026-11-24 | through 2026-11-24-064252.md (ON COMMAND + CADENCE — refreshed 11 footers, tier changes 8;
+  archived 1 faded fact (`confluent-client-parity-rust`); KEPT `conv-tests-remove-temp-files-rust` as a declaration
+  gap, its third; swept 2 completed threads (`release-4-12-26`, `release-4-12-27`); live facts 22 → 19)
   Prior: 2026-11-13 | through 2026-11-13-023344.md (ON COMMAND + CADENCE — refreshed 6 footers, tier changes 6; archived 2
   faded facts; swept 1 thread (`reverify-invariants-20261024`); `webapp-single-source-java-repo` KEPT the same day as a
   declaration gap; live facts 18 → 15)
@@ -225,22 +224,6 @@ layers shipped; the two above have held through every re-verify.)*
   substance unchanged.)
   <!-- id: port-bottom-up-faithful | created: 2026-07-15 | last_used: 2026-08-30 | uses: 104 | tier: core | origin: 2026-07-15-215538.md -->
 
-- **A `DECIMAL` result carries at most a configured number of decimal places - the node's `precision`, else the
-  application's `big.decimal.precision` (default 6) - rounded HALF_UP beyond the limit and kept as computed within it
-  (Increment 202, 2026-11-17; the twin of mercury-composable #637 and its ADR-0034, which supersedes the Java ADR-0025's
-  "no application default"; the Java fact is `decimal-result-precision-limit`).** The field computes financial rules
-  from inputs of several sources, each with its own number of decimal places, so one rounding policy needed a `round()`
-  on every statement. The limit is a CAP, not a fixed scale: a result within it is unchanged and the limit never pads.
-  Applied once, at the statement's result in `skills::decimal` through `DecimalEvaluator::evaluate_with_limit`, never
-  inside the arithmetic; `evaluate` stays unbounded so the shared vectors are unchanged; `model_validator` rejects a
-  malformed node value at deploy with Java's message, `common::decimal_precision_default` a malformed application value
-  at the first statement. The node's limit is resolved once in `math` and threaded to the statement, so an EXECUTE'd
-  module takes the caller's. **How to apply:** a twin of a Java limit on a result goes at the same boundary (the
-  statement's result), reads the same two settings by the same names and is proven with the Java fixture copied
-  verbatim; the Playground help carries the rule, so the bundle and help were redeployed from the Java repo
-  ([[webapp-single-source-java-repo]]).
-  <!-- id: decimal-result-precision-limit-rust | created: 2026-11-17 | last_used: 2026-11-17 | uses: 1 | tier: archive-candidate | origin: 2026-11-17-061303 -->
-
 - **The Playground example ships the Java example's agent graphs as the same models, with the example's own tool
   functions ported and the agent-loop crate linked (Increment 205, 2026-11-18, Eric's direction).** `order-assistant`,
   `diagram-assistant`, `site-notes`, `document-ingest` and `document-query` in `examples/minigraph-playground/resources/graph/`
@@ -323,7 +306,7 @@ layers shipped; the two above have held through every re-verify.)*
   boolean result refused by name. The fixtures `unit-test-compute-ternary*` are the Java files; the cases live in
   `compute_ternary_matches_java_semantics`. The bundle was deployed from the Java branch of #686 and merged after
   it; the chunk, the help page and the fixtures compare equal across the two repositories.
-  <!-- id: math-text-value-one-value-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: working | origin: 2026-11-27-210952 -->
+  <!-- id: math-text-value-one-value-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: active | origin: 2026-11-27-210952 -->
 
 ## Conventions
 
@@ -421,18 +404,6 @@ layers shipped; the two above have held through every re-verify.)*
   Java repository's `test-temp-file-housekeeping`.
   <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-11-30 | uses: 9 | tier: active | origin: 2026-10-06-053150 -->
 
-- **The Java Mercury's releases v1.12.8 to v3.0.19 live here as tags and GitHub releases; their branches are gone (Eric,
-  2026-11-13).** This repository held the Java Mercury (1.x to 3.x) before the Rust port graduated into it, and tags
-  began at `v4.9.0`. Each `release/*` branch tip (and `akka/v1-13-0`, the 1.13.0 release) now has an annotated tag
-  `vX.Y.Z`, the tagger date the release commit's, and a GitHub release titled with the tag, its notes the version's
-  CHANGELOG section after a line saying it was published retroactively, not marked latest: 41 tags and releases, 81 of
-  each in all, `v4.12.30` still Latest. 2.9.0 was never released (`release/v2-9-0` pointed at 2.8.6), so it has no tag.
-  The 43 branches were then deleted; GitHub keeps only `main` and `gh-pages`. Three v3 sections are mis-headed at their
-  own tags (3.0.17, 3.0.18, 3.0.19), and their notes carry the right heading and say so. Java twin
-  `historical-releases-tags-and-pages`. **How to apply:** find an old release by its tag or release page, never a
-  branch; a release published after the fact passes `--latest=false`.
-  <!-- id: historical-releases-tags-and-pages-rust | created: 2026-11-13 | last_used: 2026-11-13 | uses: 1 | tier: archive-candidate | origin: 2026-11-13-022524 -->
-
 - **A Node statement names the current Node.js LTS as the version to use and keeps the true minimum in brackets, and a
   CI action's Node runtime is moved by the action's own release (the maintainer, 2026-11-23; Increment 209, PR #418).** Asked
   whether the "Node.js 18+" statements should stay as technical floors, the maintainer chose to state Node 26: "Node.js
@@ -481,7 +452,7 @@ layers shipped; the two above have held through every re-verify.)*
   does it" is a reason only where a Java guide or a shipped file states the behaviour. The reader departs from the
   core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
   text.
-  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: working | origin: 2026-11-30-065731 -->
+  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: active | origin: 2026-11-30-065731 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
