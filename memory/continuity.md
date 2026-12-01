@@ -30,7 +30,8 @@
   `c3117185a` = tag (released 04:10:11Z); the packs' 4.12.31 on PyPI and npm the same day. After the tag, on `main`:
   Increments 226 and 227 (#437, #438) - an `Authorization` header's value is out of the tutorial mock's log and masked
   in the API fetcher's request-header log, with the security-by-design guidance; the sprint that follows is
-  [[log-credential-hardening]]. Origin 2026-12-01-025328.md.
+  [[log-credential-hardening]]; Increment 228 (#439) - a synchronous `graph.extension` target outlives the node that
+  waits for it ([[flow-timeout-above-task-timeout-rust]]). Origin 2026-12-01-025328.md.
   Prior: v4.12.30 (2026-11-05 23:38:02Z — the lock-step twin of Java 4.12.30, catching up from 4.12.27: the agent loop
   `llm.run` in the new crate `mercury-agent-loop`, the asynchronous `graph.extension`, progress events and `/ws/graph-run`,
   `playground.panel.name`, the AI companion broker, Increments 194–201; #409 merge `852c2977` = tag; 149 suites / 767
@@ -329,6 +330,18 @@ layers shipped; the two above have held through every re-verify.)*
   `compute_ternary_matches_java_semantics`. The bundle was deployed from the Java branch of #686 and merged after
   it; the chunk, the help page and the fixtures compare equal across the two repositories.
   <!-- id: math-text-value-one-value-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: active | origin: 2026-11-27-210952 -->
+
+- **A flow's timeout is larger than the timeout of the task that waits for it (the maintainer, 2026-12-01;
+  Increment 228, #439, merge `575a9800`, MERGED the same day; the twin of mercury-composable #705).** `graph.extension` gave a
+  synchronous target's flow exactly the deadline the node waited for the answer, so two timers of one value
+  raced - the node's wait (`Timeout for N ms`) against the target's flow (`Flow timeout for N ms`), both a 408 -
+  and the Java engine's CI failed a test on it once. The target's flow now runs under the node's deadline plus
+  `TARGET_MARGIN_MS`, one second, for a single call and for each `for_each` element; the node's wait always
+  expires first. **How to apply:** when one party waits for another under a deadline, the waited-for party's own
+  timeout is the larger one, by a margin scheduling cannot close; pin the relation in a test (the target answers
+  with the `model.ttl` its flow runs under), not a race's usual outcome; a graph added to the test manifest moves
+  the count that `tests/compiler.rs` pins. Not changed: the asynchronous path and the API fetcher's `x-ttl`.
+  <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-01 | uses: 1 | tier: working | origin: 2026-12-01-025328 -->
 
 ## Conventions
 
