@@ -6439,3 +6439,38 @@ be larger than the individual task timeout."
   Playground bundle is not involved.
 - **Not changed.** The API fetcher stamps the node's deadline as `x-ttl`, and another Mercury application's ingress
   takes it as its own timeout: the same two equal timers across the network, with the transit time between them.
+
+## Increment 229 — pin-project-lite 0.2.19, since its author yanked the locked 0.2.17 (2026-12-02)
+
+The maintainer's `cargo publish` of 4.12.32 printed `package pin-project-lite v0.2.17 in Cargo.lock is yanked`, and
+they stopped it to have the warning analysed.
+
+- **What happened upstream.** `pin-project-lite` 0.2.19 was released on 2026-12-02 at 16:29 UTC, and within two
+  minutes its author yanked the twelve versions from 0.2.7 to 0.2.18. 0.2.19 corrects the macro's parser, which
+  accepted four forms that it should have rejected: `project_replace` together with `PinnedDrop`, a handwritten
+  `Drop` beside a `PinnedDrop` impl that a `cfg` disables, a `PinnedDrop` impl for another type, and a trait name
+  other than `Unpin` in `#[project(!Unpin)]`. The first lets a type break the drop guarantee of pinned data. No
+  advisory named the yanked versions that day (GitHub's and RustSec's databases).
+- **What it touches.** The lockfile has held 0.2.17 since 2026-07-15, so every release up to 4.12.32 has it; the
+  publish of 4.12.31, a day before the yank, saw no warning. No crate of the workspace uses the macro. Eleven
+  third-party crates of the lockfile depend on it - `async-lock`, `combine`, `event-listener`,
+  `event-listener-strategy`, `futures-util`, `http-body-util`, `hyper`, `hyper-util`, `redis`, `tokio` and
+  `tokio-util` - and none of them uses a form that 0.2.19 rejects, since the workspace builds against it.
+- **The release.** A yank stops new resolutions and nothing else, and the warning is not an error. The thirteen
+  crates of 4.12.32 were published as tagged, each equal, checksum for checksum, to the crate packaged from the
+  tag. They do not name the library: an application that depends on them resolves it itself and never reads the
+  lockfile inside a crate.
+- **The change.** `cargo update -p pin-project-lite --precise 0.2.19` moved that one crate, version and checksum
+  alone; no other edge re-resolved. No source changes. 0.2.19 declares the same minimum Rust version (1.37) and
+  has, as before, no build script and no dependency outside its own tests. Its one compiled file was read against
+  0.2.17's before the first build: the change is in the checks that the macro makes at compile time. CHANGELOG
+  Unreleased, `Security` item 1.
+- **Where the warning was to be read before the publish.** The `audit` job reports a yanked crate as a warning
+  and does not fail on it: on the release's pull request it was green with one annotation, `1 warnings found!`,
+  where the pull request before it had none. The release's own gates ran offline, against a registry index older
+  than the yank. `cargo package --locked --no-verify` for the published crates, run online, prints the warning in
+  five seconds without building or uploading anything, and prints none against the new lockfile.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
+`cargo test --workspace --locked --offline` against the new lockfile; the thirteen published crates packaged and
+verified offline; the online packaging run; and the CI `audit` job on the pull request.

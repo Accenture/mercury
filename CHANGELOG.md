@@ -13,7 +13,21 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 ---
 ## Unreleased
 
-Nothing yet. Each change merged to `main` after v4.12.32 is listed here; it moves under its release heading when the version is cut.
+Each change merged to `main` after v4.12.32 is listed here; it moves under its release heading when the version is cut.
+
+### Security
+
+1. **pin-project-lite 0.2.19 (Increment 229).** The lockfile held `pin-project-lite` 0.2.17. On 2026-12-02 its author
+   released 0.2.19 and yanked 0.2.7 to 0.2.18, because the macro accepted four forms that it should have rejected;
+   one of them lets a type break the drop guarantee of pinned data. No advisory named the yanked versions that day.
+   `cargo publish` of 4.12.32 printed a warning about the lockfile's entry. No crate of this workspace uses the
+   macro. It reaches the workspace through eleven third-party crates, `tokio`, `hyper`, `futures-util` and `redis`
+   among them, and none of them uses a form that 0.2.19 rejects - the workspace builds and its tests pass against
+   it - so the bug did not reach a build of this workspace. The thirteen crates of 4.12.32 were published as
+   tagged: they do not name the library, and an application that depends on them resolves it itself, never from
+   the lockfile inside a crate. The lockfile moves that one crate, version and checksum alone. **Upgrade note:**
+   none - a lockfile bump; an application whose own lockfile holds a yanked `pin-project-lite` updates it itself
+   (`cargo update -p pin-project-lite`).
 
 ---
 ## Version 4.12.32, 12/2/2026
