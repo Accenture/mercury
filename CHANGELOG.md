@@ -13,7 +13,24 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 ---
 ## Unreleased
 
-Each change merged to `main` after v4.12.31 is listed here; it moves under its release heading when the version is cut.
+Nothing yet. Each change merged to `main` after v4.12.32 is listed here; it moves under its release heading when the version is cut.
+
+---
+## Version 4.12.32, 12/2/2026
+
+The lock-step twin of Java 4.12.32: it carries the three changes of that release that the two engines share. **A
+credential and the log:** the tutorial mock `mock.account.details` writes whether an `Authorization` header arrived
+and never its value (Security 1), and the API fetcher's `log-request-headers` feature saves `***` in place of that
+value, with the guides saying how a credential is handled by design (Security 2). RFC-0019 in the Java repository's
+register surveys what both engines write to the application log and proposes the next steps; it changes no code. **The
+knowledge graph:** a synchronous `graph.extension` target runs under the node's deadline plus one second, so the
+node's own timeout always reports first (Fixed 1). Two parts of the Java release have no counterpart here:
+`commons-codec` 1.23.0, a Java library that the field's Snyk gate rejected at the version Spring Boot manages, and two
+Sonar findings in Java code.
+
+**Upgrade notes - READ:** a graph that reads `{node}.header.request.authorization` gets `***` (Security 2); a
+synchronous `graph.extension` target sees a `model.ttl` one second above the calling node's deadline, and a handler
+that tested the message for `Flow timeout` tests `error.code` for `408` (Fixed 1). Each entry carries its own note.
 
 ### Fixed
 
