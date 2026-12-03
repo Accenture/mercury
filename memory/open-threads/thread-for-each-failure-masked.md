@@ -6,4 +6,4 @@
   and a test race closed (`edge_relay_spans_are_connected` takes the suite guard). Lesson: a twin's first failing test
   is a cheap parity probe - both differences showed in its output before any fix. origin: 2026-11-26-233739.
   → serves: vision-mercury
-  <!-- id: for-each-failure-masked | created: 2026-11-26 | last_used: 2026-11-26 | uses: 1 | tier: active | origin: 2026-11-26-233739 -->
+  <!-- id: for-each-failure-masked | created: 2026-11-26 | last_used: 2026-11-26 | uses: 1 | tier: archive-candidate | origin: 2026-11-26-233739 -->

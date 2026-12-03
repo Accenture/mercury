@@ -14,24 +14,31 @@
 
 - **project:** mercury
 - **status:** **Rust port of `mercury-composable`** (canonical Java; a release here adopts the Java release number it catches up to), delivered bottom-up; all three in-scope layers (platform-core, event-script, active knowledge graph + Playground) ported and milestone-closed, **GRADUATED to github.com/Accenture/mercury 2026-07-20** (docs at accenture.github.io/mercury; regular PR process). Kafka service mesh + Spring out of scope; `minimalist-kafka` is ported (K1–K5 under `ot-minimalist-kafka-port`, the Schema Registry included) and so is the OpenTelemetry forwarder (`extensions/opentelemetry-forwarder`, Increment 129, #307 merged 2026-09-22). The current release is the `latest_release` field below (a release adopts the Java engine's release number when this repository has changes, one number for the same content — Eric, 2026-10-13; so a Java-only release, 4.12.25, has no twin here; and the port catches up closely once Java has a new release, because Java is the reference implementation — Eric, 2026-11-03). History lives in `docs/INCREMENTS.md`, session logs, and CHANGELOG — not this line. (Condensed 2026-09-04 when the smoke test flagged this line for carrying version history against its own rule; re-condensed 2026-09-21 when the release clause had gone stale at v4.12.7; the lock-step clause corrected 2026-11-03 at review to the ruling the Vision has stated since the 2026-10-24 re-verify.)
-- **latest_release:** v4.12.31 (2026-12-01 05:59:51Z — **the lock-step twin of Java 4.12.31: hot deployment of graph
-  sets with a task's provider on the node, `graph.math` on text values and ternaries with the `DECIMAL` precision limit,
-  the month and year date plugins, the fan-out's first failure, jiff for chrono, and the Playground example's six agent
-  graphs with the hold path that tells a person about a wait (Increments 202–225, #410–#436)**: release PR #436 merge
-  `94ac6176` = tag `v4.12.31` = the main head at the tag (the memory records held until after the tag);
-  `[workspace.package] version` 4.12.31 at the tag; the GitHub release published (not a draft), its notes the CHANGELOG
-  section; `rust`, `docs` and agent-memory green on the tag. READ: a `DECIMAL` result with more than 6 decimal places is
-  rounded unless its node sets `precision`; text that is not one number fails a number expression; a `COMPUTE` with a
-  ternary yields its branch's number; a failing `for_each` element fails its node; `graph.hot.deploy` and
-  `graph.hot.undeploy` are off by default. 14 manifests / 25 occurrences, 28 lock lines; 155 suites / 812 passed / 0
-  failed / 9 ignored on the merged tree. **Published and VERIFIED 2026-12-01: THIRTEEN crates on crates.io at 4.12.31
-  (06:01:07Z–06:01:21Z), each checksum equal to the crate packaged from `main` before the tag.** Driven live before the
-  tag on both engines through both language packs (`docs/test-reports/release-4-12-31-live-drive.md`). Java: #699 squash
-  `c3117185a` = tag (released 04:10:11Z); the packs' 4.12.31 on PyPI and npm the same day. After the tag, on `main`:
-  Increments 226 and 227 (#437, #438) - an `Authorization` header's value is out of the tutorial mock's log and masked
-  in the API fetcher's request-header log, with the security-by-design guidance; the sprint that follows is
-  [[log-credential-hardening]]; Increment 228 (#439) - a synchronous `graph.extension` target outlives the node that
-  waits for it ([[flow-timeout-above-task-timeout-rust]]). Origin 2026-12-01-025328.md.
+- **latest_release:** v4.12.32 (2026-12-02 23:08:44Z — **the lock-step twin of Java 4.12.32: an `Authorization`
+  header's value out of the tutorial mock's log and masked in the API fetcher's request-header log, with the
+  security-by-design guidance, and a synchronous `graph.extension` target that outlives the node waiting for it
+  (Increments 226–228, #437–#439)**: release PR #440 merge `8ec04217` = tag `v4.12.32` = the main head at the tag
+  (the memory records held until after the tag); `[workspace.package] version` 4.12.32 at the tag; the GitHub
+  release published (not a draft), its notes the CHANGELOG section; `rust`, `docs` and agent-memory green on the
+  tag. READ: a graph that reads `{node}.header.request.authorization` gets `***`; a synchronous `graph.extension`
+  target sees a `model.ttl` one second above the calling node's deadline, and a handler that tested the message
+  for `Flow timeout` tests `error.code` for `408`. 14 manifests / 25 occurrences, 28 lock lines; 155 suites / 815
+  passed / 0 failed / 9 ignored on the release commit, whose tree is the tag's; thirteen crates packaged and
+  verified offline before the pull request ([[conv-release-gates-rust]]). **The thirteen crates are on crates.io,
+  published by the maintainer at 23:35Z as tagged: none yanked, each checksum equal to the crate packaged from
+  the tag.** A first publish had been stopped on a warning about a yanked version in the lock, which changes
+  nothing in the crates ([[pin-project-lite-yanked]]). Java: #711 squash `a4254c0c7` = tag
+  (released 23:12:49Z), which also carries `commons-codec` 1.23.0 for the field's Snyk gate and two Sonar
+  findings, neither with a counterpart here; the language packs stay at 4.12.31. The sprint that follows is
+  [[log-credential-hardening]]; the deadline rule is [[flow-timeout-above-task-timeout-rust]]. After the tag, on
+  `main`: Increment 229 (#441, merge `847e84c2`, 2026-12-03) - the lock's `pin-project-lite` at 0.2.19. Origin
+  2026-12-02-223744.md.
+  Prior: v4.12.31 (2026-12-01 05:59:51Z — the lock-step twin of Java 4.12.31: hot deployment of graph sets with a
+  task's provider on the node, `graph.math` on text values and ternaries with the `DECIMAL` precision limit, the
+  month and year date plugins, the fan-out's first failure, jiff for chrono, the Playground example's six agent
+  graphs with the hold path, Increments 202–225; #436 merge `94ac6176` = tag; 155 suites / 812 passed; crates
+  13/13 at 06:01Z, each checksum equal to the crate packaged from `main` before the tag; driven live before the
+  tag on both engines through both language packs. Origin 2026-12-01-025328.md.)
   Prior: v4.12.30 (2026-11-05 23:38:02Z — the lock-step twin of Java 4.12.30, catching up from 4.12.27: the agent loop
   `llm.run` in the new crate `mercury-agent-loop`, the asynchronous `graph.extension`, progress events and `/ws/graph-run`,
   `playground.panel.name`, the AI companion broker, Increments 194–201; #409 merge `852c2977` = tag; 149 suites / 767
@@ -341,7 +348,7 @@ layers shipped; the two above have held through every re-verify.)*
   timeout is the larger one, by a margin scheduling cannot close; pin the relation in a test (the target answers
   with the `model.ttl` its flow runs under), not a race's usual outcome; a graph added to the test manifest moves
   the count that `tests/compiler.rs` pins. Not changed: the asynchronous path and the API fetcher's `x-ttl`.
-  <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-01 | uses: 1 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-02 | uses: 2 | tier: active | origin: 2026-12-01-025328 -->
 
 ## Conventions
 
@@ -426,7 +433,7 @@ layers shipped; the two above have held through every re-verify.)*
   packages compiled into it (MIT, ISC, BSD 3-Clause), written by the webapp build (Vite's `build.license`) and deployed beside the chunks. It is generated, never edited here;
   `the_bundle_ships_its_license_notices` in `tests/home_page.rs` fails when a deploy leaves it out, and `cargo package --list` carries it. The check that every package has its entry is the Java
   repository's (`BundleNoticesTest`), since the source maps are tracked only there. A deploy-only twin of a webapp change that is not merged yet runs `npm run release:rust` from that change's branch.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-01 | uses: 30 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-02 | uses: 31 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -488,6 +495,36 @@ layers shipped; the two above have held through every re-verify.)*
   core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
   text.
   <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: active | origin: 2026-11-30-065731 -->
+
+- **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
+  at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace has 28 members and thirteen
+  are published. `cargo package --workspace` stops at a member that is not published, whose path dependencies
+  carry no version, so the gate passes each published crate with `-p` - the members whose `publish` is not
+  `false`, read from `cargo metadata --no-deps` - to `cargo package --locked --offline`, from the committed tree
+  and with the build verification on (a minute and a half). The memory files are outside every package and do not
+  count as uncommitted changes. The other gates: `cargo fmt --all --check`; `cargo clippy --workspace
+  --all-targets --locked --offline -- -D warnings`; `cargo test --workspace --locked --offline` (17 minutes with
+  its build; its tests bind port 8090 as the Java reactor's do, so the two run one after the other); the two
+  documentation checks; the Playground bundle without its maps, the entry page and the help pages compared byte
+  for byte with the Java repository's ([[webapp-single-source-java-repo]]); the CHANGELOG's placement against the
+  newest tag. The sweep is the workspace's `version`, the three templates' own and every path dependency on a
+  `mercury-*` crate, plus the lock's lines for the workspace's packages; `cargo tree --workspace --locked
+  --offline --depth 0` shows that the lock agrees, where `cargo metadata` without `--no-deps` resolves every
+  platform and fails offline on a crate the cache lacks. **One gate is online, because an offline gate reads the
+  local copy of the registry's index and cannot see a yank newer than it:** at 4.12.32 the maintainer's
+  `cargo publish` warned about a locked `pin-project-lite` yanked that morning ([[pin-project-lite-yanked]]).
+  `cargo package --locked --no-verify` for the published crates, without `--offline`, takes five seconds, builds
+  and uploads nothing, and prints a warning for every locked version that is yanked. **CI had said so, in a green
+  job:** the `audit` job reports a yanked crate as a warning and does not fail on it, so on the release's pull
+  request it was green with one annotation, `1 warnings found!`, where the pull request before it had none; the
+  detail is in the `Security audit` check on the merge commit. I had read the job's conclusion and not its
+  annotation. **How to apply:** before a release preparation, read this fact and the last release's log for the
+  commands; derive the list of published crates and every count from the tree; run the online gate before the
+  pull request and again before the publish; read the annotations of the `audit` job on the pull request before
+  the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
+  run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
+  yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-02 | uses: 1 | tier: working | origin: 2026-12-02-223744 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
