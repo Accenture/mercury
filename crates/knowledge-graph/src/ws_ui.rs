@@ -45,6 +45,21 @@ async fn say(po: &PostOffice, to: &str, message: impl Into<String>) {
         .await;
 }
 
+/// The line a session writes when it opens, from the open event's headers. It leaves the
+/// query string out (RFC-0019): a browser cannot set a header on a WebSocket, so a token
+/// often travels there. The path and the URL's last segment stay.
+fn opened(headers: &HashMap<String, String>) -> String {
+    let get = |key: &str| headers.get(key).cloned().unwrap_or_default();
+    format!(
+        "Started {}, {}, ip={}, path={}, token={}",
+        get("route"),
+        get("tx_path"),
+        get("ip"),
+        get("path"),
+        get("token")
+    )
+}
+
 /// Java `GraphUserInterface` (`@OptionalService("app.env=dev") @WebSocketService("graph")`)
 /// — the Playground websocket UI, registered only in a dev environment.
 #[websocket_service("graph")]
@@ -76,13 +91,7 @@ impl ComposableFunction for GraphUserInterface {
                             ])),
                     )
                     .await;
-                log::info!(
-                    "Started {route}, {tx_path}, ip={}, path={}, query={}, token={}",
-                    get("ip"),
-                    get("path"),
-                    get("query"),
-                    get("token")
-                );
+                log::info!("{}", opened(&headers));
                 // surface the public session id to the client
                 let public_id = route
                     .strip_suffix(IN_SUFFIX)
@@ -170,15 +179,7 @@ impl ComposableFunction for JsonPathHandler {
         let get = |key: &str| headers.get(key).cloned().unwrap_or_default();
         match get("type").as_str() {
             "open" => {
-                log::info!(
-                    "Started {}, {}, ip={}, path={}, query={}, token={}",
-                    get("route"),
-                    get("tx_path"),
-                    get("ip"),
-                    get("path"),
-                    get("query"),
-                    get("token")
-                );
+                log::info!("{}", opened(&headers));
             }
             "close" => {
                 let route = get("route");
@@ -389,4 +390,32 @@ pub async fn upload_content(platform: &Platform, id: &str, content: &str) -> boo
         say(&po, &tx_path, error).await;
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The line a session writes when it opens leaves the query string out (RFC-0019): a
+    /// browser cannot set a header on a WebSocket, so a token often travels there. The path
+    /// and the URL's last segment stay.
+    #[test]
+    fn the_open_line_holds_no_query_string() {
+        let headers: HashMap<String, String> = [
+            ("type", "open"),
+            ("route", "ws.900001.1.in"),
+            ("tx_path", "ws.900001.1.out"),
+            ("ip", "127.0.0.1"),
+            ("path", "/ws/unit/test"),
+            ("query", "view=full"),
+            ("token", "unit"),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect();
+        assert_eq!(
+            opened(&headers),
+            "Started ws.900001.1.in, ws.900001.1.out, ip=127.0.0.1, path=/ws/unit/test, token=unit"
+        );
+    }
 }

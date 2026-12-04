@@ -45,7 +45,7 @@ fn every_vector_is_written_as_the_file_says() {
         })
         .collect();
     assert_eq!(differences, Vec::<String>::new());
-    assert_eq!(vectors.len(), 35);
+    assert_eq!(vectors.len(), 36);
 }
 
 #[test]
@@ -60,9 +60,9 @@ fn the_file_holds_both_kinds_of_vector_and_the_declared_limits() {
         .iter()
         .filter(|v| text_of(v, "id").starts_with("limit-"))
         .count();
-    assert_eq!(vectors.len() - unchanged, 24);
+    assert_eq!(vectors.len() - unchanged, 25);
     assert_eq!(unchanged, 11);
-    assert_eq!(limits, 7);
+    assert_eq!(limits, 8);
 }
 
 #[test]

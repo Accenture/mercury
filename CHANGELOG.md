@@ -23,10 +23,10 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    not through a URI parser, so a `redis://`, `mongodb://` or `jdbc:` URL is read as an `https://` one is, and it is
    public, for the application that writes a connection URL in a line of its own. It is a best effort for the shapes
    the rule recognises: a path is written as it is, a password with an unencoded `/`, `?` or `#` ends the authority
-   early, as RFC 3986 reads it, and a text without `://` has no authority for the rule. `mask-url-vectors.json` holds
-   the rule and those limits in 35 vectors, byte for byte the same in the Java engine. No line of the engine passes
-   through the function yet: the trace path and the engine's own lines follow in the next step. **Upgrade note:**
-   none.
+   early, as RFC 3986 reads it, a text without `://` has no authority for the rule, and a text that holds a list of
+   URLs is split by its caller (Increment 231). `mask-url-vectors.json` holds the rule and those limits in 36
+   vectors, byte for byte the same in the Java engine. The engine's own lines pass through the function
+   (Security 2 and 3). **Upgrade note:** none.
 
 ### Security
 
@@ -41,6 +41,36 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    the lockfile inside a crate. The lockfile moves that one crate, version and checksum alone. **Upgrade note:**
    none - a lockfile bump; an application whose own lockfile holds a yanked `pin-project-lite` updates it itself
    (`cargo update -p pin-project-lite`).
+2. **The trace path of an inbound HTTP request holds no query string (Increment 231; RFC-0019 in
+   mercury-composable).** The REST edge built the trace path from the method, the URI path and the query string as
+   the caller sent it. Whatever a caller put into a query parameter - an API key, a token, a signed URL's
+   signature, a name or an e-mail address as a search term - was therefore written as the `path` of every trace
+   record of the request, travelled as `my_trace_path` to every function, stood in the `context` block of each line
+   under the JSON log formats, left the process as the `path` span attribute when forwarding is on, and reached the
+   `trace_path` column of the transcript audit store. The trace path is now the method and the URI path,
+   `GET /api/profile/100`, which is also the text an operator searches by on a dashboard. The request is not
+   changed: a function reads its query parameters as before. A path parameter is part of the path and is written,
+   and a trace path that an application sets itself stays the application's own value. **Upgrade note:**
+   `my_trace_path`, the `path` of a trace record, `trace_path` in the log context, the exported span attribute and
+   the audit store's column show `GET /api/profile/100` where they showed `GET /api/profile/100?name=value`. A
+   dashboard query or an alert that matched a query string in a trace path matches no more.
+3. **A URL that the engine writes to a log line or a trace annotation passes through `util::mask_url`
+   (Increment 231; RFC-0019).** A user id and password are written as `***`, and the query string and a fragment
+   are left out. The sites: the API fetcher's INFO line and its `url` annotation, for a single call and for
+   `for_each`, where the names of the parameters stay because the line writes them by themselves; the HTTP
+   client's `destination` annotation, which was cut at the last `?` and kept a fragment; the `server.url`
+   annotation of `graph.task` and of the state skills; an Event-over-HTTP target, in the line at start-up and in
+   the lines on a failure; the Schema Registry URL in the schema codec's line and the OTLP endpoint in the
+   forwarder's line; and the lines that the Playground's two WebSocket functions write when a session opens, which
+   leave the query string out. The schema codec's line was the one place found where a supported configuration -
+   the registry's basic credentials, which this client takes from the registry URL by default - put a password into
+   the log. Every call goes to its URL as configured; only the written text changes. This is a best effort for
+   the shapes the rule recognises, with the limits of Added 1, and not a promise that a line holds no credential:
+   a path is written as it is, and the error text that follows a target in a failure line is the HTTP client's or
+   the peer's own - the client cannot reach a host that is written with a user id and a password, and its error
+   text names them. **Upgrade note:** a log search, an alert or a test that matched a query string or a user id in
+   one of these lines or annotations is to be read again. The fetcher's `for each` line now names the host, as its
+   single-call line does: `GET http://host/path, for each ["names"], parallel=2, ttl=30000`.
 
 ---
 ## Version 4.12.32, 12/2/2026

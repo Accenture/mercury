@@ -504,7 +504,7 @@ pub async fn task(
         )));
     }
     if let Some(server) = &server {
-        po.annotate_trace(crate::task_server::URL, server.endpoint());
+        po.annotate_trace(crate::task_server::URL, server.written_endpoint());
     }
     let mapping = get_entries(node.get_property("input"));
     let for_each = get_entries(node.get_property("for_each"));

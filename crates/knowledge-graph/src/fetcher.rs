@@ -348,11 +348,7 @@ async fn execute_providers(
                 .map_err(invalid)?;
         } else {
             let request = AsyncHttpRequest::from_value(&request_value);
-            let target = format!(
-                "{}{}",
-                request.target_host().unwrap_or_default(),
-                request.finalized_url()
-            );
+            let target = written_target(&request);
             log::info!(
                 "{} {}, with {:?}, ttl={}",
                 request.method(),
@@ -493,24 +489,17 @@ async fn execute_providers_with_fork_join(
         };
         if let Some(first) = requests.first() {
             let request = AsyncHttpRequest::from_value(first);
+            let target = written_target(&request);
             log::info!(
                 "{} {}, for each {:?}, parallel={}, ttl={}",
                 request.method(),
-                request.finalized_url(),
+                target,
                 parameter_names,
                 concurrency.min(requests.len()),
                 timeout
             );
             po.annotate_trace("for_each", format!("{parameter_names:?}"));
-            po.annotate_trace(
-                "url",
-                format!(
-                    "{} {}{}",
-                    request.method(),
-                    request.target_host().unwrap_or_default(),
-                    request.finalized_url()
-                ),
-            );
+            po.annotate_trace("url", format!("{} {}", request.method(), target));
         }
         // the elements run in list order, `concurrency` of them at a time
         let total = requests.len();
@@ -856,9 +845,39 @@ async fn run_http_batch(requests: Vec<Value>, ttl: i64) -> Vec<HttpResponseView>
     .await
 }
 
+/// The URL of a provider's request as the fetcher's line and its `url` annotation write it:
+/// through the rule for a URL the engine writes - a user id and password as `***`, the query
+/// string and a fragment left out (Java `GraphApiFetcher`, RFC-0019). The names of the
+/// parameters are written by themselves, and the request is sent unchanged.
+fn written_target(request: &AsyncHttpRequest) -> String {
+    platform_core::util::mask_url(&format!(
+        "{}{}",
+        request.target_host().unwrap_or_default(),
+        request.finalized_url()
+    ))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::HostUri;
+    use super::{written_target, HostUri};
+    use platform_core::automation::AsyncHttpRequest;
+
+    /// The fetcher's line and its `url` annotation write the request's URL through the rule
+    /// for a URL the engine writes (RFC-0019): no user id, password or query string. A path
+    /// parameter is part of the path and stays.
+    #[test]
+    fn the_written_target_passes_through_the_rule() {
+        let request = AsyncHttpRequest::new()
+            .set_method("GET")
+            .set_target_host("http://someone:placeholder@api.example.com")
+            .set_url("/api/mdm/profile/{id}")
+            .set_path_parameter("id", "100")
+            .set_query_parameter("view", "full");
+        assert_eq!(
+            written_target(&request),
+            "http://***@api.example.com/api/mdm/profile/100"
+        );
+    }
 
     /// Increment 57 (parity F24): the split point is Java's
     /// `lastIndexOf(path)` — a path that recurs verbatim in the query splits

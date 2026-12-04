@@ -206,13 +206,15 @@ Notes
 - Credentials are a design decision of your application. A credential in
   the graph's state is not the issue: the caller's headers arrive as
   input.header.*, an Authorization header among them. A credential in the
-  application log is. The fetcher logs each call's method and URL, path
-  and query string included, and never the request's headers or body - so
-  send a credential in a header.{name} target, never in query.{name} or
-  path_parameter.{name}. Never log a request, a header or an input that
-  carries one in a function or a feature of your own. An output. mapping
-  returns its value to the caller, and a graph that suspends saves its
-  model. namespace to the state store.
+  application log is. The fetcher logs each call's method and URL with
+  its path, and never the request's headers or body. In that line a user
+  id and password are written as *** and the query string is left out, a
+  best effort for the shapes it recognises - so send a credential in a
+  header.{name} target, never in query.{name} or path_parameter.{name}:
+  a path parameter is written with the path. Never log a request, a
+  header or an input that carries one in a function or a feature of your
+  own. An output. mapping returns its value to the caller, and a graph
+  that suspends saves its model. namespace to the state store.
 - Keep chains minimalist: fetchers can be chained to make multiple API
   calls, but an overly complex chain means slow performance. Take only the
   minimal set of data your application requires - don't abuse the

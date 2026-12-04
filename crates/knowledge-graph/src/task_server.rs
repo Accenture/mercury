@@ -75,6 +75,13 @@ impl TaskServer {
         &self.endpoint
     }
 
+    /// The endpoint as the `server.url` annotation writes it: through the rule for a URL the
+    /// engine writes - a user id and password as `***`, the query string and a fragment left
+    /// out (Java `TaskServer.annotate`, RFC-0019). The call goes to the endpoint as named.
+    pub fn written_endpoint(&self) -> String {
+        platform_core::util::mask_url(&self.endpoint)
+    }
+
     /// The transport headers, possibly empty.
     pub fn headers(&self) -> &HashMap<String, String> {
         &self.headers
@@ -228,6 +235,25 @@ mod tests {
             normalize("https://gw/engine/api/event")
         );
         assert_eq!("https://gw/x", normalize("https://gw/x"));
+    }
+
+    /// The `server.url` annotation writes the endpoint through the rule for a URL the engine
+    /// writes (RFC-0019): no user id, password or query string. The call goes to the endpoint
+    /// as the node names it.
+    #[test]
+    fn the_written_endpoint_passes_through_the_rule() {
+        let server = TaskServer {
+            endpoint: "http://someone:placeholder@127.0.0.1:8086/api/event?view=full".to_string(),
+            headers: HashMap::new(),
+        };
+        assert_eq!(
+            server.written_endpoint(),
+            "http://***@127.0.0.1:8086/api/event"
+        );
+        assert_eq!(
+            server.endpoint(),
+            "http://someone:placeholder@127.0.0.1:8086/api/event?view=full"
+        );
     }
 
     #[test]
