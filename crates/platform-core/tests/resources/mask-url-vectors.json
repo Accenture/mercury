@@ -1,0 +1,193 @@
+{
+  "format": "mercury-mask-url-vectors",
+  "version": "1",
+  "note": "Shared by the Java and Rust engines and the Python and Node.js language packs, byte-identical in the four repositories. The rule for a URL that a runtime writes to a log line or a trace annotation (RFC-0019): when the text holds ://, its authority is what follows the first ://, up to the first /, ? or #, or the end of the text, and when the authority holds an @, the part of the authority before its last @ is written as ***; then the text is cut at its first ? or #. For every vector, the function given text returns written. The vectors whose id begins with limit- hold the declared limits: what the rule does not recognise is written as these vectors say, in every runtime. Every credential here is a placeholder word.",
+  "vectors": [
+    {
+      "id": "query-left-out",
+      "text": "https://api.example.com/v1/items?page=2&sort=name",
+      "written": "https://api.example.com/v1/items"
+    },
+    {
+      "id": "query-and-fragment-left-out",
+      "text": "https://api.example.com/v1/items?page=2#top",
+      "written": "https://api.example.com/v1/items"
+    },
+    {
+      "id": "fragment-left-out",
+      "text": "https://api.example.com/v1/items#section-2",
+      "written": "https://api.example.com/v1/items"
+    },
+    {
+      "id": "fragment-before-a-question-mark",
+      "text": "https://api.example.com/v1/items#a?b",
+      "written": "https://api.example.com/v1/items"
+    },
+    {
+      "id": "empty-query",
+      "text": "https://api.example.com/v1/items?",
+      "written": "https://api.example.com/v1/items"
+    },
+    {
+      "id": "query-directly-after-the-host",
+      "text": "https://api.example.com?page=2",
+      "written": "https://api.example.com"
+    },
+    {
+      "id": "path-only-with-query-and-fragment",
+      "text": "/api/profile/100?view=full#top",
+      "written": "/api/profile/100"
+    },
+    {
+      "id": "at-sign-in-the-query-only",
+      "text": "https://api.example.com/search?email=jane@example.com",
+      "written": "https://api.example.com/search"
+    },
+    {
+      "id": "url-inside-the-query",
+      "text": "/redirect?to=https://user:password@other.example.com/x",
+      "written": "/redirect"
+    },
+    {
+      "id": "user-and-password",
+      "text": "https://user:password@api.example.com:8443/v1",
+      "written": "https://***@api.example.com:8443/v1"
+    },
+    {
+      "id": "user-only",
+      "text": "https://user@api.example.com/v1",
+      "written": "https://***@api.example.com/v1"
+    },
+    {
+      "id": "password-only",
+      "text": "redis://:password@cache.example.com:6379/0",
+      "written": "redis://***@cache.example.com:6379/0"
+    },
+    {
+      "id": "user-information-and-query",
+      "text": "mongodb+srv://app:password@cluster.example.net/orders?retryWrites=true",
+      "written": "mongodb+srv://***@cluster.example.net/orders"
+    },
+    {
+      "id": "scheme-with-a-colon",
+      "text": "jdbc:postgresql://app:password@db.example.com:5432/orders?ssl=true",
+      "written": "jdbc:postgresql://***@db.example.com:5432/orders"
+    },
+    {
+      "id": "two-at-signs-in-the-authority",
+      "text": "https://user:pass@word@api.example.com/v1",
+      "written": "https://***@api.example.com/v1",
+      "note": "the user information ends at the last @ of the authority"
+    },
+    {
+      "id": "percent-encoded-password",
+      "text": "https://user:p%40ss%2Fword@api.example.com/v1",
+      "written": "https://***@api.example.com/v1"
+    },
+    {
+      "id": "no-path",
+      "text": "https://user:password@api.example.com",
+      "written": "https://***@api.example.com"
+    },
+    {
+      "id": "no-path-with-query",
+      "text": "https://user:password@api.example.com?page=2",
+      "written": "https://***@api.example.com"
+    },
+    {
+      "id": "ipv6-host",
+      "text": "https://[2001:db8::1]:8443/x?y=1",
+      "written": "https://[2001:db8::1]:8443/x"
+    },
+    {
+      "id": "ipv6-host-with-user-information",
+      "text": "https://user:password@[2001:db8::1]:8443/x",
+      "written": "https://***@[2001:db8::1]:8443/x"
+    },
+    {
+      "id": "websocket",
+      "text": "wss://user:password@stream.example.com/ws/api/abc?x=y",
+      "written": "wss://***@stream.example.com/ws/api/abc"
+    },
+    {
+      "id": "upper-case-scheme",
+      "text": "HTTPS://User:Password@API.example.com/X?Y=1",
+      "written": "HTTPS://***@API.example.com/X"
+    },
+    {
+      "id": "nothing-to-mask",
+      "text": "https://api.example.com/v1/items",
+      "written": "https://api.example.com/v1/items"
+    },
+    {
+      "id": "empty-text",
+      "text": "",
+      "written": ""
+    },
+    {
+      "id": "host-and-port-list",
+      "text": "host1.example.com:9092,host2.example.com:9092",
+      "written": "host1.example.com:9092,host2.example.com:9092",
+      "note": "a broker list is not a URL"
+    },
+    {
+      "id": "at-sign-in-the-path",
+      "text": "https://registry.example.com/@scope/pkg",
+      "written": "https://registry.example.com/@scope/pkg",
+      "note": "an @ after the authority is part of the path"
+    },
+    {
+      "id": "address-as-a-path-parameter",
+      "text": "https://api.example.com/users/jane@example.com/orders",
+      "written": "https://api.example.com/users/jane@example.com/orders",
+      "note": "declared: a path is written as it is"
+    },
+    {
+      "id": "empty-authority",
+      "text": "file:///var/data/a@b.txt",
+      "written": "file:///var/data/a@b.txt"
+    },
+    {
+      "id": "limit-unencoded-slash-in-the-password",
+      "text": "https://user:pass/word@api.example.com/v1",
+      "written": "https://user:pass/word@api.example.com/v1",
+      "note": "declared: by RFC 3986 the authority ends at the first slash, so the rule finds no user information"
+    },
+    {
+      "id": "limit-unencoded-question-mark-in-the-password",
+      "text": "https://user:pass?word@api.example.com/v1",
+      "written": "https://user:pass",
+      "note": "declared: the authority ends at the question mark, and the text is cut there"
+    },
+    {
+      "id": "limit-unencoded-hash-in-the-password",
+      "text": "https://user:pass#word@api.example.com/v1",
+      "written": "https://user:pass",
+      "note": "declared: the authority ends at the hash, and the text is cut there"
+    },
+    {
+      "id": "limit-no-scheme",
+      "text": "user:password@db.example.com:5432/orders",
+      "written": "user:password@db.example.com:5432/orders",
+      "note": "declared: a text without :// has no authority for this rule"
+    },
+    {
+      "id": "limit-network-path-reference",
+      "text": "//user:password@api.example.com/v1",
+      "written": "//user:password@api.example.com/v1",
+      "note": "declared: a text without :// has no authority for this rule"
+    },
+    {
+      "id": "limit-oracle-thin-form",
+      "text": "jdbc:oracle:thin:app/password@db.example.com:1521:orcl",
+      "written": "jdbc:oracle:thin:app/password@db.example.com:1521:orcl",
+      "note": "declared: a text without :// has no authority for this rule"
+    },
+    {
+      "id": "limit-key-value-connection-string",
+      "text": "Server=db.example.com;Database=orders;User Id=app;Password=${DB_PASSWORD};",
+      "written": "Server=db.example.com;Database=orders;User Id=app;Password=${DB_PASSWORD};",
+      "note": "declared: a connection string of key=value pairs is not a URL"
+    }
+  ]
+}

@@ -6474,3 +6474,31 @@ they stopped it to have the warning analysed.
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
 `cargo test --workspace --locked --offline` against the new lockfile; the thirteen published crates packaged and
 verified offline; the online packaging run; and the CI `audit` job on the pull request.
+
+## Increment 230 — `mask_url`: one rule for a URL the engine writes to a log line or a trace annotation (2026-12-04)
+
+The twin of the Java engine's `Utility.maskUrl` of the same day, and the first work package of RFC-0019 in
+mercury-composable, whose design spec is that repository's `draft-design-specs/log-credentials-and-pii-masking.md`
+(section 3.2). The maintainer ruled on 2026-12-04 that a URL which an engine writes masks a user id and password and
+leaves its query string out. This increment adds the function and its vectors; no line of the engine passes through
+it yet.
+
+- **The rule.** When the text holds `://`, its authority is what follows the first `://`, up to the first `/`, `?`
+  or `#`, or the end of the text; when the authority holds an `@`, the part of the authority before its last `@` is
+  written as `***`. Then the text is cut at its first `?` or `#`. It works on the text and not through a URI parser,
+  so a `redis://`, `mongodb://` or `jdbc:` URL is read as an `https://` one is.
+- **The function.** `platform_core::util::mask_url(&str) -> String`, public, so that an application can use it for
+  a connection URL in a line of its own.
+- **The vectors.** `crates/platform-core/tests/resources/mask-url-vectors.json`, 35 vectors, byte-identical with the
+  Java engine's `system/platform-core/src/test/resources/` copy and read by `tests/mask_url_vectors.rs`. Twenty-four
+  change their text and eleven are written as they are, so a function that returns its input and one that masks
+  everything both fail the file. Every credential in it is a placeholder word.
+- **The declared limits,** held by seven of the vectors so that every runtime writes them the same way: a password
+  with an unencoded `/`, `?` or `#` ends the authority early, as RFC 3986 reads it; a text without `://` - a
+  network-path reference, the Oracle thin form of a JDBC URL, a connection string of `key=value;` pairs - has no
+  authority for the rule. A path is written as it is.
+- **Test first.** The test ran against a function that returned its input and failed on the twenty-four vectors
+  that change, then passed against the rule.
+
+Gates: `cargo fmt --all --check`, `cargo clippy -p mercury-platform-core --all-targets --locked --offline -- -D
+warnings` and `cargo test -p mercury-platform-core --locked --offline`.

@@ -15,6 +15,19 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 
 Each change merged to `main` after v4.12.32 is listed here; it moves under its release heading when the version is cut.
 
+### Added
+
+1. **`util::mask_url` prepares a URL for a log line or a trace annotation (Increment 230; RFC-0019 in
+   mercury-composable, the first step of its build).** A user id and password are written as `***`
+   (`https://***@host/path`), and the query string and a fragment are left out. The function works on the text and
+   not through a URI parser, so a `redis://`, `mongodb://` or `jdbc:` URL is read as an `https://` one is, and it is
+   public, for the application that writes a connection URL in a line of its own. It is a best effort for the shapes
+   the rule recognises: a path is written as it is, a password with an unencoded `/`, `?` or `#` ends the authority
+   early, as RFC 3986 reads it, and a text without `://` has no authority for the rule. `mask-url-vectors.json` holds
+   the rule and those limits in 35 vectors, byte for byte the same in the Java engine. No line of the engine passes
+   through the function yet: the trace path and the engine's own lines follow in the next step. **Upgrade note:**
+   none.
+
 ### Security
 
 1. **pin-project-lite 0.2.19 (Increment 229).** The lockfile held `pin-project-lite` 0.2.17. On 2026-12-02 its author

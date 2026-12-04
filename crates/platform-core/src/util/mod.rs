@@ -73,6 +73,44 @@ pub(crate) fn elapsed_time(duration: std::time::Duration) -> String {
     }
 }
 
+/// Prepare a URL for a log line or a trace annotation - the Java
+/// `Utility.maskUrl`: a user id and password are written as `***`, and the
+/// query string and a fragment are left out. Use it where a URL is formatted
+/// for a line of your own, a connection URL for example; the URL that is used
+/// for the call is never changed.
+///
+/// The rule works on the text and not through a URI parser, so a `redis://`,
+/// `mongodb://` or `jdbc:` URL is read as an `https://` one is. When the text
+/// holds `://`, its authority is what follows the first `://`, up to the
+/// first `/`, `?` or `#`, or the end of the text; when the authority holds an
+/// `@`, the part of the authority before its last `@` is written as `***`.
+/// Then the text is cut at its first `?` or `#`.
+///
+/// This is a best effort for the shapes the rule can recognise, and not a
+/// promise that the result holds no credential. A path is written as it is. A
+/// password that holds an unencoded `/`, `?` or `#` ends the authority early,
+/// as RFC 3986 reads it, and a text without `://` has no authority for this
+/// rule. The shared vectors in `tests/resources/mask-url-vectors.json`,
+/// byte-identical with the Java engine's copy, hold those limits.
+pub fn mask_url(url: &str) -> String {
+    const SCHEME_END: &str = "://";
+    const MASKED: &str = "***";
+    // the query string and the fragment end the authority too, so cutting
+    // first changes no result
+    let text = url.find(['?', '#']).map_or(url, |cut| &url[..cut]);
+    let Some(scheme) = text.find(SCHEME_END) else {
+        return text.to_string();
+    };
+    let authority = scheme + SCHEME_END.len();
+    let end = text[authority..]
+        .find('/')
+        .map_or(text.len(), |slash| authority + slash);
+    match text[authority..end].rfind('@') {
+        Some(at) => format!("{}{MASKED}{}", &text[..authority], &text[authority + at..]),
+        None => text.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
