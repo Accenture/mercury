@@ -170,6 +170,10 @@ present, your `annotations`:
 `start`, `exec_time`
 :   ISO-8601 UTC start time, and the function's execution time in milliseconds
     (rounded to 3 decimal places at the source, so every consumer reports the same value).
+    For the built-in HTTP client (`async.http.request`) it is the time of the HTTP
+    exchange: from the request the client received to the answer it had — the whole
+    response for a buffered answer, the head of the stream for a progressive one. The
+    answer of a request-response call carries the same value (`exec_time()`).
 
 `status`, `success`, `exception`
 :   HTTP-style status code, a boolean verdict, and — only on failure — the error message.

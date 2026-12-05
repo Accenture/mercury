@@ -40,6 +40,16 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    client's span. The twin of the Java engine's fix, which had to add the span too. With the default configuration
    no record is added. **Upgrade note:** read - where `skip.rpc.tracing` does not list `async.http.request`, the
    client's record gains `annotations.destination`.
+2. **The answer of the HTTP client says how long the call took (Increment 233).** `async.http.request` answers its
+   caller itself and set no execution time on that answer, so the record of a request-response call held no
+   `exec_time`, and `exec_time()` of the answer was `None`. The answer now carries the time from the request the
+   client received to the answer it had; a relayed envelope keeps the execution time of the function that wrote it.
+   A call with a reply route was right already: the client's worker awaits the exchange, so the record it writes
+   holds the exchange's time, and for a progressive stream the time until the stream's head. The twin of the Java
+   engine's fix, which also had to move its reply-route record to the moment the client has its answer.
+   **Upgrade note:** read - where `skip.rpc.tracing` does not list `async.http.request`, the client's record gains
+   `exec_time`; a caller that reads `exec_time()` of the client's answer reads the exchange's time where it read
+   `None`.
 
 ### Security
 

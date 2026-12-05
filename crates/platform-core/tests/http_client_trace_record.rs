@@ -23,9 +23,13 @@
 //! built from the answer, so the answer carries the client's annotations and
 //! its span (the twin of the Java engine's `HttpClientTraceRecordTest`).
 //!
-//! That record exists only where the client is taken off `skip.rpc.tracing`,
-//! whose default lists it; this test binary sets the parameter to a route
-//! that does not exist.
+//! The `exec_time` of the client's record is the time the client took, from
+//! the request it received to the answer it had: the HTTP exchange. The slow
+//! peer of these tests answers after `PEER_DELAY`.
+//!
+//! The record of a request-response call exists only where the client is taken
+//! off `skip.rpc.tracing`, whose default lists it; this test binary sets the
+//! parameter to a route that does not exist.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Once};
@@ -41,6 +45,7 @@ use platform_core::{
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const CLIENT: &str = automation::ASYNC_HTTP_REQUEST;
+const PEER_DELAY: Duration = Duration::from_millis(300);
 
 fn setup_config() {
     static INIT: Once = Once::new();
@@ -122,6 +127,11 @@ fn client_platform() -> (Platform, Arc<Mutex<Vec<serde_json::Value>>>) {
 
 /// A peer that answers every request with one small JSON document.
 async fn start_peer() -> u16 {
+    start_peer_after(Duration::ZERO).await
+}
+
+/// A peer that answers every request after a delay.
+async fn start_peer_after(delay: Duration) -> u16 {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
         .await
         .expect("peer bind");
@@ -146,6 +156,7 @@ async fn start_peer() -> u16 {
                         break;
                     }
                 }
+                tokio::time::sleep(delay).await;
                 let body = r#"{"hello":"world"}"#;
                 let answer = format!(
                     "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
@@ -281,5 +292,56 @@ async fn a_callbacks_span_is_the_child_of_the_clients_span() {
     assert_eq!(
         received["trace"]["parent_span_id"], client["trace"]["span_id"],
         "{received}"
+    );
+}
+
+fn millis(value: &serde_json::Value) -> f64 {
+    value.as_f64().unwrap_or(-1.0)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_response_call_records_the_time_of_the_exchange() {
+    let port = start_peer_after(PEER_DELAY).await;
+    let (response, record) = call(port).await;
+    let delay = PEER_DELAY.as_millis() as f64;
+    // the answer that the caller reads says how long the client took
+    assert!(
+        response
+            .exec_time()
+            .is_some_and(|ms| f64::from(ms) >= delay),
+        "answer: {:?}",
+        response.exec_time()
+    );
+    let exec_time = millis(&record["trace"]["exec_time"]);
+    assert!(exec_time >= delay, "{record}");
+    assert!(
+        exec_time <= millis(&record["trace"]["round_trip"]),
+        "{record}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_call_with_a_reply_route_records_the_time_of_the_exchange() {
+    // the client's worker awaits the exchange, so the record it writes holds
+    // the exchange's time; the Java client had to learn this
+    let port = start_peer_after(PEER_DELAY).await;
+    let (platform, datasets) = client_platform();
+    let callback = "http.client.exec.time.callback";
+    platform.register(callback, Arc::new(Callback), 1).unwrap();
+    let po = PostOffice::new(&platform);
+    let trace_id = trace::new_trace_id();
+    po.send(
+        EventEnvelope::new()
+            .set_to(CLIENT)
+            .set_reply_to(callback)
+            .set_trace(&trace_id, "TEST /client/exec/callback")
+            .set_raw_body(get(port)),
+    )
+    .await
+    .expect("the request is sent");
+    let client = record_of(&datasets, &trace_id, CLIENT).await;
+    assert!(
+        millis(&client["trace"]["exec_time"]) >= PEER_DELAY.as_millis() as f64,
+        "{client}"
     );
 }

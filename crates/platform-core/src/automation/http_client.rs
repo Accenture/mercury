@@ -701,6 +701,8 @@ pub(crate) async fn handle(
     event: EventEnvelope,
 ) -> Result<EventEnvelope, AppError> {
     let po = PostOffice::new(platform);
+    // the moment the request arrived: the client's answer says how long the call took
+    let started = std::time::Instant::now();
     let Some(reply_to) = event.reply_to().map(str::to_string) else {
         // fire-and-forget: errors are logged, successes discarded (Java parity)
         if let Err(e) = process_request(platform, &po, &_headers, &event, None).await {
@@ -727,11 +729,17 @@ pub(crate) async fn handle(
             .set_raw_body(Value::from(e.message())),
     };
     // this function is an event interceptor, so the worker stamps no answer of
-    // its own: the answer carries this execution's annotations as a worker's
-    // reply does, and the record of a request-response call is written from them
+    // its own: the answer carries this execution's annotations and the time the
+    // call took, as a worker's reply does, and the record of a request-response
+    // call is written from them
     let mut response = response.set_to(&reply_to).set_correlation_id(&cid);
     if let Some(annotations) = trace::with_current(TraceState::reply_annotations) {
         response.set_annotations_internal(annotations);
+    }
+    // a relayed envelope keeps the execution time of the function that wrote it
+    if response.exec_time().is_none() {
+        let elapsed_ms = started.elapsed().as_secs_f32() * 1000.0;
+        response.set_exec_time_internal((elapsed_ms.max(0.0) * 1000.0).round() / 1000.0);
     }
     let _ = po.send(response).await;
     EventEnvelope::new().set_body("ignored")
