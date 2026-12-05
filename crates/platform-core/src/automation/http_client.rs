@@ -49,6 +49,7 @@ use crate::event_stream;
 use crate::function::AppError;
 use crate::platform::Platform;
 use crate::post_office::PostOffice;
+use crate::trace::{self, TraceState};
 use crate::util::app_config_reader::AppConfigReader;
 use crate::util::w3c_trace;
 
@@ -725,9 +726,14 @@ pub(crate) async fn handle(
             .set_status(e.status())
             .set_raw_body(Value::from(e.message())),
     };
-    let _ = po
-        .send(response.set_to(&reply_to).set_correlation_id(&cid))
-        .await;
+    // this function is an event interceptor, so the worker stamps no answer of
+    // its own: the answer carries this execution's annotations as a worker's
+    // reply does, and the record of a request-response call is written from them
+    let mut response = response.set_to(&reply_to).set_correlation_id(&cid);
+    if let Some(annotations) = trace::with_current(TraceState::reply_annotations) {
+        response.set_annotations_internal(annotations);
+    }
+    let _ = po.send(response).await;
     EventEnvelope::new().set_body("ignored")
 }
 

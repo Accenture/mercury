@@ -841,15 +841,7 @@ async fn worker_loop(
         // attaches none (Java has no live TraceInfo there)
         let reply_annotations: HashMap<String, rmpv::Value> = finished_state
             .as_ref()
-            .filter(|s| !s.zero_traced)
-            .map(|s| {
-                s.annotations
-                    .iter()
-                    .filter_map(|(k, v)| {
-                        rmpv::ext::to_value(v).ok().map(|value| (k.clone(), value))
-                    })
-                    .collect()
-            })
+            .map(TraceState::reply_annotations)
             .unwrap_or_default();
         // pre-compute the outcome for the telemetry record — the result is
         // consumed by the reply delivery below (Java reads it from
