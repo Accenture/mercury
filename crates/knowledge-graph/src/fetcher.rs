@@ -64,7 +64,10 @@ pub struct HostUri {
 impl HostUri {
     pub fn parse(url: &str) -> Result<Self, AppError> {
         if !url.starts_with("http://") && !url.starts_with("https://") {
-            return Err(invalid(format!("Invalid provider URL {url}")));
+            // a refusal quotes the URL through the rule: without a user id, a password or a
+            // query string
+            let written = platform_core::util::mask_url(url);
+            return Err(invalid(format!("Invalid provider URL {written}")));
         }
         // Java: hide path-parameter brackets and spaces from the URI parser
         let safe: String = url
@@ -901,5 +904,19 @@ mod tests {
         assert_eq!(braced.uri, "/api/mdm/profile/{id}");
         // non-http schemes stay rejected (Rust guard; Java fails later)
         assert!(HostUri::parse("ftp://host/x").is_err());
+    }
+
+    /// A refusal names the key and not the value (RFC-0019): a provider URL that is not http
+    /// or https is quoted through the rule for a URL the engine writes. The values are
+    /// placeholder words.
+    #[test]
+    fn a_refused_provider_url_passes_through_the_rule() {
+        let refused = HostUri::parse("ftp://someone:placeholder@127.0.0.1/files?token=placeholder")
+            .err()
+            .expect("a provider URL that is not http or https is refused");
+        assert_eq!(
+            refused.message(),
+            "Invalid provider URL ftp://***@127.0.0.1/files"
+        );
     }
 }

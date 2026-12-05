@@ -171,8 +171,11 @@ pub fn check_url(url: &Value) -> Result<(), String> {
         .map(|r| r.split('/').next().unwrap_or(""))
         .unwrap_or("");
     if host.is_empty() || host.contains(char::is_whitespace) {
+        // a refusal quotes the URL through the rule: without a user id, a password or a
+        // query string
+        let written = platform_core::util::mask_url(text);
         return Err(format!(
-            "'{URL}' must be an absolute http or https URL, not '{text}'"
+            "'{URL}' must be an absolute http or https URL, not '{written}'"
         ));
     }
     Ok(())
@@ -186,11 +189,13 @@ pub fn check_headers(value: Option<&Value>) -> Result<(), String> {
     let Value::Array(entries) = value else {
         return Err(format!("'{HEADER}' is a list of 'name: value' entries"));
     };
-    for entry in entries {
+    for (index, entry) in entries.iter().enumerate() {
         let text = display(entry);
         match text.find(':') {
             Some(colon) if colon > 0 && !text[..colon].trim().is_empty() => {}
-            _ => return Err(format!("'{HEADER}' entry '{text}' is not 'name: value'")),
+            // the entry is named by its position: one that lacks its colon would be quoted
+            // with its value
+            _ => return Err(format!("'{HEADER}[{index}]' is not 'name: value'")),
         }
     }
     Ok(())
@@ -277,6 +282,46 @@ mod tests {
         assert_eq!(
             Some(&"Bearer x".to_string()),
             headers_of(Some(&good)).get("authorization")
+        );
+    }
+
+    /// A refusal names the key and not the value (RFC-0019): a refused `server.url` is quoted
+    /// through the rule for a URL the engine writes, without a user id, a password or a query
+    /// string. The values are placeholder words.
+    #[test]
+    fn a_refused_url_passes_through_the_rule() {
+        assert_eq!(
+            check_url(&Value::from(
+                "ftp://someone:placeholder@127.0.0.1/files?token=placeholder"
+            )),
+            Err(
+                "'server.url' must be an absolute http or https URL, not 'ftp://***@127.0.0.1/files'"
+                    .to_string()
+            )
+        );
+    }
+
+    /// A malformed `server.header[]` entry is named by its position: an entry that lacks its
+    /// colon would be quoted with its value.
+    #[test]
+    fn a_malformed_header_entry_is_named_by_its_position() {
+        let valid = Value::Array(vec![
+            Value::from("accept: application/json"),
+            Value::from("x-api-key: placeholder-key"),
+        ]);
+        assert_eq!(check_headers(Some(&valid)), Ok(()));
+        let second = Value::Array(vec![
+            Value::from("accept: application/json"),
+            Value::from("x-api-key placeholder-key"),
+        ]);
+        assert_eq!(
+            check_headers(Some(&second)),
+            Err("'server.header[1]' is not 'name: value'".to_string())
+        );
+        let first = Value::Array(vec![Value::from(": placeholder-key")]);
+        assert_eq!(
+            check_headers(Some(&first)),
+            Err("'server.header[0]' is not 'name: value'".to_string())
         );
     }
 }

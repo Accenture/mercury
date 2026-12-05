@@ -6629,3 +6629,45 @@ the base").
 
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline -p mercury-knowledge-graph`.
+
+## Increment 235 — a refusal names the key and not the value, and three lines write no payload (2026-12-04)
+
+The fourth work package of RFC-0019 (mercury-composable), built with the Java engine's twin of the same day. The
+maintainer agreed with the spec's section 3.5, the refusal of a target host with a user id and a password
+included, and ruled twice more during the build: an Event-over-HTTP target with a user id and a password is
+rejected, and the graph's exception handler names a structured error body as the aborted record does.
+
+- **`server.url`** (`task_server::check_url`): the refusal quotes the URL through `util::mask_url`.
+- **`server.header[]`** (`task_server::check_headers`): a malformed entry is named by its position,
+  `'server.header[1]' is not 'name: value'`. An entry that lacked its colon was quoted with its value.
+- **A provider URL that is not `http` or `https`** (`HostUri::parse`, `fetcher.rs`) and **a relay target** that the
+  REST loader refuses (`automation/routing.rs`): quoted through `util::mask_url`.
+- **A target host with a user id and a password** (`validate_url`, `automation/http_client.rs`): refused before the
+  call, status 400, `Target host must not contain a user id or a password`. The client takes the text before the
+  last colon for the host name, so such a call failed to connect with a text that repeated them.
+- **An Event-over-HTTP target with a user id and a password** (`refuse_credentials`, `automation/event_api.rs`; the
+  maintainer's ruling of the same day: a credential travels in a request header, and the request is rejected with
+  a proper error message): status 400,
+  `Event-over-HTTP target must not contain a user id or a password - send an access token or an API key in a request header`,
+  for an endpoint that a function names (`event_over_http_with_headers`) and for a mapped route. A `send` to a mapped
+  route checks before the forward is scheduled, so the sender gets the error, as the Java `send` throws. The entry
+  stays in the map, and its start-up line writes the target through `util::mask_url`. The Java engine built the
+  host from the URL's parts and delivered such a call until the same change.
+- **An aborted traversal** (`executor::abort_reason`): the record's reason is the status and the error text. A map,
+  a list and bytes are named by kind and size and not written; the three callers of `log_aborted` pass through it.
+- **The line of the graph's exception handler** (`services::handler_line`; the maintainer's answer to a finding of
+  the Java build: a failing node of a built-in skill writes no aborted record, and the handler's line, written
+  where `app.env` is `dev`, held a structured error body in full): an error text is written; the engine's own
+  error, a map of `type=error` with its text, keeps the text and the node's target; any other structured body is
+  named through `executor::error_summary`, which the aborted record uses too.
+- **An event of an unknown type** (`ws_ui::unknown_event`): the line names the type, where it wrote the headers.
+- **No twin here:** the Java edge's cookie warning, its REST loader's lines that wrote an entry in full, and the
+  three reference applications.
+- **The pages.** The configuration reference says what the reason of an aborted traversal holds.
+- **Test first.** Five unit tests failed against the code as it was (the refused `server.url`, the header entry,
+  the provider URL, the relay target and the target host), and so did `tests/event_http_declarative.rs`, whose
+  `send` to a target with a user id and a password returned no error. The tests of the new functions came with
+  them. The fixture gains a route whose target holds a query string, for the failure line.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline` for `mercury-platform-core` and `mercury-knowledge-graph`.

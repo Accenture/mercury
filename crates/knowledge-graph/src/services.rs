@@ -83,25 +83,15 @@ pub async fn exception_handler(
     };
     // log the error only in the dev environment
     if is_dev_env() {
-        match get("stack") {
-            Some(Value::String(stack)) => log::error!(
-                "User defined exception handler received from {}, rc={}, error={}, stack={}",
-                get("task")
-                    .map(|v| display(&v))
-                    .unwrap_or_else(|| "previous task".to_string()),
-                display(&status),
-                display(&message),
-                stack.as_str().unwrap_or_default()
-            ),
-            _ => log::error!(
-                "User defined exception handler received from {}, rc={}, error={}",
-                get("task")
-                    .map(|v| display(&v))
-                    .unwrap_or_else(|| "previous task".to_string()),
-                display(&status),
-                display(&message)
-            ),
-        }
+        log::error!(
+            "{}",
+            handler_line(
+                get("task").as_ref(),
+                &status,
+                &message,
+                get("stack").as_ref()
+            )
+        );
     }
     let result = match message {
         Value::Map(map) => {
@@ -122,6 +112,65 @@ pub async fn exception_handler(
     Ok(EventEnvelope::new().set_raw_body(result))
 }
 
+/// The line that the graph's exception handler writes (Java `GraphExceptionHandler.printError`):
+/// the task, the status and the failure, with the stack when there is one.
+fn handler_line(
+    task: Option<&Value>,
+    status: &Value,
+    error: &Value,
+    stack: Option<&Value>,
+) -> String {
+    let task = match task {
+        Some(Value::String(name)) => name.as_str().unwrap_or_default().to_string(),
+        _ => "previous task".to_string(),
+    };
+    let line = format!(
+        "User defined exception handler received from {task}, rc={}, {}",
+        display(status),
+        handler_summary(error)
+    );
+    match stack {
+        Some(Value::String(stack)) => {
+            format!("{line}, stack={}", stack.as_str().unwrap_or_default())
+        }
+        _ => line,
+    }
+}
+
+/// What the line writes about a failure (RFC-0019): an error text, and the node's target
+/// when the engine named one. A structured error body that is not the engine's own is a
+/// payload - a provider's error body, for one - so it is named by its kind and its size and
+/// is not written.
+fn handler_summary(error: &Value) -> String {
+    if let Value::Map(entries) = error {
+        let get = |key: &str| {
+            entries
+                .iter()
+                .find(|(k, _)| k.as_str() == Some(key))
+                .map(|(_, v)| v)
+        };
+        let own = get("type").and_then(Value::as_str) == Some("error");
+        if let (true, Some(text)) = (own, get("message").filter(|v| is_text(v))) {
+            return match get("target") {
+                Some(Value::String(target)) => format!(
+                    "error={}, target={}",
+                    display(text),
+                    target.as_str().unwrap_or_default()
+                ),
+                _ => format!("error={}", display(text)),
+            };
+        }
+    }
+    crate::executor::error_summary(error)
+}
+
+fn is_text(value: &Value) -> bool {
+    matches!(
+        value,
+        Value::String(_) | Value::Integer(_) | Value::F32(_) | Value::F64(_) | Value::Boolean(_)
+    )
+}
+
 /// Java `GraphHealth` (`graph.health`): the template health-check service
 /// (`mandatory.health.dependencies=graph.health`).
 pub async fn health(
@@ -138,5 +187,76 @@ pub async fn health(
             Value::from("I am doing fine"),
         )]))),
         _ => Err(invalid("type must be info or health")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map(entries: &[(&str, Value)]) -> Value {
+        Value::Map(
+            entries
+                .iter()
+                .map(|(key, value)| (Value::from(*key), value.clone()))
+                .collect(),
+        )
+    }
+
+    /// The line of the graph's exception handler names a structured error body by its kind
+    /// and its size (RFC-0019): a provider's error body is a payload. The engine's own error
+    /// keeps its text and its target. The values are placeholder words.
+    #[test]
+    fn the_exception_handler_names_a_structured_error_body_by_its_kind_and_size() {
+        let from = "User defined exception handler received from";
+        // a task's error body with the node's target, as the executor hands it over
+        let body = map(&[
+            ("target", Value::from("v1.failing.task")),
+            ("account", Value::from("placeholder-account")),
+            ("reason", Value::from("declined")),
+        ]);
+        assert_eq!(
+            handler_line(None, &Value::from(422), &body, None),
+            format!("{from} previous task, rc=422, error body not written (a map of 3 keys)")
+        );
+        // the engine's own error
+        let own = map(&[
+            ("target", Value::from("v1.failing.task")),
+            ("type", Value::from("error")),
+            ("message", Value::from("the order is closed")),
+        ]);
+        assert_eq!(
+            handler_line(None, &Value::from(409), &own, None),
+            format!(
+                "{from} previous task, rc=409, error=the order is closed, target=v1.failing.task"
+            )
+        );
+        // an error text, with the task and the stack
+        assert_eq!(
+            handler_line(
+                Some(&Value::from("unit.task")),
+                &Value::from(500),
+                &Value::from("the provider is away"),
+                Some(&Value::from("at unit.Test"))
+            ),
+            format!("{from} unit.task, rc=500, error=the provider is away, stack=at unit.Test")
+        );
+        let list = Value::Array(vec![
+            Value::from("placeholder-one"),
+            Value::from("placeholder-two"),
+        ]);
+        assert_eq!(
+            handler_line(None, &Value::from(502), &list, None),
+            format!("{from} previous task, rc=502, error body not written (a list of 2 items)")
+        );
+        // a map that is not the engine's own error is a payload, whatever its keys
+        let other = map(&[
+            ("type", Value::from("placeholder-type")),
+            ("message", Value::from("placeholder-text")),
+        ]);
+        assert_eq!(
+            handler_line(None, &Value::from(400), &other, None),
+            format!("{from} previous task, rc=400, error body not written (a map of 2 keys)")
+        );
     }
 }

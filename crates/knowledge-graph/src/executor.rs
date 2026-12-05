@@ -450,7 +450,10 @@ async fn input_validated(
                 event = event.set_span_id(span);
             }
             reply(po, instance, event).await;
-            log_aborted(instance, &message);
+            log_aborted(
+                instance,
+                &abort_reason(status, &Value::from(message.as_str())),
+            );
         }
         Some(handler) => {
             {
@@ -1092,7 +1095,7 @@ async fn handle_error_response(
         error = error.set_span_id(span);
     }
     reply(po, instance, error).await;
-    log_aborted(instance, &display(response.body()));
+    log_aborted(instance, &abort_reason(response.status(), response.body()));
 }
 
 async fn send_error(
@@ -1110,7 +1113,28 @@ async fn send_error(
         error = error.set_span_id(span);
     }
     reply(po, instance, error).await;
-    log_aborted(instance, message);
+    log_aborted(instance, &abort_reason(400, &Value::from(message)));
+}
+
+/// Why a traversal was aborted, as its line writes it: the status and the error text (Java
+/// `GraphExecutor.abortReason`). A structured error body is a payload - a provider's error
+/// body, for one - so it is named by its kind and its size and is not written. The caller
+/// receives it as before.
+fn abort_reason(status: i32, error: &Value) -> String {
+    format!("status={status}, {}", error_summary(error))
+}
+
+/// What a line writes about the body of a failing response (Java `ErrorSummary.of`): an error
+/// text is written; a structured error body is named by its kind and its size and is not
+/// written.
+pub(crate) fn error_summary(error: &Value) -> String {
+    match error {
+        Value::Nil => "no error text".to_string(),
+        Value::Map(entries) => format!("error body not written (a map of {} keys)", entries.len()),
+        Value::Array(items) => format!("error body not written (a list of {} items)", items.len()),
+        Value::Binary(bytes) => format!("error body not written ({} bytes)", bytes.len()),
+        other => format!("error={}", display(other)),
+    }
 }
 
 /// Java parity: `GraphExecutor.logAborted`.
@@ -1142,5 +1166,40 @@ mod tests {
         assert_eq!(record["text"], "Walk to root");
         assert_eq!(record["graph"], "hello");
         assert_eq!(record.as_object().map(|o| o.len()), Some(3));
+    }
+
+    /// The line of an aborted traversal holds the status and the error text (RFC-0019). A
+    /// structured error body is a payload - a provider's error body, for one - so it is named
+    /// by its kind and its size and is not written. The values are placeholder words.
+    #[test]
+    fn an_aborted_traversal_writes_the_status_and_the_error_text() {
+        use super::{abort_reason, Value};
+        assert_eq!(
+            abort_reason(409, &Value::from("the order is closed")),
+            "status=409, error=the order is closed"
+        );
+        let map = Value::Map(vec![
+            (Value::from("account"), Value::from("placeholder-account")),
+            (Value::from("reason"), Value::from("declined")),
+        ]);
+        assert_eq!(
+            abort_reason(422, &map),
+            "status=422, error body not written (a map of 2 keys)"
+        );
+        let list = Value::Array(vec![
+            Value::from("placeholder-one"),
+            Value::from("placeholder-two"),
+            Value::from("placeholder-three"),
+        ]);
+        assert_eq!(
+            abort_reason(502, &list),
+            "status=502, error body not written (a list of 3 items)"
+        );
+        assert_eq!(
+            abort_reason(500, &Value::Binary(vec![1, 2, 3, 4])),
+            "status=500, error body not written (4 bytes)"
+        );
+        assert_eq!(abort_reason(503, &Value::Nil), "status=503, no error text");
+        assert_eq!(abort_reason(400, &Value::from(42)), "status=400, error=42");
     }
 }

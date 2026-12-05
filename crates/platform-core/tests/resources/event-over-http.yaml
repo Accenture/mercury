@@ -10,7 +10,13 @@ event.http:
     target: 'http://127.0.0.1:${server.port}/api/event'
     headers:
       authorization: 'demo'
-  # a target that holds a user id, a password and a query string: the lines the engine
-  # writes about it hold neither (RFC-0019)
+  # a target that holds a user id, a password and a query string: the line the engine
+  # writes about it at start-up holds neither, and an event to it is refused before the
+  # call (RFC-0019). A peer that needs authentication takes an access token or an API key
+  # in a header.
   - route: 'mock.masked.target'
     target: 'http://someone:placeholder@127.0.0.1:${server.port}/api/event?view=full'
+  # a target that holds a query string: the line on a failure leaves it out. The peer
+  # does not serve the route, so the event is not delivered.
+  - route: 'mock.query.target'
+    target: 'http://127.0.0.1:${server.port}/api/event?view=full'

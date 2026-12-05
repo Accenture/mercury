@@ -903,7 +903,8 @@ language-pack sidecar or a container the engine's Event-over-HTTP map (`yaml.eve
 has never heard of — the shape of a hot-deployed graph on an engine that holds no user-defined function — the node
 names the provider: `server.url=${TARGET_UTIL_SERVER}/api/event` is the provider's Event-over-HTTP endpoint, and each
 `server.header[]=name: value` entry is a transport header on the call, such as a gateway's token, with the usual
-`${...}` substitution so the graph holds the variable's name and never the secret. the provider named on the node wins
+`${...}` substitution so the graph holds the variable's name and never the secret. The URL holds no user id and
+no password: a request to such a provider is refused with a 400 that says so, since a credential travels in a header. the provider named on the node wins
 over a local function and over the Event-over-HTTP map — explicit beats implicit; a URL without a path gets
 `/api/event`, and a URL with a path is used as written, which is how an API gateway's own path reaches the target. The
 request's own `header.*` entries still travel inside the envelope to the function. The reachability check is skipped

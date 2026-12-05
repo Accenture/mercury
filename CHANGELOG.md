@@ -108,7 +108,36 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    the value of a `Cookie`, `Set-Cookie` or `Proxy-Authorization` header from `{node}.header.request.*` or
    `{node}.header.response.*` gets `***`; a graph that carries a provider's session cookie to a later call uses a
    fetch feature of its own in place of the generic one.
-
+5. **A refusal names the key and not the value (Increment 235; RFC-0019).** A text that refused a configured value
+   or a request repeated that value, with whatever it held. Six refusals changed. A refused `server.url` of a
+   task-consuming node, written when the gate refuses a graph, is quoted through `util::mask_url`. A malformed
+   `server.header[]` entry is named by its position, `'server.header[1]' is not 'name: value'`; an entry that lacked
+   its colon was quoted with its value. A provider URL that is not `http` or `https` (`HostUri::parse`) and a relay
+   target in `rest.yaml`, which this engine refuses, are quoted through `util::mask_url`. A target host with a user
+   id and a password is refused by the HTTP client before the call, with status 400 and
+   `Target host must not contain a user id or a password`; the client could not connect to such a host before
+   either, and the error text of that failure repeated the user id and the password. An Event-over-HTTP target with
+   a user id and a password is refused before the call, for a route of `yaml.event.over.http`, for an endpoint that
+   a function names and for a node's `server.url`: `send` and `request` return status 400 and
+   `Event-over-HTTP target must not contain a user id or a password - send an access token or an API key in a request header`.
+   Such a call failed in the HTTP client before, and a `send` wrote a line and returned no error. **Upgrade note:**
+   ACTION - an Event-over-HTTP target, or a `server.url`, that holds a user id and a password: take them out of the
+   URL, and send an access token or an API key in the entry's `headers` or in `server.header[]`; a `send` to such a
+   route returns an error where it returned none. Read - a test, an alert or a handler that matched one of these
+   texts is to be read again.
+6. **Three lines write what an operator needs and not a payload (Increment 235; RFC-0019).**
+   `Graph traversal aborted:` in the record of `graph.traversal.log` holds the status and the error text,
+   `status=409, error=the order is closed`. A structured error body, a provider's for one, is named by its kind and
+   size, `status=422, error body not written (a map of 2 keys)`, where the record wrote the body; the caller
+   receives the body as before, and the Playground's console is not changed. The line that the graph's exception
+   handler writes for a failing node, where the application runs with `app.env=dev`, the default, follows the same
+   rule: an error text is written, the engine's own error keeps its text and its target,
+   `rc=409, error=the order is closed, target=v1.get.profile`, and any other structured error body is named,
+   `rc=422, error body not written (a map of 3 keys)`, where the line wrote it in full. An event of an unknown type
+   in the Playground's two WebSocket functions, which run in dev mode, is written as
+   `Invalid event - unknown type {type}`, where the line wrote the event's headers. **Upgrade note:** read - a log
+   search that matched the reason of `Graph traversal aborted:` or the `error=` of the exception handler's line in
+   the application log is to be read again.
 ---
 ## Version 4.12.32, 12/2/2026
 

@@ -1298,6 +1298,15 @@ fn validate_url(request: &AsyncHttpRequest) -> Result<(bool, String, u16), AppEr
     if authority.contains('/') {
         return Err(AppError::new(400, "Target host must not contain URI path"));
     }
+    // The text before the last colon is taken for the host name, so a target with a user id
+    // and a password would fail to connect with a text that repeats them. The refusal names
+    // the fault and never the target: a credential travels in a request header.
+    if authority.contains('@') {
+        return Err(AppError::new(
+            400,
+            "Target host must not contain a user id or a password",
+        ));
+    }
     let default_port = if secure { 443 } else { 80 };
     let (host, port) = match authority.rsplit_once(':') {
         Some((h, p)) => (
@@ -1749,6 +1758,39 @@ mod tests {
         assert_eq!(
             AsyncHttpRequest::from_value(&request.to_value()).timeout_seconds(),
             30
+        );
+    }
+
+    /// A target host with a user id and a password is refused before the call, by a text that
+    /// names the fault (RFC-0019): the client would take the text before the last colon for
+    /// the host name and fail with a text that repeats them. The values are placeholder words.
+    #[test]
+    fn a_target_host_with_a_user_id_and_password_is_refused_before_the_call() {
+        for target in [
+            "http://someone:placeholder@127.0.0.1:8085",
+            "https://someone@127.0.0.1",
+            "http://someone:placeholder@127.0.0.1:8085/",
+        ] {
+            let request = AsyncHttpRequest::new()
+                .set_method("GET")
+                .set_target_host(target)
+                .set_url("/api/hello/world");
+            let refused = validate_url(&request).expect_err("refused");
+            assert_eq!(refused.status(), 400, "{target}");
+            assert_eq!(
+                refused.message(),
+                "Target host must not contain a user id or a password",
+                "{target}"
+            );
+        }
+        // a target without them is read as before
+        let request = AsyncHttpRequest::new()
+            .set_method("GET")
+            .set_target_host("http://127.0.0.1:8085")
+            .set_url("/api/hello/world");
+        assert_eq!(
+            validate_url(&request).expect("accepted"),
+            (false, "127.0.0.1".to_string(), 8085)
         );
     }
 }

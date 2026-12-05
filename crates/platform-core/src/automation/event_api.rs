@@ -312,6 +312,7 @@ pub async fn event_over_http_with_headers(
     rpc: bool,
     security_headers: &HashMap<String, String>,
 ) -> Result<EventEnvelope, AppError> {
+    refuse_credentials(endpoint)?;
     let (host, path) = split_endpoint(endpoint)?;
     // stamp the calling function's trace context onto the WIRE envelope
     // (fill-if-absent trace id/path; the caller's span unconditionally) —
@@ -398,6 +399,26 @@ fn stamp_trace_headers(
         }
     }
     http
+}
+
+/// What refuses an Event-over-HTTP target that holds a user id and a password.
+const NO_CREDENTIAL_IN_TARGET: &str = "Event-over-HTTP target must not contain a user id or a \
+     password - send an access token or an API key in a request header";
+
+/// An Event-over-HTTP target holds no user id and no password (RFC-0019): a peer that needs
+/// authentication takes an access token or an API key in a request header. The request is
+/// refused by a text that names the fault and never the target (Java
+/// `EventEmitter.getTargetFromUrl`).
+fn refuse_credentials(endpoint: &str) -> Result<(), AppError> {
+    let authority = endpoint
+        .find("://")
+        .map(|i| &endpoint[i + 3..])
+        .map(|rest| rest.split(['/', '?', '#']).next().unwrap_or_default())
+        .unwrap_or_default();
+    if authority.contains('@') {
+        return Err(AppError::new(400, NO_CREDENTIAL_IN_TARGET));
+    }
+    Ok(())
 }
 
 /// Split `http://host:port/api/event` into (`http://host:port`, `/api/event`).
@@ -541,6 +562,8 @@ pub(crate) fn send_with_event_http(
     to: &str,
     entry: &'static EventHttpTarget,
 ) -> Result<(), AppError> {
+    // the sender is told before the forward is scheduled, as the Java `send` is
+    refuse_credentials(&entry.target)?;
     let callback = event.reply_to().map(str::to_string);
     if let Some(callback) = &callback {
         if accepts_event_stream_header(&event) {
@@ -725,4 +748,33 @@ fn relay_event_stream(
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An Event-over-HTTP target with a user id and a password is refused by a text that names
+    /// the fault and never the target (RFC-0019). The values are placeholder words.
+    #[test]
+    fn a_target_with_a_user_id_and_password_is_refused() {
+        for target in [
+            "http://someone:placeholder@127.0.0.1:8085/api/event",
+            "https://someone@127.0.0.1/api/event?view=full",
+            "http://someone:placeholder@127.0.0.1:8085",
+        ] {
+            let refused = refuse_credentials(target).expect_err("refused");
+            assert_eq!(refused.status(), 400, "{target}");
+            assert_eq!(refused.message(), NO_CREDENTIAL_IN_TARGET, "{target}");
+        }
+        // an at sign in the path or in the query string is no user information
+        for target in [
+            "http://127.0.0.1:8085/api/event",
+            "http://127.0.0.1:8085/api/event/a@b",
+            "http://127.0.0.1:8085/api/event?to=a@b",
+            "http://127.0.0.1:8085?to=a@b",
+        ] {
+            assert!(refuse_credentials(target).is_ok(), "{target}");
+        }
+    }
 }
