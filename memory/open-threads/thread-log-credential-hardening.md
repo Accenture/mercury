@@ -40,7 +40,14 @@
   merge `fafc7ffb` over `bb391a7a`, MERGED 2026-12-05; the Java half is mercury-composable #716, squash
   `34cb8a3ed`, merged the same day. A change of its own, no part of
   this sprint. Record: 2026-12-05-004040.md.
-  **Next:** WP3, the header rule and `fetcher.mask.extra.headers`.
+  **WP3, the header rule, Increment 234:** `features::HeaderMask` holds `Authorization`, `Proxy-Authorization`,
+  `Cookie` and `Set-Cookie` and the names of `fetcher.mask.extra.headers`, read when the engine loads its
+  features, and both header logs write through it; the pages say so, and the help pages and the bundle came
+  from the Java repository's release. Built test first on the branch `feat/fetcher-header-rule`, one commit,
+  `619bade9`. #446, merge `94a37573`, MERGED 2026-12-05; the Java half is mercury-composable #717, squash
+  `9f4ad25d1`, merged the same day. The maintainer confirmed that `Set-Cookie` is one of the always-masked
+  base. Record: 2026-12-05-022950.md.
+  **Next:** WP4 on the maintainer's word; then the further work packages.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 5 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 6 | tier: working | origin: 2026-12-01-025328 -->
