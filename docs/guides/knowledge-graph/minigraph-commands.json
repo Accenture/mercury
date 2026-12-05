@@ -116,7 +116,7 @@
       "name": "response.*",
       "read": "in a Dictionary output[]",
       "write": "by fetch",
-      "meaning": "a data Provider's raw HTTP response body - BODY ONLY (status lives at {node}.status; response headers at {node}.header.response.* when the Provider declares feature[]=log-response-headers)"
+      "meaning": "a data Provider's raw HTTP response body - BODY ONLY (status lives at {node}.status; response headers at {node}.header.response.* when the Provider declares feature[]=log-response-headers, where a credential header such as Set-Cookie reads ***)"
     },
     {
       "name": "result.*",
@@ -790,7 +790,7 @@
         "body.{key}",
         "body (whole request body)"
       ],
-      "feature": "capability flags the calling fetcher must support; built-ins log-request-headers / log-response-headers log the HTTP headers into the fetcher node's 'header' section, where the value of a request's authorization header reads *** (the credential is never logged)",
+      "feature": "capability flags the calling fetcher must support; built-ins log-request-headers / log-response-headers log the HTTP headers into the fetcher node's 'header' section, where the value of a credential header - Authorization, Proxy-Authorization, Cookie, Set-Cookie and the names of the parameter fetcher.mask.extra.headers - reads *** (the credential is never logged)",
       "example": "create node mdm-profile\nwith type Provider\nwith properties\npurpose=MDM profile endpoint\nurl=http://127.0.0.1:${rest.server.port:8080}/api/mdm/profile/{id}\nmethod=GET\ninput[]=text(application/json) -> header.accept\ninput[]=person_id -> path_parameter.id"
     },
     "Dictionary": {

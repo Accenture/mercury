@@ -971,6 +971,22 @@ surface. On by default; set it to `false` (for example with the runtime override
 `-Dgraph.traversal.log=false`) to reduce log volume on busy installations. Read by
 `crates/knowledge-graph` (executor). Java parity: identical record keys and gate.
 
+#### `fetcher.mask.extra.headers` {#fetcher-mask-extra-headers}
+
+| Type | Default |
+|---|---|
+| string (comma-separated header names) | *(empty)* |
+
+Header names that the API fetcher's two header logs mask beside the four they always mask. The built-in fetch
+features `log-request-headers` and `log-response-headers` save a provider's request and response headers into the
+fetcher node's `header` section, and write `***` in place of the value of `Authorization`, `Proxy-Authorization`,
+`Cookie` and `Set-Cookie`. This parameter adds names to those four
+(`fetcher.mask.extra.headers=X-Api-Key, X-Session-Token`): each name is trimmed, an empty item is ignored, and a
+name is compared as a whole name, in any case. It takes none of the four out. The entry keeps the header's name, so
+the log shows that the header was there. Read once, with the application configuration. A best effort for the names
+it knows ([credentials](knowledge-graph/skills-reference.md#credentials)). Read by `crates/knowledge-graph`
+(`features::HeaderMask`). Java parity: the same key, the same four names and the same reading of the list.
+
 #### `graph.max.loop.interval`
 
 | Type | Default |

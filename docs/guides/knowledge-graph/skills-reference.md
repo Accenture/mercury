@@ -572,7 +572,8 @@ followed (a `3xx` is a non-failure: status and body are captured and traversal p
 `{node}.status` **always** carries the HTTP status of the fetch, success included.
 `response.*` in Dictionary `output[]` addresses the **body only** (the bare root
 `response -> result.{key}` captures a whole non-JSON body); response headers are available
-via `feature[]=log-response-headers` at `{node}.header.response.{name}`.
+via `feature[]=log-response-headers` at `{node}.header.response.{name}`, where a credential
+header such as `Set-Cookie` reads `***` ([credentials](#credentials)).
 
 **Failure routing:** with `exception={handler-node}`, a failed call (HTTP ≥ 400) sets
 `{node}.status`/`{node}.error` (and `{node}.stack` when the failure carries one), skips the
@@ -621,10 +622,15 @@ a person or an AI assistant - needs to know where a value can go:
   its request, its headers or its input writes whatever they carry.
 - **Two more ways out of a run** deserve the same thought: an `output.` mapping returns its value
   to the caller, and [`graph.suspend`](#suspend) saves the `model.` namespace to the state store.
-- **`log-request-headers` masks one header, as a best effort.** It records a provider's request
-  headers at `{node}.header.request.{name}`, to show what a pre-processing feature inserted, and
-  saves `***` in place of the value of an `Authorization` header. It knows that header and no
-  other: a credential in a header of another name is recorded as it is.
+- **The two header logs mask the credential headers they know, as a best effort.**
+  `log-request-headers` records a provider's request headers at `{node}.header.request.{name}`,
+  to show what a pre-processing feature inserted, and `log-response-headers` records the
+  response headers at `{node}.header.response.{name}`. Both save `***` in place of the value of
+  `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie`, and of each header that
+  [`fetcher.mask.extra.headers`](../configuration-reference.md#fetcher-mask-extra-headers)
+  names. The name stays, so the log shows that the header was there. A credential in a header
+  of another name is recorded as it is. A graph that carries a provider's session cookie to a
+  later call uses a fetch feature of its own in place of the generic one.
 - **A fetch feature is optional.** A provider gets one only by listing it in `feature[]`; a
   feature declared with a stacked `#[optional_service("condition")]` is loaded only where its
   condition holds; and the two built-in header features are demonstrations - leave them out, or
