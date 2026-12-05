@@ -23,9 +23,10 @@
     Event-over-HTTP target, the schema codec's line and the forwarder's line pass through `mask_url`. #443,
     merge `d015b5f5` over the commit `039d5e1f`, MERGED 2026-12-05; the Java half is mercury-composable #714,
     squash `888a5f0f8`, merged the same day. Record: 2026-12-04-232153.md.
-  **Found at that build, and open:** the HTTP client cannot connect to a host that is written with a user id and
-  a password, and the error text of that failure names them; it follows the masked target in an Event-over-HTTP
-  failure line. The Java repository's spec proposes a refusal before the call, and the maintainer has not ruled.
+  **Found at that build, and closed by Increment 235:** the HTTP client could not connect to a host that is
+  written with a user id and a password, and the error text of that failure named them; it followed the masked
+  target in an Event-over-HTTP failure line. The maintainer agreed with the spec's 3.5 (2026-12-04), and the
+  client refuses such a target before the call, with status 400.
   **Found at the Java build, checked here and fixed on the maintainer's word (2026-12-04), Increment 232:** the
   HTTP client answers its caller itself, so the worker attached no annotations to that answer, and the record of
   a request-response call held no `destination` annotation; the span was there already. The answer carries the
@@ -47,7 +48,18 @@
   `619bade9`. #446, merge `94a37573`, MERGED 2026-12-05; the Java half is mercury-composable #717, squash
   `9f4ad25d1`, merged the same day. The maintainer confirmed that `Set-Cookie` is one of the always-masked
   base. Record: 2026-12-05-022950.md.
-  **Next:** WP4 on the maintainer's word; then the further work packages.
+  **WP4, the refusals and three small lines, Increment 235:** a refused `server.url`, provider URL and relay
+  target pass through `util::mask_url`, a `server.header[]` entry is named by its position, a target host with
+  a user id and a password is refused by its fault, and an Event-over-HTTP target with them is rejected with a
+  text that says where a credential travels (the maintainer, 2026-12-04); the record of an aborted traversal
+  holds the status and the error text and names a structured body by kind and size, and so does the line of
+  the graph's exception handler (the maintainer, the same day); an event of an unknown type is named by its
+  type. Built test first on the branch `feat/refusals-and-small-lines`, one commit, `108c2d85`. #447, merge
+  `6d2ff1ef`, MERGED 2026-12-05; the Java half is mercury-composable #718, squash `3ca927c5e`, merged the same
+  day. The client's refusal of a target host with a user id and a password was asked again for
+  an outbound request to a third-party service and kept (the maintainer, 2026-12-04: "Keep the refusal since
+  the existing code does not support it anyway"). Record: 2026-12-05-031332.md.
+  **Next:** the further work packages.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 6 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 7 | tier: working | origin: 2026-12-01-025328 -->
