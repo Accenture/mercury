@@ -40,6 +40,7 @@ use async_trait::async_trait;
 
 use crate::envelope::EventEnvelope;
 use crate::function::{AppError, ComposableFunction};
+use crate::logging::TRACE_RECORD_TARGET;
 use crate::platform::Platform;
 
 pub const DISTRIBUTED_TRACING: &str = "distributed.tracing";
@@ -112,7 +113,7 @@ impl ComposableFunction for Telemetry {
         }
         let dataset = serde_json::Value::Object(dataset);
         // the default sink: the real-time telemetry log stream
-        log::info!("{dataset}");
+        write_trace_record(&dataset);
         // optional forwarders (must be registered in the same application)
         if self.platform.has_route(DISTRIBUTED_TRACE_FORWARDER) {
             let event = EventEnvelope::new()
@@ -139,6 +140,29 @@ impl ComposableFunction for Telemetry {
         }
         Ok(EventEnvelope::new())
     }
+}
+
+/// Write a trace record whatever the log level says (RFC-0019 of
+/// mercury-composable).
+///
+/// Whether a request is traced is decided by the `tracing` flag of its REST
+/// entry, and not by a log level. The `log` facade drops an `info` line at the
+/// process's maximum level before the installed logger sees it, so the record
+/// is handed straight to that logger, with the target that marks it as the
+/// trace record. It still passes through the logger, so a logger that an
+/// application installs or wraps sees it. The maximum level stays as
+/// configured: every other line costs what it costs.
+fn write_trace_record(dataset: &serde_json::Value) {
+    log::logger().log(
+        &log::Record::builder()
+            .args(format_args!("{dataset}"))
+            .level(log::Level::Info)
+            .target(TRACE_RECORD_TARGET)
+            .module_path_static(Some(module_path!()))
+            .file_static(Some(file!()))
+            .line(Some(line!()))
+            .build(),
+    );
 }
 
 /// Extract the service route, dropping the telemetry plumbing routes and

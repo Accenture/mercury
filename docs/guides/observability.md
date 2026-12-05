@@ -178,6 +178,13 @@ present, your `annotations`:
 `status`, `success`, `exception`
 :   HTTP-style status code, a boolean verdict, and — only on failure — the error message.
 
+**Written whatever the log level says.** By default the service writes the dataset to
+the application log, at `info`, and the level does not decide whether it is written: the
+`tracing` flag of the REST entry decides whether a request is traced. With
+`log.level=warn`, or `off`, the record is still written. It is handed to the installed
+logger with the target `distributed.tracing` (`logging::TRACE_RECORD_TARGET`), so a
+logger of your own sees it and decides for itself.
+
 **Exactly one record per span.** For an **RPC-served** execution the worker suppresses
 its own record when the reply reaches the caller, and the caller emits the span's single
 record when the reply arrives — same shape, plus a `round_trip` metric (the full
@@ -388,6 +395,8 @@ configuration (default `text`) or at launch by the `-D` runtime override
 
 Both JSON forms emit `time`, `level`, `source`, `message`, and the `context` block. The
 log level comes from `log.level` (default `info`); a `RUST_LOG` environment variable wins.
+The trace record of a traced function does not follow the level: it is written
+[whatever the level says](#what-a-trace-records).
 
 !!! note "Rust port"
     Two deliberate simplifications over the log4j2 appenders: timestamps are always UTC,

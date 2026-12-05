@@ -6671,3 +6671,31 @@ rejected, and the graph's exception handler names a structured error body as the
 
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline` for `mercury-platform-core` and `mercury-knowledge-graph`.
+
+## Increment 236 — the trace record is written whatever the log level says (2026-12-04)
+
+The fifth work package of RFC-0019 (mercury-composable), built with the Java engine's twin of the same day. The
+maintainer's ruling of 2026-12-04: "ensure telemetry logs are printed regardless of LOG_LEVEL", without a
+configuration parameter.
+
+- **As it was.** The record was a `log::info!` of `telemetry.rs`. The `log` facade drops a line at the process's
+  maximum level before the installed logger sees it, so `log.level=warn` left a traced request without its records.
+- **The telemetry function** (`telemetry::write_trace_record`) hands the record straight to the installed logger,
+  `log::logger().log(..)`, at the level `info`, with the module path, the file and the line of its call, and with
+  the target `distributed.tracing`.
+- **The mark** is `logging::TRACE_RECORD_TARGET`, public: the route name of the telemetry function, and the name of
+  the trace logger in the language packs. A logger that an application installs tells the record by it.
+- **The engine's logger** (`PlatformLogger::enabled`) answers yes for a record with that target at any level, `off`
+  included; every other line follows the level. Its `log` is split into `line`, which gives the text, and the
+  print, so a test holds the text.
+- **The maximum level stays as configured,** so the lines of every other crate cost what they cost.
+- **Through the logger and not around it:** the record is one more call of the installed logger, so a logger that
+  wraps the engine's sees it.
+- **The pages.** The observability guide and the configuration reference say that the level does not decide for
+  the trace record.
+- **Test first.** `tests/trace_record_level.rs`, a test binary of its own with a capturing logger and the maximum
+  level `warn`, and the unit test of `PlatformLogger::enabled` failed against the code as it was. The unit test of
+  `line` came with the function.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script` and `mercury-knowledge-graph`.
