@@ -122,6 +122,20 @@ impl TraceState {
         }
     }
 
+    /// The annotations of this execution as a reply envelope carries them
+    /// (Java `applyTraceContext`): the caller of a request-response call
+    /// writes them into the record of that call. A zero-traced hop attaches
+    /// none (Java has no live `TraceInfo` there).
+    pub(crate) fn reply_annotations(&self) -> HashMap<String, rmpv::Value> {
+        if self.zero_traced {
+            return HashMap::new();
+        }
+        self.annotations
+            .iter()
+            .filter_map(|(k, v)| rmpv::ext::to_value(v).ok().map(|value| (k.clone(), value)))
+            .collect()
+    }
+
     /// Resolve a reserved log-context token to its live value
     /// (Java `LogContext.token`). `None` means the key is omitted from the
     /// output (never rendered as null).

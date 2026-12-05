@@ -28,6 +28,19 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    vectors, byte for byte the same in the Java engine. The engine's own lines pass through the function
    (Security 2 and 3). **Upgrade note:** none.
 
+### Fixed
+
+1. **The answer of the HTTP client carries the client's annotations (Increment 232).** `async.http.request` is an
+   event interceptor that answers its caller itself, so the worker attached no annotations to that answer as it does
+   to the answer that a function returns. The trace record of a request-response call to the client, which is
+   written from the answer, held no `destination` annotation; that record exists where an application has taken the
+   client off `skip.rpc.tracing`, whose default lists it. The client's answer now carries the annotations of its
+   execution, for a response and for a failure. The span was there already, since this engine stamps it when the
+   answer is sent, and a function that the client answers through a reply route was already the child of the
+   client's span. The twin of the Java engine's fix, which had to add the span too. With the default configuration
+   no record is added. **Upgrade note:** read - where `skip.rpc.tracing` does not list `async.http.request`, the
+   client's record gains `annotations.destination`.
+
 ### Security
 
 1. **pin-project-lite 0.2.19 (Increment 229).** The lockfile held `pin-project-lite` 0.2.17. On 2026-12-02 its author

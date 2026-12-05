@@ -6545,3 +6545,30 @@ password and leaves its query string out.
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline` for `mercury-platform-core`, `mercury-knowledge-graph`, `mercury-minimalist-kafka`
 and `mercury-opentelemetry-forwarder`.
+
+## Increment 232 — the HTTP client's answer carries its annotations (2026-12-04)
+
+The twin of the Java engine's fix of the same day, found at the build of Increment 231. The maintainer asked for the
+Java flaw to be fixed and for this engine to be checked for it.
+
+- **The flaw.** `async.http.request` is an event interceptor: it answers its caller itself, so the worker's reply
+  path, which attaches the annotations of an execution to the answer that a function returns, never ran for it. The
+  record of a request-response call is written by the caller from the answer (`PostOffice::record_rpc_trace`), so
+  that record held no `destination` annotation. It exists where an application has taken the client off
+  `skip.rpc.tracing`, whose default lists it.
+- **What this engine already had.** The span: `PostOffice::send` stamps the sender's span while the worker's bracket
+  is open, and the client answers inside it. A function that the client answers through a reply route was therefore
+  already the child of the client's span, and the record of a request-response call already held `span_id`. The Java
+  client answers after its worker has returned and lacked both.
+- **The fix.** `TraceState::reply_annotations` says in one place what a reply carries - the annotations of the
+  execution, none for a zero-traced hop - and the worker (`platform.rs`) and the client's own answer
+  (`automation/http_client.rs`) both use it. The client's answer carries them for a response and for a failure.
+- **Not changed.** The progressive relays of the client answer through a reply route only, where the client's
+  worker writes the record itself. `skip.rpc.tracing` keeps its default, so no record is added.
+- **Test first.** `tests/http_client_trace_record.rs`, a test binary of its own that sets `skip.rpc.tracing` to a
+  route that does not exist: a request-response call that succeeds and one whose connection is refused each failed
+  on the missing annotation against the code as it was; the third test, the lineage of a reply route, passed
+  before and after and holds what this engine already did.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script` and `mercury-knowledge-graph`.
