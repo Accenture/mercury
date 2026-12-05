@@ -6572,3 +6572,27 @@ Java flaw to be fixed and for this engine to be checked for it.
 
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script` and `mercury-knowledge-graph`.
+
+## Increment 233 — the HTTP client's answer says how long the call took (2026-12-04)
+
+The twin of the Java engine's fix of the same day. The maintainer ruled that `exec_time` of the HTTP client is the
+time from the request the client received to the answer it had, for a request-response call and for a call with a
+reply route: the DevSecOps team relies on execution time for performance reporting.
+
+- **Measured first,** against a peer that answers after 300 ms: the record of a request-response call held no
+  `exec_time` beside `round_trip=304`, and the record of a call with a reply route held `exec_time=303.5`. The Java
+  engine showed `0.0` and `0.139`.
+- **The request-response call.** The client answers its caller itself and set no execution time on that answer;
+  the worker's reply path, which sets it on the answer that a function returns, never ran for it. The answer now
+  carries the time since the request arrived (`automation/http_client.rs`). A relayed envelope keeps the execution
+  time of the function that wrote it.
+- **The call with a reply route** needed no change: the client's worker awaits the exchange, so the record it writes
+  holds the exchange's time; for a progressive stream the handler returns once the relay is running, so the record
+  holds the time until the stream's head. The Java client now writes its record at the same moments.
+- **The guide** says what `exec_time` means for the client (`docs/guides/observability.md`).
+- **Test first.** `tests/http_client_trace_record.rs` gains a peer that answers after a delay and two tests: the
+  request-response test failed against the code as it was (`exec_time()` of the answer was `None`), and the
+  reply-route test passed before and after and holds what this engine already did.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script` and `mercury-knowledge-graph`.
