@@ -421,9 +421,12 @@ fn parse_route(
     let service = text("service")
         .ok_or_else(|| AppError::new(400, format!("rest[{index}] missing 'service'")))?;
     if service.starts_with("http://") || service.starts_with("https://") {
+        // a refusal quotes the relay target through the rule: without a user id, a password
+        // or a query string
+        let written = crate::util::mask_url(&service);
         return Err(AppError::new(
             400,
-            format!("rest[{index}] HTTP relay is not yet ported (service '{service}')"),
+            format!("rest[{index}] HTTP relay is not yet ported (service '{written}')"),
         ));
     }
     let url =
@@ -952,5 +955,26 @@ headers:
         keep_only.apply(&mut headers);
         assert_eq!(headers.len(), 1);
         assert!(headers.contains_key("accept"));
+    }
+
+    /// A refusal names the key and not the value (RFC-0019): the relay target of a refused
+    /// entry is quoted through the rule for a URL the engine writes. The values are
+    /// placeholder words.
+    #[test]
+    fn a_refused_relay_target_passes_through_the_rule() {
+        let refused = table(
+            r#"
+rest:
+  - service: "http://someone:placeholder@127.0.0.1:8085?token=placeholder"
+    methods: ['GET']
+    url: "/api/refused/relay/*"
+"#,
+        )
+        .err()
+        .expect("an HTTP relay entry is refused");
+        assert_eq!(
+            refused.message(),
+            "rest[0] HTTP relay is not yet ported (service 'http://***@127.0.0.1:8085')"
+        );
     }
 }

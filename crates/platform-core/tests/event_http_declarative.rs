@@ -239,7 +239,7 @@ async fn declarative_event_over_http() {
     assert_eq!(response.body().as_str(), Some("hello"));
 
     // ---- a target with a user id, a password and a query string (RFC-0019): the line at
-    // start-up and the line on a failure write it through the rule for a URL ----
+    // start-up writes it through the rule for a URL, and an event to it is refused ----
     let written = format!("http://***@127.0.0.1:{}/api/event", addr.port());
     assert_eq!(
         line_with("Event-over-HTTP mock.masked.target -> ").await,
@@ -254,20 +254,68 @@ async fn declarative_event_over_http() {
             addr.port()
         )
     );
-    // the HTTP client cannot reach a host that is written with a user id and a password, so
-    // the event is not delivered. The line names the target through the rule; the error text
-    // after it is the client's own and is not covered here (RFC-0019, the refusals)
+    // An Event-over-HTTP target holds no user id and no password: a peer that needs
+    // authentication takes an access token or an API key in a request header. The request
+    // is refused before the call, by a text that names the fault and never the target.
+    let no_credential = "Event-over-HTTP target must not contain a user id or a password - \
+                         send an access token or an API key in a request header";
+    let sent = po
+        .send(
+            EventEnvelope::new()
+                .set_to("mock.masked.target")
+                .set_body("hello")
+                .unwrap(),
+        )
+        .await
+        .expect_err("a send to a target with a user id and a password is refused");
+    assert_eq!(sent.status(), 400);
+    assert_eq!(sent.message(), no_credential);
+    let requested = po
+        .request(
+            EventEnvelope::new()
+                .set_to("mock.masked.target")
+                .set_body("hello")
+                .unwrap(),
+            Duration::from_secs(10),
+        )
+        .await
+        .expect_err("a request to a target with a user id and a password is refused");
+    assert_eq!(requested.status(), 400);
+    assert_eq!(requested.message(), no_credential);
+    // an endpoint that a function names in its call is refused the same way
+    let endpoint = format!(
+        "http://someone:placeholder@127.0.0.1:{}/api/event",
+        addr.port()
+    );
+    let direct = platform_core::automation::event_api::event_over_http(
+        &po,
+        &endpoint,
+        EventEnvelope::new()
+            .set_to("event.save.get")
+            .set_header("type", "get"),
+        Duration::from_secs(10),
+        true,
+    )
+    .await
+    .expect_err("an endpoint with a user id and a password is refused");
+    assert_eq!(direct.message(), no_credential);
+
+    // ---- a target with a query string: the line on a failure leaves it out. The peer does
+    // not serve the route, so the event is not delivered ----
     po.send(
         EventEnvelope::new()
-            .set_to("mock.masked.target")
+            .set_to("mock.query.target")
             .set_body("hello")
             .unwrap(),
     )
     .await
     .expect("declarative send");
-    let failure = line_with(" mock.masked.target to ").await;
+    let failure = line_with(" mock.query.target to ").await;
     assert!(
-        failure.contains(&format!(" mock.masked.target to {written} - ")),
+        failure.contains(&format!(
+            " mock.query.target to http://127.0.0.1:{}/api/event - ",
+            addr.port()
+        )),
         "{failure}"
     );
 }

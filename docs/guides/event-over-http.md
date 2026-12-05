@@ -133,6 +133,12 @@ authentication. `${...}` references (environment variables, base configuration k
 as `server.port` above) resolve when the file loads. An absent file simply leaves the
 feature off.
 
+A target URL holds no user id and no password: an access token or an API key travels in a
+request header. A request to a target that holds them is refused with status 400,
+`Event-over-HTTP target must not contain a user id or a password - send an access token or
+an API key in a request header`, which `send` and `request` return to the caller. The same
+holds for an endpoint that a function names in an Event-over-HTTP call.
+
 A forwarded envelope carries the `x-event-api` marker header, and an event bearing it is
 never forwarded again — the recursion guard that lets two instances declare routes toward
 each other without a loop. It is engine-internal: the worker removes it (together with any

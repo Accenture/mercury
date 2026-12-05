@@ -961,7 +961,10 @@ the traveler-style message (`Walk to {node}`, `Executed {node} with skill {skill
 {time} ms`, `Graph traversal completed in {time} ms`, or `Graph traversal aborted:
 {reason}`), `graph` — the graph id, and `id` — the run's **trace id** (fallback: the flow
 instance id when tracing is off), so an OpenTelemetry dashboard can join these app-log
-lines with the exported spans and metrics. With `log.format=json` or `compact` the
+lines with the exported spans and metrics. The reason of an aborted traversal is the status
+and the error text (`status=409, error=the order is closed`). A structured error body is a
+payload, so the record names it by its kind and size (`status=422, error body not written
+(a map of 2 keys)`); the caller receives it as before. With `log.format=json` or `compact` the
 record embeds as a nested structure that log-analytics platforms (Dynatrace, Splunk, ...)
 index as key-values; in plain `text` format the record prints as its compact JSON string.
 Note that the executor deliberately runs zero-traced (the trace is captured once from the

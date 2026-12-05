@@ -60,6 +60,15 @@ fn opened(headers: &HashMap<String, String>) -> String {
     )
 }
 
+/// The line for an event of an unknown type (RFC-0019): it names the event's type and writes
+/// neither its headers nor its body.
+fn unknown_event(headers: &HashMap<String, String>) -> String {
+    format!(
+        "Invalid event - unknown type {}",
+        headers.get("type").map(String::as_str).unwrap_or_default()
+    )
+}
+
 /// Java `GraphUserInterface` (`@OptionalService("app.env=dev") @WebSocketService("graph")`)
 /// — the Playground websocket UI, registered only in a dev environment.
 #[websocket_service("graph")]
@@ -142,7 +151,7 @@ impl ComposableFunction for GraphUserInterface {
                     )
                     .await;
             }
-            _ => log::error!("Invalid event {headers:?}"),
+            _ => log::error!("{}", unknown_event(&headers)),
         }
         EventEnvelope::new().set_body("ok")
     }
@@ -200,7 +209,7 @@ impl ComposableFunction for JsonPathHandler {
                 };
                 handle_text_message(&po, &get("route"), &get("tx_path"), &message).await;
             }
-            _ => log::error!("Invalid event {headers:?}"),
+            _ => log::error!("{}", unknown_event(&headers)),
         }
         EventEnvelope::new().set_body("ok")
     }
@@ -416,6 +425,25 @@ mod tests {
         assert_eq!(
             opened(&headers),
             "Started ws.900001.1.in, ws.900001.1.out, ip=127.0.0.1, path=/ws/unit/test, token=unit"
+        );
+    }
+
+    /// An event of an unknown type is named by its type (RFC-0019): the line writes neither
+    /// the event's headers nor its body. The values are placeholder words.
+    #[test]
+    fn an_event_of_an_unknown_type_is_named_by_its_type() {
+        let headers: HashMap<String, String> = [
+            ("type", "unit-kind"),
+            ("route", "ws.900003.1.in"),
+            ("query", "key=placeholder"),
+            ("token", "placeholder-token"),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect();
+        assert_eq!(
+            unknown_event(&headers),
+            "Invalid event - unknown type unit-kind"
         );
     }
 }
