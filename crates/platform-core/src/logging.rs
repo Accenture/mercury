@@ -252,31 +252,35 @@ impl LogFormat {
     }
 }
 
+/// The target that marks a trace record (RFC-0019 of mercury-composable): the
+/// route name of the telemetry function, and the name of the trace logger in
+/// the language packs.
+///
+/// A record with this target is written whatever the log level says. Whether
+/// a request is traced is decided by the `tracing` flag of its REST entry and
+/// not by a level, so the telemetry function hands its record straight to the
+/// installed logger, past the facade's maximum level, and the logger of this
+/// module writes it at any level. A logger of an application's own decides
+/// for itself; this constant lets it tell the record apart.
+pub const TRACE_RECORD_TARGET: &str = "distributed.tracing";
+
 /// The process logger (the log4j2 appenders' analog).
 struct PlatformLogger {
     format: LogFormat,
     level: log::LevelFilter,
 }
 
-impl log::Log for PlatformLogger {
-    fn enabled(&self, metadata: &log::Metadata) -> bool {
-        metadata.level() <= self.level
-    }
-
-    fn log(&self, record: &log::Record) {
-        if !self.enabled(record.metadata()) {
-            return;
-        }
-        let now = std::time::SystemTime::now();
+impl PlatformLogger {
+    /// The text this logger prints for a record, in its format.
+    fn line(&self, record: &log::Record, now: std::time::SystemTime) -> String {
         let time = trace::iso8601_utc(now);
         if self.format == LogFormat::Text {
-            println!(
+            return format!(
                 "{time} {:<5} [{}] {}",
                 record.level(),
                 record.module_path().unwrap_or("unknown"),
                 record.args()
             );
-            return;
         }
         let mut line = serde_json::Map::new();
         line.insert("time".into(), serde_json::Value::String(time));
@@ -328,12 +332,25 @@ impl log::Log for PlatformLogger {
         let line = serde_json::Value::Object(line);
         match self.format {
             // pretty-print JSON, one record over multiple lines
-            LogFormat::Json => println!(
-                "{}",
+            LogFormat::Json => {
                 serde_json::to_string_pretty(&line).unwrap_or_else(|_| line.to_string())
-            ),
+            }
             // compact jsonl: one record per line, no CR/LF within a record
-            _ => println!("{line}"),
+            _ => line.to_string(),
+        }
+    }
+}
+
+impl log::Log for PlatformLogger {
+    /// The level decides, except for a trace record: a record with the target
+    /// [`TRACE_RECORD_TARGET`] is written at any level.
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.target() == TRACE_RECORD_TARGET || metadata.level() <= self.level
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            println!("{}", self.line(record, std::time::SystemTime::now()));
         }
     }
 
@@ -478,6 +495,84 @@ mod tests {
             "context:\n  timestamp: $service\n  utc: hello\n",
         ));
         assert!(!both_taken.tokens.iter().any(|(_, t)| t == "utc"));
+    }
+
+    /// The level decides for every line but the trace record, which is
+    /// written at any level, `off` included (RFC-0019).
+    #[test]
+    fn a_trace_record_is_written_whatever_the_level() {
+        let info = |target: &'static str| {
+            log::Metadata::builder()
+                .level(log::Level::Info)
+                .target(target)
+                .build()
+        };
+        for level in [
+            log::LevelFilter::Off,
+            log::LevelFilter::Error,
+            log::LevelFilter::Warn,
+            log::LevelFilter::Info,
+        ] {
+            let logger = PlatformLogger {
+                format: LogFormat::Text,
+                level,
+            };
+            assert!(
+                log::Log::enabled(&logger, &info(TRACE_RECORD_TARGET)),
+                "a trace record at the level {level}"
+            );
+            // the control: any other line follows the level
+            assert_eq!(
+                level >= log::LevelFilter::Info,
+                log::Log::enabled(&logger, &info("platform_core::telemetry")),
+                "an info line at the level {level}"
+            );
+        }
+    }
+
+    /// The mark changes whether the record is written and nothing of what is
+    /// written: the line is the one an unmarked record gives, in each format,
+    /// and the JSON formats keep the record as a structured object.
+    #[test]
+    fn a_trace_record_is_the_line_it_was() {
+        let now = std::time::SystemTime::now();
+        let text = r#"{"trace":{"path":"GET /api/hello","service":"v1.hello"}}"#;
+        let line = |format: LogFormat, target: &str| {
+            let logger = PlatformLogger {
+                format,
+                level: log::LevelFilter::Warn,
+            };
+            logger.line(
+                &log::Record::builder()
+                    .args(format_args!("{text}"))
+                    .level(log::Level::Info)
+                    .target(target)
+                    .module_path_static(Some("platform_core::telemetry"))
+                    .file_static(Some("crates/platform-core/src/telemetry.rs"))
+                    .line(Some(1))
+                    .build(),
+                now,
+            )
+        };
+        for format in [LogFormat::Text, LogFormat::Json, LogFormat::Compact] {
+            assert_eq!(
+                line(format, "platform_core::telemetry"),
+                line(format, TRACE_RECORD_TARGET)
+            );
+        }
+        let written = line(LogFormat::Text, TRACE_RECORD_TARGET);
+        assert!(
+            written.ends_with(&format!(" INFO  [platform_core::telemetry] {text}")),
+            "{written}"
+        );
+        let compact: serde_json::Value =
+            serde_json::from_str(&line(LogFormat::Compact, TRACE_RECORD_TARGET)).expect("jsonl");
+        assert_eq!("INFO", compact["level"]);
+        assert_eq!(
+            "platform_core::telemetry(crates/platform-core/src/telemetry.rs:1)",
+            compact["source"]
+        );
+        assert_eq!("v1.hello", compact["message"]["trace"]["service"]);
     }
 
     /// Developer keys render first and the template wins, so a business key

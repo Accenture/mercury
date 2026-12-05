@@ -28,6 +28,19 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    vectors, byte for byte the same in the Java engine. The engine's own lines pass through the function
    (Security 2 and 3). **Upgrade note:** none.
 
+### Changed
+
+1. **The trace record is written whatever the log level says (Increment 236; RFC-0019 in mercury-composable).**
+   `distributed.tracing` writes one record to the log for each function of a traced request. The record was an
+   `info` line, so `log.level=warn`, or `RUST_LOG=warn`, dropped it before the logger saw it. The telemetry function
+   now hands the record straight to the installed logger, with the target `distributed.tracing`
+   (`logging::TRACE_RECORD_TARGET`), and the engine's logger writes a record with that target at any level, `off`
+   included. The `tracing` flag of a REST entry decides whether a request is traced. The record is the line it was
+   in the three formats, and the process's maximum level stays as configured, so every other line costs what it
+   cost. A logger that an application installs in place of the engine's is handed the record and decides for
+   itself. **Upgrade note:** read - an installation that runs at `warn` or above gets one record for each function
+   of a traced request, and turns tracing off in the REST entry to leave them out.
+
 ### Fixed
 
 1. **The answer of the HTTP client carries the client's annotations (Increment 232).** `async.http.request` is an

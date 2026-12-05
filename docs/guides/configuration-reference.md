@@ -417,6 +417,10 @@ set this key to `false` to opt out. Read by `crates/platform-core` (logging).
 Process log level. The `RUST_LOG` environment variable, when set, wins over this key. Read
 by `crates/platform-core` (logging).
 
+The trace record that `distributed.tracing` writes for each function of a traced request
+does not follow this level: it is written at any level, `off` included. The `tracing` flag
+of a REST entry decides whether a request is traced.
+
 !!! note "Rust port"
     A port addition — the Java original configures levels through log4j2 XML instead.
 
