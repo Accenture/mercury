@@ -6502,3 +6502,46 @@ it yet.
 
 Gates: `cargo fmt --all --check`, `cargo clippy -p mercury-platform-core --all-targets --locked --offline -- -D
 warnings` and `cargo test -p mercury-platform-core --locked --offline`.
+
+## Increment 231 — the trace path without a query string, and `mask_url` at the sites that write a URL (2026-12-04)
+
+The twin of the Java engine's change of the same day, and the second work package of RFC-0019 in
+mercury-composable (its design spec, sections 3.1 and 3.3). The maintainer ruled on 2026-12-04 that the trace path
+of an inbound request is the method and the URI path, and that a URL which an engine writes masks a user id and
+password and leaves its query string out.
+
+- **The trace path.** `automation/server.rs` built it as the method, the path and the query string, following the
+  Java rule of Increment 56. It is now the method and the path. A fragment does not reach that line: the parser of
+  the request line drops it. The request is not changed, so a function reads its query parameters as before. What
+  follows without a further change: the `path` of every trace record of the request, `my_trace_path`, `trace_path`
+  in the log context, the exported `path` span attribute and the audit store's column.
+- **The sites that write a URL,** each through `platform_core::util::mask_url`:
+    - the HTTP client's `destination` annotation (`automation/http_client.rs`), which was cut at the last `?` and
+      kept a fragment;
+    - an Event-over-HTTP target (`automation/event_api.rs`): the line at start-up, the line for an invalid entry,
+      the lines on a failure, and the text of the refusal for an endpoint without `://`;
+    - the API fetcher's INFO line and its `url` annotation, for a single call and for `for_each`
+      (`knowledge-graph`: `fetcher.rs`); the `for_each` line now names the host, as the single-call line does;
+    - the `server.url` annotation of `graph.task` and of the state skills, through
+      `TaskServer::written_endpoint` (`knowledge-graph`: `task_server.rs`, `skills.rs`, `suspend.rs`);
+    - the Schema Registry URL in the schema codec's line (`minimalist-kafka`: `schema/mod.rs`), where the client
+      takes its basic credentials from the URL by default;
+    - the OTLP endpoint in the forwarder's line (`opentelemetry-forwarder`: `lib.rs`).
+- **The lines a Playground session writes when it opens** (`knowledge-graph`: `ws_ui.rs`) leave the query string
+  out; the path and the URL's last segment stay.
+- **A further declared limit of the rule,** with its vector: the rule reads one URL, so a text that holds a list of
+  URLs is split by its caller. `mask-url-vectors.json` now holds 36 vectors, eight of them the declared limits, and
+  is byte-identical with the Java engine's copy.
+- **Not covered, and found by a test of this increment:** the HTTP client cannot reach a host that is written with
+  a user id and a password, and the error text of that failure names them. That text follows the masked target in
+  an Event-over-HTTP failure line, and it is the body of the client's answer. The Java client behaves alike. A
+  refusal before the call, by a text that names the fault, is proposed for the refusals' work package of RFC-0019.
+- **Test first.** Each test failed against the code as it was: the edge test that held the query string in three
+  assertions (`tests/rest_automation.rs`), a unit test for the `destination` text, the declarative
+  Event-over-HTTP test with a capturing logger and a target that holds a user id, a password and a query string,
+  unit tests for the fetcher's text, the task server's text and the open line, and two tests with a capturing
+  logger for the schema codec's line and the forwarder's line.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline` for `mercury-platform-core`, `mercury-knowledge-graph`, `mercury-minimalist-kafka`
+and `mercury-opentelemetry-forwarder`.

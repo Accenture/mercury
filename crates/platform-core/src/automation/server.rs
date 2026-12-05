@@ -828,12 +828,11 @@ async fn process(
         http_request = http_request.set_cookie(key, value);
     }
     let po = PostOffice::new(&state.platform);
-    // Java appends the query string to the trace path (HttpRouter)
-    let trace_path = if query_text.is_empty() {
-        format!("{method} {path}")
-    } else {
-        format!("{method} {path}?{query_text}")
-    };
+    // the trace path is the method and the URI path (Java HttpRouter.tracePathOf): the
+    // query string is left out of it, and a fragment does not reach this point - the
+    // request line's parser drops it. The request is not changed: the function reads
+    // its query parameters as before (RFC-0019)
+    let trace_path = format!("{method} {path}");
     // the edge's round-trip span: minted at receipt, closed when the response
     // completes, with the inbound traceparent's span as ITS parent - so the
     // first function parents onto the edge and the whole request is one span

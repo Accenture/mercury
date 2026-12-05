@@ -609,11 +609,14 @@ a person or an AI assistant - needs to know where a value can go:
   to a later step.
 - **A credential in the application log is the issue.** Two things write there, and the next two
   items name them.
-- **The fetcher logs each call's URL.** At INFO it writes the method, the target URL with its path
-  and its query string, and the names of the parameters. It annotates the trace with the same URL,
-  so the URL is also in the trace record and, where telemetry forwarding is on, at the telemetry
-  backend. The request's headers and body are never in those lines. A credential therefore travels
-  in a `header.` target, never in a `query.` or `path_parameter.` one.
+- **The fetcher logs each call's URL.** At INFO it writes the method, the target URL with its
+  path, and the names of the parameters. It annotates the trace with the same URL, so the URL is
+  also in the trace record and, where telemetry forwarding is on, at the telemetry backend. On its
+  way to those lines the URL passes through one rule: a user id and password are written as `***`,
+  and the query string is left out. A path parameter is part of the path and is written. The
+  request's headers and body are never in those lines. The rule is a best effort for the shapes it
+  recognises, and a URL is also what a proxy and the provider's own log write, so a credential
+  still travels in a `header.` target, never in a `query.` or `path_parameter.` one.
 - **Your own code logs what you tell it to.** A composable function or a fetch feature that logs
   its request, its headers or its input writes whatever they carry.
 - **Two more ways out of a run** deserve the same thought: an `output.` mapping returns its value

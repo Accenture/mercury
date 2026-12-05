@@ -10,3 +10,7 @@ event.http:
     target: 'http://127.0.0.1:${server.port}/api/event'
     headers:
       authorization: 'demo'
+  # a target that holds a user id, a password and a query string: the lines the engine
+  # writes about it hold neither (RFC-0019)
+  - route: 'mock.masked.target'
+    target: 'http://someone:placeholder@127.0.0.1:${server.port}/api/event?view=full'

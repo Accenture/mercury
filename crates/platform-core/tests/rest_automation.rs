@@ -1068,8 +1068,9 @@ async fn edge_starts_trace_and_traceparent_parent_is_adopted() {
         .clone()
         .expect("probe ran");
     assert_eq!(seen.0.as_deref(), Some(upstream_trace));
-    // Java appends the query string to the trace path (increment 56)
-    assert_eq!(seen.1.as_deref(), Some("GET /api/traced?flag=on"));
+    // the trace path is the method and the URI path: the query string the caller sent
+    // (?flag=on) is left out of it (RFC-0019)
+    assert_eq!(seen.1.as_deref(), Some("GET /api/traced"));
     assert_eq!(seen.2.as_deref(), Some("biz-9"));
     // the edge's round-trip record (service http.request) is the root - parented on the
     // caller's span - and the first function parents onto the edge, so one span covers
@@ -1086,10 +1087,7 @@ async fn edge_starts_trace_and_traceparent_parent_is_adopted() {
                 serde_json::json!(upstream_span),
                 "the edge's round-trip span parents onto the caller's span"
             );
-            assert_eq!(
-                edge["trace"]["path"],
-                serde_json::json!("GET /api/traced?flag=on")
-            );
+            assert_eq!(edge["trace"]["path"], serde_json::json!("GET /api/traced"));
             assert_eq!(edge["trace"]["status"], serde_json::json!(200));
             assert_eq!(edge["trace"]["success"], serde_json::json!(true));
             assert!(
@@ -1101,11 +1099,8 @@ async fn edge_starts_trace_and_traceparent_parent_is_adopted() {
                 probe["trace"]["parent_span_id"], edge["trace"]["span_id"],
                 "the first function parents onto the edge's round-trip span"
             );
-            // Java appends the query string to the trace path (increment 56)
-            assert_eq!(
-                probe["trace"]["path"],
-                serde_json::json!("GET /api/traced?flag=on")
-            );
+            // every record of the request carries the same trace path, without the query string
+            assert_eq!(probe["trace"]["path"], serde_json::json!("GET /api/traced"));
             assert_eq!(probe["trace"]["from"], serde_json::json!("http.request"));
             break;
         }

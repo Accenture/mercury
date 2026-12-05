@@ -188,6 +188,12 @@
       "text": "Server=db.example.com;Database=orders;User Id=app;Password=${DB_PASSWORD};",
       "written": "Server=db.example.com;Database=orders;User Id=app;Password=${DB_PASSWORD};",
       "note": "declared: a connection string of key=value pairs is not a URL"
+    },
+    {
+      "id": "limit-list-of-urls",
+      "text": "http://one:first@a.example.com:8081,http://two:second@b.example.com:8081",
+      "written": "http://***@a.example.com:8081,http://two:second@b.example.com:8081",
+      "note": "declared: the rule reads one URL. A text that holds a list is split by its caller, and each URL passes through the rule by itself"
     }
   ]
 }

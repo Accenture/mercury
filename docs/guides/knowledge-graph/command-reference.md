@@ -457,8 +457,9 @@ input[]={source} -> {target}
 - `input[]` **source**: a [constant](#constants), a Dictionary **parameter name** (bare), or a
   state-machine value (`model.*`). **Target**: `header.{name}`, `query.{name}`,
   `path_parameter.{name}`, `body.{key}` — or the whole `body` (e.g. to send a string or array as
-  the request body). A credential goes in a `header.` target: the fetcher logs each call's URL,
-  path and query string included ([credentials](skills-reference.md#credentials)).
+  the request body). A credential goes in a `header.` target: the fetcher logs each call's URL
+  with its path, a `path_parameter.` value included, and leaves the query string out as a best
+  effort ([credentials](skills-reference.md#credentials)).
 - `feature[]` entries declare capabilities the calling fetcher must support (e.g. an auth
   mechanism). Built-ins: `log-request-headers` / `log-response-headers` — the fetcher logs the
   request/response headers into its node's `header` section. The value of a request's

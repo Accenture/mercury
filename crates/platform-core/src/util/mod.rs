@@ -90,8 +90,10 @@ pub(crate) fn elapsed_time(duration: std::time::Duration) -> String {
 /// promise that the result holds no credential. A path is written as it is. A
 /// password that holds an unencoded `/`, `?` or `#` ends the authority early,
 /// as RFC 3986 reads it, and a text without `://` has no authority for this
-/// rule. The shared vectors in `tests/resources/mask-url-vectors.json`,
-/// byte-identical with the Java engine's copy, hold those limits.
+/// rule. The rule reads one URL: split a text that holds a list of URLs, and
+/// pass each one through. The shared vectors in
+/// `tests/resources/mask-url-vectors.json`, byte-identical with the Java
+/// engine's copy, hold those limits.
 pub fn mask_url(url: &str) -> String {
     const SCHEME_END: &str = "://";
     const MASKED: &str = "***";

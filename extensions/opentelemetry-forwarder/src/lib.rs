@@ -112,7 +112,9 @@ impl EntryPoint for OtelForwarderBootstrap {
             "OpenTelemetry trace forwarder ready - service={}, OTLP endpoint={}, compression={}, \
              credential headers={:?}",
             exporter.service_name(),
-            exporter.endpoint(),
+            // the endpoint as the line writes it: without a user id, a password or a query
+            // string (RFC-0019). The exporter is given the endpoint as configured.
+            platform_core::util::mask_url(exporter.endpoint()),
             exporter.compression(),
             header_names
         );

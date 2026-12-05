@@ -405,7 +405,7 @@ fn split_endpoint(endpoint: &str) -> Result<(String, String), AppError> {
     let scheme_end = endpoint
         .find("://")
         .map(|i| i + 3)
-        .ok_or_else(|| AppError::new(400, format!("Invalid endpoint {endpoint}")))?;
+        .ok_or_else(|| AppError::new(400, format!("Invalid endpoint {}", written(endpoint))))?;
     match endpoint[scheme_end..].find('/') {
         Some(offset) => {
             let split = scheme_end + offset;
@@ -416,6 +416,12 @@ fn split_endpoint(endpoint: &str) -> Result<(String, String), AppError> {
 }
 
 // ---- declarative Event over HTTP (Java `yaml.event.over.http`) ----
+
+/// An Event-over-HTTP target as a line writes it: without a user id, a password, a
+/// query string or a fragment (RFC-0019). The call goes to the target as configured.
+fn written(target: &str) -> String {
+    crate::util::mask_url(target)
+}
 
 /// One declarative routing entry: the peer's `/api/event` URL plus optional
 /// per-target security headers (Java `EventEmitter.eventHttpTargets` +
@@ -490,7 +496,10 @@ fn load_event_http_routes() -> HashMap<String, EventHttpTarget> {
             continue;
         }
         if split_endpoint(&target).is_err() {
-            log::error!("Invalid Event over HTTP config entry - check target {target}");
+            log::error!(
+                "Invalid Event over HTTP config entry - check target {}",
+                written(&target)
+            );
             continue;
         }
         let mut headers = HashMap::new();
@@ -503,7 +512,8 @@ fn load_event_http_routes() -> HashMap<String, EventHttpTarget> {
             }
         }
         log::info!(
-            "Event-over-HTTP {route} -> {target} with {} header{}",
+            "Event-over-HTTP {route} -> {} with {} header{}",
+            written(&target),
             headers.len(),
             if headers.len() == 1 { "" } else { "s" }
         );
@@ -578,14 +588,14 @@ pub(crate) fn send_with_event_http(
                     if let Err(e) = po.send(response).await {
                         log::error!(
                             "Error in sending callback event {to} from {} to {callback} - {}",
-                            entry.target,
+                            written(&entry.target),
                             e.message()
                         );
                     }
                 } else if reply.status() != 202 {
                     log::error!(
                         "Error in sending async event {to} to {} - status={}, error={}",
-                        entry.target,
+                        written(&entry.target),
                         reply.status(),
                         reply
                             .body_as::<String>()
@@ -596,7 +606,7 @@ pub(crate) fn send_with_event_http(
             Err(e) => {
                 log::error!(
                     "Error in sending event {to} to {} - {}",
-                    entry.target,
+                    written(&entry.target),
                     e.message()
                 );
             }
@@ -654,7 +664,7 @@ fn relay_event_stream(
             Err(e) => {
                 log::error!(
                     "Unable to relay event stream {to} to {} - {}",
-                    entry.target,
+                    written(&entry.target),
                     e.message()
                 );
                 return;
@@ -665,7 +675,7 @@ fn relay_event_stream(
             Err(e) => {
                 log::error!(
                     "Unable to relay event stream {to} to {} - {}",
-                    entry.target,
+                    written(&entry.target),
                     e.message()
                 );
                 return;
@@ -709,7 +719,7 @@ fn relay_event_stream(
         if let Err(e) = po.send(http_event).await {
             log::error!(
                 "Unable to relay event stream {to} to {} - {}",
-                entry.target,
+                written(&entry.target),
                 e.message()
             );
         }

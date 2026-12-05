@@ -395,7 +395,7 @@ pub async fn suspend(
     po.annotate_trace(CID, &cid);
     let server = crate::task_server::TaskServer::of(&ctx.node).map_err(invalid)?;
     if let Some(server) = &server {
-        po.annotate_trace(crate::task_server::URL, server.endpoint());
+        po.annotate_trace(crate::task_server::URL, server.written_endpoint());
     }
     // the request is issued within the skill's own task-scoped trace context,
     // so the store call's span chains onto THIS skill's span (the observable
@@ -565,7 +565,7 @@ pub async fn resume(
     po.annotate_trace(CID, &cid);
     let server = crate::task_server::TaskServer::of(&ctx.node).map_err(invalid)?;
     if let Some(server) = &server {
-        po.annotate_trace(crate::task_server::URL, server.endpoint());
+        po.annotate_trace(crate::task_server::URL, server.written_endpoint());
     }
     // issued within the skill's trace context — the store call's span chains
     // onto this skill's span (Java issues eagerly on the worker thread)

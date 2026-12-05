@@ -262,8 +262,12 @@ impl SchemaCodec {
         let auth_label = settings.auth_label();
         let max_retries = settings.retry.max_retries;
         let client = RegistryClient::new(settings, cache, latest_cache, version_cache, strict_json);
+        // the registry URL as the line writes it: the client takes its basic credentials from
+        // the URL by default, so a user id and password are written as *** and a query string
+        // is left out (RFC-0019). The client is given the URL as configured.
+        let registry = platform_core::util::mask_url(url);
         log::info!(
-            "Schema codec ready (registry={url}, prefix={key_prefix}, \
+            "Schema codec ready (registry={registry}, prefix={key_prefix}, \
              latestCacheTtlSec={latest_ttl_sec}, types=[JSON, AVRO], strictJson={strict_json}, \
              csfle=unsupported, auth={auth_label}, maxRetries={max_retries})"
         );

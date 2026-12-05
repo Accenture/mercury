@@ -752,11 +752,7 @@ async fn process_request(
     let uri = request.finalized_url();
     po.annotate_trace(
         "destination",
-        format!(
-            "{}{}",
-            request.target_host().unwrap_or_default(),
-            raw_url(&uri)
-        ),
+        destination(request.target_host().unwrap_or_default(), &uri),
     );
     let method = request.method().to_string();
     if !matches!(
@@ -1252,11 +1248,11 @@ async fn send_segment(
         .await
 }
 
-fn raw_url(uri: &str) -> &str {
-    match uri.rfind('?') {
-        Some(mark) => &uri[..mark],
-        None => uri,
-    }
+/// The `destination` annotation of a call: the target host and the URI, through the rule
+/// for a URL the engine writes - a user id and password as `***`, the query string and a
+/// fragment left out (Java `AsyncHttpClient`, RFC-0019).
+fn destination(target_host: &str, uri: &str) -> String {
+    crate::util::mask_url(&format!("{target_host}{uri}"))
 }
 
 fn connect_timeout_ms() -> u64 {
@@ -1620,6 +1616,29 @@ impl crate::function::ComposableFunction for AsyncHttpClientService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `destination` annotation passes through the rule for a URL the engine writes
+    /// (RFC-0019): no user id, password, query string or fragment.
+    #[test]
+    fn the_destination_annotation_passes_through_the_rule() {
+        // a query value that holds a question mark: the annotation was cut at the last one
+        assert_eq!(
+            destination(
+                "http://someone:placeholder@api.example.com",
+                "/v1/items?view=full&next=/a?b=c"
+            ),
+            "http://***@api.example.com/v1/items"
+        );
+        // a fragment and no query string: the annotation was cut at a question mark only
+        assert_eq!(
+            destination("https://api.example.com", "/v1/items#view=full"),
+            "https://api.example.com/v1/items"
+        );
+        assert_eq!(
+            destination("https://api.example.com", "/v1/items"),
+            "https://api.example.com/v1/items"
+        );
+    }
 
     /// The server-side request dataset, FLUENT-BUILT (the maintainer's
     /// requirement: the test setup creates a new AsyncHttpRequest and sets

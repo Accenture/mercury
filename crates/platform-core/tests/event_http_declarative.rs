@@ -26,7 +26,7 @@
 //! runtime-bound server, which a shared static registry cannot follow).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -91,8 +91,52 @@ impl ComposableFunction for CaptureCallback {
     }
 }
 
+/// Keeps every line this test binary writes: the lines about a target that holds a user
+/// id, a password and a query string are read from here.
+struct CaptureLogger;
+
+fn captured() -> &'static Mutex<Vec<String>> {
+    static LOGS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    LOGS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+impl log::Log for CaptureLogger {
+    fn enabled(&self, _metadata: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        captured()
+            .lock()
+            .expect("capture log")
+            .push(format!("{}", record.args()));
+    }
+
+    fn flush(&self) {}
+}
+
+/// The first captured line that holds the text, waiting for it up to five seconds.
+async fn line_with(text: &str) -> String {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let found = captured()
+            .lock()
+            .expect("capture log")
+            .iter()
+            .find(|line| line.contains(text))
+            .cloned();
+        match found {
+            Some(line) => return line,
+            None if tokio::time::Instant::now() >= deadline => return String::new(),
+            None => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn declarative_event_over_http() {
+    log::set_boxed_logger(Box::new(CaptureLogger)).expect("the capturing logger is the first");
+    log::set_max_level(log::LevelFilter::Info);
     resources::prepend_resource_root("tests/resources");
     let holding = test_support::temp_path("mercury-eoh-decl");
     overrides::set("transient.data.store", &holding.display().to_string());
@@ -193,4 +237,37 @@ async fn declarative_event_over_http() {
         .await
         .expect("declarative request");
     assert_eq!(response.body().as_str(), Some("hello"));
+
+    // ---- a target with a user id, a password and a query string (RFC-0019): the line at
+    // start-up and the line on a failure write it through the rule for a URL ----
+    let written = format!("http://***@127.0.0.1:{}/api/event", addr.port());
+    assert_eq!(
+        line_with("Event-over-HTTP mock.masked.target -> ").await,
+        format!("Event-over-HTTP mock.masked.target -> {written} with 0 headers")
+    );
+    // the target itself is kept as configured: only the written text changes
+    let configured = get_event_http_target("mock.masked.target").expect("configured route");
+    assert_eq!(
+        configured.target,
+        format!(
+            "http://someone:placeholder@127.0.0.1:{}/api/event?view=full",
+            addr.port()
+        )
+    );
+    // the HTTP client cannot reach a host that is written with a user id and a password, so
+    // the event is not delivered. The line names the target through the rule; the error text
+    // after it is the client's own and is not covered here (RFC-0019, the refusals)
+    po.send(
+        EventEnvelope::new()
+            .set_to("mock.masked.target")
+            .set_body("hello")
+            .unwrap(),
+    )
+    .await
+    .expect("declarative send");
+    let failure = line_with(" mock.masked.target to ").await;
+    assert!(
+        failure.contains(&format!(" mock.masked.target to {written} - ")),
+        "{failure}"
+    );
 }
