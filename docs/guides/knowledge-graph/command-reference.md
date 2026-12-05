@@ -462,9 +462,11 @@ input[]={source} -> {target}
   effort ([credentials](skills-reference.md#credentials)).
 - `feature[]` entries declare capabilities the calling fetcher must support (e.g. an auth
   mechanism). Built-ins: `log-request-headers` / `log-response-headers` — the fetcher logs the
-  request/response headers into its node's `header` section. The value of a request's
-  `authorization` header is logged as `***`: the log shows that an auth feature inserted the
-  header and never holds the credential. That is a best effort for this one header, and a feature
+  request/response headers into its node's `header` section. The value of a credential header is
+  logged as `***`: the log shows that the header was there and never holds the credential. The
+  names are `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie`, and those that
+  [`fetcher.mask.extra.headers`](../configuration-reference.md#fetcher-mask-extra-headers) adds.
+  That is a best effort for the names it knows, and a feature
   is optional: a provider gets one only by listing it, and a feature of your own may take a
   built-in's place ([credentials](skills-reference.md#credentials)). An unsupported feature
   produces a warning from `graph.api.fetcher` (a custom fetcher may enforce it).
@@ -499,7 +501,8 @@ output[]=response.{path} -> result.{key}
   readable there, not just failures); response **headers** are captured on request with
   `feature[]=log-response-headers` on the Provider, landing at
   `{fetcher-node}.header.response.{name}` (request headers: `log-request-headers` →
-  `{fetcher-node}.header.request.{name}`, where an `authorization` header reads `***`).
+  `{fetcher-node}.header.request.{name}`). In both sections a credential header, such as
+  `Authorization` or `Set-Cookie`, reads `***`.
 - **The fetcher never follows redirects** — one Provider call is exactly one HTTP request. A
   `3xx` answer is a non-failure: its status and body are captured like any other response and
   traversal proceeds (only ≥ 400 triggers [failure routing](#failure-routing)). To land on the

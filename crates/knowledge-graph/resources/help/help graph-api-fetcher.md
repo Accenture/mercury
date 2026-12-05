@@ -197,9 +197,11 @@ Notes
 - Provider feature[] flags declare capabilities this fetcher must support.
   Built-ins: log-request-headers and log-response-headers - the fetcher
   logs request/response headers into the "header" section of its
-  properties. The value of a request's authorization header is logged as
-  `***`: the log shows that an auth feature inserted the header and never
-  holds the credential. That is a best effort for this one header. A
+  properties. The value of a credential header is logged as `***`: the
+  log shows that the header was there and never holds the credential.
+  The names are Authorization, Proxy-Authorization, Cookie and
+  Set-Cookie, and those that the parameter fetcher.mask.extra.headers
+  adds. That is a best effort for the names it knows. A
   feature is optional: a provider gets one only by listing it, and a
   feature of your own may take a built-in's place. An unsupported feature
   produces a warning (a custom fetcher may enforce it).

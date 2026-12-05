@@ -94,6 +94,20 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    text names them. **Upgrade note:** a log search, an alert or a test that matched a query string or a user id in
    one of these lines or annotations is to be read again. The fetcher's `for each` line now names the host, as its
    single-call line does: `GET http://host/path, for each ["names"], parallel=2, ttl=30000`.
+4. **The API fetcher's two header logs mask four credential headers, and `fetcher.mask.extra.headers` adds names
+   (Increment 234; RFC-0019).** `log-request-headers` saved `***` for an `Authorization` header alone, and
+   `log-response-headers` saved every response header as it was, a cookie that a provider sets among them. Both save
+   a provider's headers into the fetcher node's `header` section, which any later node can read and map to the
+   response. Both now write `***` in place of the value of `Authorization`, `Proxy-Authorization`, `Cookie` and
+   `Set-Cookie`, in any case, and the entry keeps the header's name, so the log shows that the header was there.
+   The new parameter `fetcher.mask.extra.headers` adds names to those four: a comma-separated list, each name
+   trimmed, an empty item ignored, a name compared as a whole name. No parameter takes one of the four out. The
+   rule is `features::HeaderMask` in `crates/knowledge-graph`, which a fetch feature of an application's own may
+   use. What the fetcher sends and what it reads are not changed. This is a best effort for the names the rule
+   knows: a credential in a header of another name is logged as it is. **Upgrade note:** read - a graph that read
+   the value of a `Cookie`, `Set-Cookie` or `Proxy-Authorization` header from `{node}.header.request.*` or
+   `{node}.header.response.*` gets `***`; a graph that carries a provider's session cookie to a later call uses a
+   fetch feature of its own in place of the generic one.
 
 ---
 ## Version 4.12.32, 12/2/2026

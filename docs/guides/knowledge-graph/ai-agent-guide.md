@@ -227,8 +227,10 @@ engines):
 >       is. Send it in a `header.` target, never in `query.` or `path_parameter.`: the fetcher logs each call's
 >       URL. Map it to `output.` or to `model.` only on purpose: the first returns it to the caller, the second
 >       is saved by a graph that suspends. Never log a request, a header or an input that carries one in a
->       composable function or a fetch feature. `log-request-headers` shows an `Authorization` header as `***`,
->       a best effort for that one header ([credentials](skills-reference.md#credentials)).
+>       composable function or a fetch feature. The two header logs show a credential header as `***` -
+>       `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and the names of
+>       `fetcher.mask.extra.headers` - a best effort for the names they know
+>       ([credentials](skills-reference.md#credentials)).
 > - [ ] A `$` source is an **RFC 9535** JSONPath query, used only as a data mapping's source: no Jayway forms
 >       (`in`, `=~`, `.length()`), and no JSONPath inside a `{reference}`
 >       ([JSON Path](../event-script/syntax.md#json-path)).

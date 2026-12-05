@@ -85,10 +85,11 @@ input[]={source} -> {target}
 - feature[] entries declare capabilities the calling fetcher must support
   (e.g. an auth mechanism). Built-ins: log-request-headers and
   log-response-headers - the fetcher logs request/response headers into the
-  "header" section of its properties. The value of a request's
-  authorization header is logged as `***`: the log shows that an auth
-  feature inserted the header and never holds the credential. That is a
-  best effort for this one header - see the notes of
+  "header" section of its properties. The value of a credential header -
+  Authorization, Proxy-Authorization, Cookie, Set-Cookie and the names of
+  the parameter fetcher.mask.extra.headers - is logged as `***`: the log
+  shows that the header was there and never holds the credential. That is
+  a best effort for the names it knows - see the notes of
   'help graph-api-fetcher'. graph.api.fetcher prints a warning for a
   feature it does not support (a custom fetcher may enforce it).
 

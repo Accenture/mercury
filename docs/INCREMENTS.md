@@ -6596,3 +6596,36 @@ reply route: the DevSecOps team relies on execution time for performance reporti
 
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script` and `mercury-knowledge-graph`.
+
+## Increment 234 — the header rule of the fetcher's two header logs, and `fetcher.mask.extra.headers` (2026-12-04)
+
+The third work package of RFC-0019 (mercury-composable), built with the Java engine's twin of the same day. The
+maintainer's ruling: the header logs always mask `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie`,
+an installation adds names with one parameter, and no parameter takes one of the four out ("The default headers are
+the base").
+
+- **As it was.** `log-request-headers` saved `***` in place of the value of an `Authorization` header and every
+  other request header as it was (Increment 227). `log-response-headers` saved every response header as it was, a
+  cookie that a provider sets among them. Both write into the fetcher node's `header` section, which a later node
+  can read and map to the response.
+- **The rule.** `features::HeaderMask` (`crates/knowledge-graph/src/features.rs`): the four names, and the names of
+  `fetcher.mask.extra.headers` - a comma-separated list, each name trimmed and compared as a whole name in any
+  case, an empty item ignored. `HeaderMask::configured()` reads the parameter once: `load_declared_features`
+  asks for it at startup, as the Java engine reads it when it loads its features. `HeaderMask::of(list)` builds a
+  rule from a list, for a test and for a feature of an application's own. Both built-in features write
+  `mask.logged(name, value)`, so the entry keeps the header's name and holds `***` for a name the rule knows.
+- **Not changed.** What the fetcher sends and what it reads. A header of a name the rule does not know is logged as
+  it is: the rule is a best effort for the names it knows.
+- **The pages.** The skills reference's credentials section, the command reference, `minigraph-commands.json`, the
+  AI agent guide's checklist, a section for the parameter in the configuration reference, and three help pages
+  (`help graph-api-fetcher`, `help data-dictionary`, `help tutorial 6`), mirrored with the rebuilt Playground
+  bundle from the Java repository. The claim `fetcher-request-header-log-masks-authorization` becomes
+  `fetcher-header-logs-mask-credential-headers`, pinned to the rule's own test.
+- **Test first.** Two unit tests of `features.rs` failed against the code as it was - the four names of a request,
+  and a credential header of a response - and four more hold the whole-name comparison, a response header that is
+  no credential, the base without a parameter and the list's reading. `tests/header_mask_configured.rs`, a test
+  binary of its own that sets the parameter before the rule is first read, holds that both built-in features mask
+  a name of the list.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline -p mercury-knowledge-graph`.
