@@ -7,4 +7,4 @@
   a hook is made under it.
   - origin: 2026-11-25-023528
   → serves: vision-mercury
-  <!-- id: hot-deploy-graph-sets | created: 2026-11-24 | last_used: 2026-12-01 | uses: 3 | tier: active | origin: 2026-11-25-023528 -->
+  <!-- id: hot-deploy-graph-sets | created: 2026-11-24 | last_used: 2026-12-01 | uses: 3 | tier: archive-candidate | origin: 2026-11-25-023528 -->

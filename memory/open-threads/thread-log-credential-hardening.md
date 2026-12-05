@@ -59,7 +59,14 @@
   day. The client's refusal of a target host with a user id and a password was asked again for
   an outbound request to a third-party service and kept (the maintainer, 2026-12-04: "Keep the refusal since
   the existing code does not support it anyway"). Record: 2026-12-05-031332.md.
+  **WP5, the trace record whatever the level says, Increment 236:** the telemetry function hands the record
+  straight to the installed logger with the target `distributed.tracing` (`logging::TRACE_RECORD_TARGET`,
+  public), and `PlatformLogger::enabled` answers yes for that target at any level, `off` included; the maximum
+  level stays as configured. Built test first on the branch `feat/trace-record-any-level`, one commit,
+  `825797aa`; the Java half is `0838773d2` on a branch of the same name. Probed with `examples/hello-world` at
+  the level off. #448, merge `c996108c`, MERGED 2026-12-05; the Java half is mercury-composable #719, squash
+  `458a1f310`, merged the same day. Record: 2026-12-05-043421.md.
   **Next:** the further work packages.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 7 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 8 | tier: working | origin: 2026-12-01-025328 -->
