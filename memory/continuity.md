@@ -286,7 +286,7 @@ layers shipped; the two above have held through every re-verify.)*
   `common::FanOutResponse` and stages each batch through `stage_fan_out_responses`, which writes the status until the
   first failure and never after; the warnings keep the Java engine's text; the fixtures `unit-test-foreach-*` are the
   Java files, copied and never edited here; the cases live in `one_failing_element_fails_a_fan_out`.
-  <!-- id: fan-out-first-failure-decides-rust | created: 2026-11-26 | last_used: 2026-11-27 | uses: 2 | tier: active | origin: 2026-11-26-233739 -->
+  <!-- id: fan-out-first-failure-decides-rust | created: 2026-11-26 | last_used: 2026-11-27 | uses: 2 | tier: archive-candidate | origin: 2026-11-26-233739 -->
 
 - **`redis.timeout.ms` is the one deadline of a Redis command: every connection is built with it as the `redis`
   crate's response and connection timeout (Increment 218, 2026-11-27, the maintainer's "Yes, fix it" on a finding
@@ -310,7 +310,7 @@ layers shipped; the two above have held through every re-verify.)*
   depend on the foundation, writes the same words. A new place that reports this failure calls `command_timeout`
   and never appends the crate's text; a timeout text of this engine names its deadline as `after N ms`, the unit
   spaced.
-  <!-- id: redis-timeout-one-deadline-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 2 | tier: active | origin: 2026-11-27-003936 -->
+  <!-- id: redis-timeout-one-deadline-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 2 | tier: archive-candidate | origin: 2026-11-27-003936 -->
 
 - **A value rendered into a `graph.math` expression is one value where it lands, never more expression (Increment
   220, 2026-11-27; the twin of mercury-composable #683 and its fact `math-text-value-one-value`, from a field report;
@@ -336,7 +336,7 @@ layers shipped; the two above have held through every re-verify.)*
   boolean result refused by name. The fixtures `unit-test-compute-ternary*` are the Java files; the cases live in
   `compute_ternary_matches_java_semantics`. The bundle was deployed from the Java branch of #686 and merged after
   it; the chunk, the help page and the fixtures compare equal across the two repositories.
-  <!-- id: math-text-value-one-value-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: active | origin: 2026-11-27-210952 -->
+  <!-- id: math-text-value-one-value-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: archive-candidate | origin: 2026-11-27-210952 -->
 
 - **A flow's timeout is larger than the timeout of the task that waits for it (the maintainer, 2026-12-01;
   Increment 228, #439, merge `575a9800`, MERGED the same day; the twin of mercury-composable #705).** `graph.extension` gave a
@@ -433,7 +433,7 @@ layers shipped; the two above have held through every re-verify.)*
   packages compiled into it (MIT, ISC, BSD 3-Clause), written by the webapp build (Vite's `build.license`) and deployed beside the chunks. It is generated, never edited here;
   `the_bundle_ships_its_license_notices` in `tests/home_page.rs` fails when a deploy leaves it out, and `cargo package --list` carries it. The check that every package has its entry is the Java
   repository's (`BundleNoticesTest`), since the source maps are tracked only there. A deploy-only twin of a webapp change that is not merged yet runs `npm run release:rust` from that change's branch.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-02 | uses: 31 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-04 | uses: 32 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -444,7 +444,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-11-30 | uses: 9 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-11-30 | uses: 9 | tier: archive-candidate | origin: 2026-10-06-053150 -->
 
 - **A Node statement names the current Node.js LTS as the version to use and keeps the true minimum in brackets, and a
   CI action's Node runtime is moved by the action's own release (the maintainer, 2026-11-23; Increment 209, PR #418).** Asked
@@ -478,7 +478,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-11-30 | uses: 9 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-05 | uses: 10 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -494,7 +494,7 @@ layers shipped; the two above have held through every re-verify.)*
   does it" is a reason only where a Java guide or a shipped file states the behaviour. The reader departs from the
   core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
   text.
-  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: active | origin: 2026-11-30-065731 -->
+  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: archive-candidate | origin: 2026-11-30-065731 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace has 28 members and thirteen
@@ -524,7 +524,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-02 | uses: 1 | tier: working | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-02 | uses: 1 | tier: active | origin: 2026-12-02-223744 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

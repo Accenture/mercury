@@ -8,4 +8,4 @@
   so the suite is its gate.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: release-4-12-31 | created: 2026-12-01 | last_used: 2026-12-01 | uses: 1 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: release-4-12-31 | created: 2026-12-01 | last_used: 2026-12-01 | uses: 1 | tier: active | origin: 2026-12-01-025328 -->

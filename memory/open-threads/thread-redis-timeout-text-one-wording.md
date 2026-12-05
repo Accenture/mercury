@@ -6,4 +6,4 @@
   engine's Lettuce text, and accepted the difference of unit. Lesson: put the other engine's text beside a new one
   before settling its wording - the ruling came from that. origin: 2026-11-27-013938.
   → serves: vision-mercury
-  <!-- id: redis-timeout-text-one-wording | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: active | origin: 2026-11-27-013938 -->
+  <!-- id: redis-timeout-text-one-wording | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: archive-candidate | origin: 2026-11-27-013938 -->

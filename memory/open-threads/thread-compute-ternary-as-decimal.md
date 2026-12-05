@@ -7,4 +7,4 @@
   unchanged - compare the chunk, the help page and the fixtures after both merges, as was done here.
   origin: 2026-11-27-210952.
   → serves: vision-mercury
-  <!-- id: compute-ternary-as-decimal | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: active | origin: 2026-11-27-210952 -->
+  <!-- id: compute-ternary-as-decimal | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: archive-candidate | origin: 2026-11-27-210952 -->

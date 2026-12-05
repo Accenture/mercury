@@ -5,4 +5,4 @@
   mirror the Java tests' cases one for one and copy its fixtures byte for byte, so the twin's negative control is
   the Java engine's. origin: 2026-11-27-210952.
   → serves: vision-mercury
-  <!-- id: math-text-value-one-number | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: active | origin: 2026-11-27-210952 -->
+  <!-- id: math-text-value-one-number | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: archive-candidate | origin: 2026-11-27-210952 -->
