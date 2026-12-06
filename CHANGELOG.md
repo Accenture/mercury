@@ -27,6 +27,24 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    URLs is split by its caller (Increment 231). `mask-url-vectors.json` holds the rule and those limits in 36
    vectors, byte for byte the same in the Java engine. The engine's own lines pass through the function
    (Security 2 and 3). **Upgrade note:** none.
+2. **`mercury-log-masking`, an elective filter for the application log, and a public `PlatformLogger` (Increment
+   237; RFC-0019 in mercury-composable).** The engine's logger, `platform_core::logging::PlatformLogger`, is public
+   with `from_config()`, which builds it as `logging::init()` does, and `max_level()`: an application that installs
+   a logger of its own before the engine starts, with the engine's inside, has it for the whole process, and
+   `init()` leaves it in place. The new crate `mercury-log-masking` (`extensions/log-masking`) is that wrapper,
+   with rules: `log_masking::install()` reads the application's `log-masking.yaml` and applies its rules to a
+   line's message - a text, or each text value of a message that is a JSON object, the trace record among them,
+   which keeps its shape and its keys - before the engine's logger writes it. A rule is a name, a regular
+   expression and a replacement (`***` by default), and it replaces what its pattern matches or, with a capture
+   group, its first group only, so `password=sample-word` is written `password=***`. A text longer than
+   `masking.max.length` (8192 characters by default) is cut at that length and marked. A rule file that is not
+   there, or a pattern that does not compile, is an error of `install()` that names the key at fault and, returned
+   from `main`, stops the start. It is a best effort that an installation extends or replaces, and not a detector
+   of credentials or of personal data: it masks what its rules match and does not reach the `context` block of the
+   JSON formats or a line that does not pass through the logger. `log-masking-vectors.json` holds the rules in 27
+   texts, 6 structured messages and 15 refused rule files, byte for byte the same in the Java engine's module. See
+   [Log Masking](docs/guides/log-masking.md). **Upgrade note:** none - nothing is masked until an application calls
+   `install()`, and `logging::init()` behaves as it did.
 
 ### Changed
 

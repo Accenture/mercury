@@ -164,6 +164,13 @@ repo's own source, so it answers the question without opening `crates/`.
 - [claims-registry.json](guides/claims-registry.json) — the machine-readable registry of
   **CI-pinned documentation behavior claims**: each entry names its normative sentence, its pages,
   and the engine test that pins the behavior; an agent may treat these claims as source-verified.
+- [Log Masking](guides/log-masking.md) — the elective `mercury-log-masking` extension: a logger that
+  wraps the engine's (`log_masking::install()` before the engine starts; `PlatformLogger` is public for
+  a wrapper of your own) and applies the rules of `log-masking.yaml` (`masking.max.length`,
+  `masking.rules[]` with `name`, `pattern`, `replacement`, `ignore.case`) to a line's message and to each
+  text value of a structured message such as the trace record; a rule replaces its match or its first
+  capture group; a rule file that cannot be used is an error that stops the start; a best effort, and
+  what it does not reach is listed.
 - [Observability](guides/observability.md) — tracing and telemetry, incl. the trace-context
   lifecycle: the context is task-local, torn down when the function returns, and work you
   `tokio::spawn` from inside a function does not inherit it; the ready-made OTLP forwarder

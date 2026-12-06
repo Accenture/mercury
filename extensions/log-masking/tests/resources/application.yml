@@ -1,0 +1,7 @@
+#
+# Minimal configuration for the log-masking tests: the install test reads the format and the level
+# that the engine's logger takes from here.
+#
+application.name: log-masking-test
+log.format: compact
+log.level: warn

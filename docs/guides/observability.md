@@ -183,7 +183,9 @@ the application log, at `info`, and the level does not decide whether it is writ
 `tracing` flag of the REST entry decides whether a request is traced. With
 `log.level=warn`, or `off`, the record is still written. It is handed to the installed
 logger with the target `distributed.tracing` (`logging::TRACE_RECORD_TARGET`), so a
-logger of your own sees it and decides for itself.
+logger of your own sees it and decides for itself. The elective
+[log-masking](log-masking.md) crate is such a logger: its rules read the record's values,
+and the record keeps its shape.
 
 **Exactly one record per span.** For an **RPC-served** execution the worker suppresses
 its own record when the reply reaches the caller, and the caller emits the span's single

@@ -1,0 +1,28 @@
+#
+# A sample rule file of the log-masking module: a few labelled rules to start from.
+#
+# It is a sample to adapt and to extend, and not a list of what is personal data.
+# What the lines of an installation hold is for the installation to know.
+#
+# A rule replaces what its pattern matches or, when the pattern has a capture group,
+# its first group only, so a rule can keep a name and mask its value.
+# The rules are applied in this order, each to the result of the one before.
+#
+# rule keys: name, pattern, replacement (default '***') and ignore.case (default false)
+#
+masking:
+  # the longest text a pattern runs against, in characters;
+  # a longer text is written cut at this length, with a mark
+  max.length: 8192
+  rules:
+    - name: 'bearer token'
+      pattern: 'Bearer\s+([A-Za-z0-9._~+/=-]+)'
+    - name: 'secret in name=value text'
+      pattern: '(?:password|passwd|secret|token|api[_-]?key)["'']?\s*[=:]\s*["'']?([^\s"'',;&]+)'
+      ignore.case: true
+    - name: 'e-mail address'
+      pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+      replacement: '<e-mail>'
+    - name: 'card number in groups of four digits'
+      pattern: '\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b'
+      replacement: '<card number>'

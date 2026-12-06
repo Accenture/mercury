@@ -47,7 +47,9 @@ cache (`v1.cache.redis`), `mercury-sync-over-async` for the cross-pod streaming 
 route — the last two share the `mercury-redis-connection` client foundation — or
 `mercury-opentelemetry-forwarder` to export the engine's distributed traces over OTLP/HTTP,
 off until `otel.forwarding=true`, or `mercury-agent-loop` for `llm.run`, the agent loop that runs
-model turns through a language pack's `llm.chat` and calls a route for each tool.)
+model turns through a language pack's `llm.chat` and calls a route for each tool, or
+`mercury-log-masking` for an elective filter that applies the rules of your `log-masking.yaml` to a
+line before the engine's logger writes it.)
 
 ## Quick start
 

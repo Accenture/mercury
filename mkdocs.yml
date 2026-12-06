@@ -136,6 +136,7 @@ nav:
       - Built-in Skills: guides/knowledge-graph/skills-reference.md
   - "Operate & integrate":
       - Observability: guides/observability.md
+      - Log Masking: guides/log-masking.md
       - Event over HTTP: guides/event-over-http.md
       - HTTP Response Streaming: guides/http-streaming.md
       - Distributed Cache: guides/distributed-cache.md

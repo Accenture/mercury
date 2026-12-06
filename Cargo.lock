@@ -1265,6 +1265,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mercury-log-masking"
+version = "4.12.32"
+dependencies = [
+ "log",
+ "mercury-platform-core",
+ "regex",
+ "serde_json",
+ "yaml_serde",
+]
+
+[[package]]
 name = "mercury-minigraph-state-redis"
 version = "4.12.32"
 dependencies = [

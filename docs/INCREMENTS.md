@@ -6699,3 +6699,45 @@ configuration parameter.
 
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script` and `mercury-knowledge-graph`.
+
+## Increment 237 — a public PlatformLogger, and the crate mercury-log-masking (2026-12-05)
+
+The sixth work package of RFC-0019 (mercury-composable), built with the Java engine's twin of the same day: the
+logger's elective filter of the spec's 3.9.
+
+- **`PlatformLogger` is public** (`platform_core::logging`), with `from_config()`, which reads `log.format` and
+  `log.level` as `logging::init()` does and prepares the log-context template, and `max_level()`. `init()` builds
+  its logger through `from_config()`. Nothing else of the logger changed.
+- **The wrapper's contract.** The `log` crate takes one logger for a process, and `init()` does nothing when one
+  is installed. An application that installs a logger of its own first, with the engine's inside, has it for the
+  whole process, and sets the process's maximum level from `max_level()`, which `init()` does only for its own.
+- **The crate `mercury-log-masking`** (`extensions/log-masking`, lib `log_masking`): `MaskingRules` reads a
+  `log-masking.yaml` and applies its rules to a text and to the text values of a JSON value; `MaskingLogger` wraps
+  any `log::Log`, applies the rules to a record's message and hands the record on with its level, target, module
+  path, file and line; `install()` and `install_from(location)` put it around the engine's logger.
+- **The rules are the Java module's:** a rule replaces its match or, with a capture group, its first group; a
+  match in which that group took no part and a span of no characters are left; the replacement is a literal; the
+  rules run in the file's order; a text of more than `max.length` characters, counted as Unicode code points, is
+  cut and marked. `tests/resources/log-masking-vectors.json` is byte for byte the Java module's file: 27 texts, 6
+  structured messages, 15 refused rule files.
+- **A structured message in this runtime** is a message that is a JSON object, as the engine's logger takes it:
+  the text values are read one by one and the object is written again from its values when a rule changed one.
+  A message with nothing to mask is handed on as the text it was.
+- **A rule file that cannot be used** is an error of `install()`, which installs nothing; `MaskingError` converts
+  into `AppError`, so `log_masking::install()?` in `main` stops the start. A key that is not one of the file's is
+  refused, since a rule option with a slip in its name would do nothing.
+- **Declared and not built:** the `context` block that the engine's logger adds to a JSON line is not reached,
+  and the probe shows the trace path and an `update_context` key there as they are; the classes `\d`, `\w`,
+  `\s` and `\b` are Unicode here and ASCII in the Java engine, and `$` differs at a final line feed.
+- **The cost,** release build, a logger that formats each message and writes nowhere, an even mix of a plain
+  line, a line with an address and a trace record: about 26,000,000 lines per second without the masking logger
+  and about 850,000 with the four sample rules (`tests/cost.rs`).
+- **The pages.** A guide, `docs/guides/log-masking.md`, in the navigation and the AI index; the observability
+  guide points to it; the crate's README; the root README names the crate.
+- **Test first.** `crates/platform-core/tests/platform_logger_public.rs` did not compile against the code as it
+  was, where the logger was private. The crate's tests failed against a skeleton that masked nothing and refused
+  nothing.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
+`cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script`, `mercury-knowledge-graph` and
+`mercury-log-masking`.
