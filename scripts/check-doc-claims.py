@@ -107,12 +107,16 @@ def main() -> int:
                 candidates = list(crate.rglob(f"{stem}.rs"))
             # match a fn DEFINITION (any visibility, incl. pub(crate)), not a
             # call site or comment; /* */ blocks are stripped first so a
-            # commented-out pin cannot keep a claim green
+            # commented-out pin cannot keep a claim green. A block comment starts at
+            # a line start or after white space: a `/*` inside a text - a route pattern
+            # such as "/api/files/*", an Accept header "*/*" - is not one, and read as
+            # one it hid every test between it and the next `*/`
             def_rx = re.compile(
                 rf"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+{re.escape(fn)}\s*[(<]",
                 re.MULTILINE)
             sources = [read_text(p) for p in candidates if p.is_file()]
-            sources = [re.sub(r"/\*.*?\*/", "", s, flags=re.DOTALL)
+            sources = [re.sub(r"(?:(?<=\s)|^)/\*.*?\*/", "", s,
+                              flags=re.DOTALL | re.MULTILINE)
                        for s in sources if s is not None]
             if not sources:
                 errors.append(f"{cid}: test file not found: {test}")

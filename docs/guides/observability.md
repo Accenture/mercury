@@ -165,7 +165,14 @@ present, your `annotations`:
 
 `service`, `from`, `path`, `origin`
 :   The executed route, the calling route, the trace path (e.g. `GET /api/greeting/eric`),
-    and the application instance id.
+    and the application instance id. For an inbound HTTP request the trace path is built at
+    the REST edge: it is the method and the URI path, without the query string and without
+    a fragment - `GET /api/profile/100` for a request to `/api/profile/100?name=value`. A
+    path parameter is part of the path and is written. The same text is `my_trace_path` in
+    a function's headers, `trace_path` in the [log context](#log-context) and the `path`
+    attribute of an exported span. A function reads its query parameters from the request,
+    as before. A trace path that an application sets itself is written as it is, and the
+    Kafka flow adapter's is `KAFKA /topic`.
 
 `start`, `exec_time`
 :   ISO-8601 UTC start time, and the function's execution time in milliseconds
@@ -398,7 +405,9 @@ configuration (default `text`) or at launch by the `-D` runtime override
 Both JSON forms emit `time`, `level`, `source`, `message`, and the `context` block. The
 log level comes from `log.level` (default `info`); a `RUST_LOG` environment variable wins.
 The trace record of a traced function does not follow the level: it is written
-[whatever the level says](#what-a-trace-records).
+[whatever the level says](#what-a-trace-records). `debug` and `trace` are development
+settings: they turn on the lines of every crate that logs through the `log` facade, and
+nothing in those lines is masked ([What the log holds](#log-content)).
 
 !!! note "Rust port"
     Two deliberate simplifications over the log4j2 appenders: timestamps are always UTC,
@@ -497,8 +506,75 @@ key added by `update_context`:
 - Feature off (`app.log.context: false`) costs one boolean check per log line.
 - The `text` format never renders a context block, whatever the configuration.
 
+## What the log holds, and what the engine masks {#log-content}
+
+The engine masks what it writes itself where it can tell that a value is a credential.
+That is a best effort for the shapes it recognises, and no more: the engine does not know
+what a path, a payload or a line of your own holds. This section says what is written
+where, and what is written as it is.
+
+### What is written where {#log-content-table}
+
+| What | Where it is written | What the engine does |
+|:-----|:--------------------|:---------------------|
+| The trace path of an inbound HTTP request | The `path` of every trace record of the request, `my_trace_path`, `trace_path` in the log context, the `path` attribute of an exported span | Writes the method and the URI path. The query string and a fragment are left out at the REST edge; a path parameter is written |
+| A URL | The API fetcher's `info` line and its `url` annotation; the HTTP client's `destination` annotation; the `server.url` annotation of a task; an Event-over-HTTP target; the start-up lines of the schema codec and the OpenTelemetry forwarder | Writes a user id and password as `***` and leaves the query string and a fragment out (`platform_core::util::mask_url`, a public function that a line of your own can use) |
+| A provider's request and response headers | `{node}.header.request.*` and `{node}.header.response.*`, by the fetcher's `log-request-headers` and `log-response-headers` features | Saves `***` for `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and the names of `fetcher.mask.extra.headers`. A header of another name is recorded as it is |
+| The configured headers of an Event-over-HTTP target and of the OpenTelemetry forwarder | A start-up line | Writes their count, or their names, and never a value |
+| A setting or a request that is refused | An error line, and the error that the caller gets | Names the key at fault and not the value: `server.url`, a provider's URL and a relay target of a REST entry through the URL rule, a `server.header[]` entry by its position, a target host that holds a user id and a password by its fault |
+| A graph that fails | `Graph traversal aborted:` and the line of the graph's exception handler | Writes the status and the error text, and names a structured error body by its kind and size |
+| The trace record | The application log, at `info` | Writes it whatever the level says: `path`, `service`, `from`, `status`, `exception` and the annotations |
+| An error | The line for a function's error that no caller waits for; a flow's or a graph's failure; a failed run of an asynchronous `graph.extension` | Writes the status and the error text as they are |
+
+!!! note "Rust port"
+    The Java page has two more rows, for lines that this engine does not have. The Java
+    HTTP client writes every outbound request and response at DEBUG; this engine's client
+    has no such line. And journaling is not ported, so no input or output of a route is
+    sent to a recorder. The Java engine also writes a relay target, a WebSocket client's
+    target and an OAuth allow-list entry through the URL rule, and names a refused cookie
+    by its fault; this engine has no relay, no such client, no allow-list and no cookie
+    line. A REST entry that names a relay target is refused here, and the refusal passes
+    the target through the rule.
+
+### What is declared and not masked {#log-content-declared}
+
+- **Where a credential travels.** In a request header: an access token or an API key. The
+  engine leaves a query string out of its lines, and that does not make a query string a
+  safe place: a proxy, a gateway and the provider's own access log write it too.
+- **A path.** A path parameter, and a secret inside a URL's path, are written as they are -
+  in the trace path and in every URL that the engine writes.
+- **A payload.** The engine does not know what a body holds. No line of this engine writes
+  a request or the body of a response that succeeded; the text of an error is written, as
+  the next item says.
+- **An error text.** An error's message is logged, and it is the `exception` of the trace
+  record and of an exported span, as its author wrote it.
+- **The application's own values.** What you pass to `annotate_trace` and to
+  `update_context`, a trace path that you set yourself, and every line of your own.
+- **The level.** `debug` and `trace` are development settings. `log.level=debug`, or
+  `RUST_LOG=debug`, turns on the lines of every crate that logs through the `log` facade -
+  the HTTP, Kafka and Redis clients among them - and the engine does not know what they
+  write ([`log.level`](configuration-reference.md#loglevel)).
+- **The trace record.** The level does not decide whether it is written; a request's
+  `tracing` flag does ([What a trace records](#what-a-trace-records)).
+- **The libraries' own lines** - the Kafka and Redis clients and the HTTP stack among them -
+  and the retention and masking of your telemetry backend.
+- **What the elective filter reaches.** The [log-masking](log-masking.md) crate applies
+  rules of your own to a line before the engine's logger writes it. Nothing is masked until
+  an application calls its `install()`, and it has limits of its own
+  ([What it reads, and what it does not reach](log-masking.md#reach)).
+
+For a graph, [Credentials - security by design](knowledge-graph/skills-reference.md#credentials)
+says the same from the designer's side: a credential in a graph's state is not the issue,
+and one in the application log is.
+
+!!! note "Rust port"
+    The Java list has one more item, the lines that name a person on purpose - the operator
+    of a manual job run of the mini-scheduler and the user who suspends an application
+    instance. This engine has neither the scheduler nor the presence connector.
+
 ## See also
 
+- [Log Masking](log-masking.md) — the elective filter that applies rules of your own to a line.
 - [Architecture Overview](architecture.md) — the three layers the span tree mirrors.
 - [Getting Started](getting-started.md) — run `hello-world` and watch these records live.
 - [Function agent guide](event-driven/ai-agent-guide.md) — the PostOffice API surface.

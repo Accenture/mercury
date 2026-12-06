@@ -180,6 +180,10 @@ the input shape varies too.
 >       explicit `static` with interior mutability, not in `&self` fields.
 > - [ ] Blocking or CPU-heavy work is wrapped in `tokio::task::spawn_blocking` — `handle_event`
 >       runs on the async runtime and must not block it.
+> - [ ] **What the function logs is yours to decide.** A line of its own, a value passed to
+>       `annotate_trace` or `update_context`, and the message of an error it returns are written as
+>       they are: no credential, and no personal data that the log must not hold
+>       ([what is declared and not masked](../observability.md#log-content-declared)).
 
 ---
 

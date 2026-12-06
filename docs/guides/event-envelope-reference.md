@@ -78,9 +78,12 @@ one is minted); the worker copies the request's correlation id onto the reply. T
 |---|---|
 | `set_trace(&str, &str) -> Self` | `trace_id() -> Option<&str>`, `trace_path() -> Option<&str>` |
 
-The distributed-trace identity and path (e.g. `GET /api/greeting/{user}`). Normally the
+The distributed-trace identity and path (e.g. `GET /api/greeting/eric`). Normally the
 platform manages these: the REST edge starts a trace when the endpoint declares
 `tracing: true`, and every `PostOffice` send/RPC inside a traced function propagates them.
+The edge sets the path to the method and the URI path as the caller sent it; the query
+string and a fragment are left out
+([What a trace records](observability.md#what-a-trace-records)).
 
 #### `set_span_id(span_id)` / `span_id()`
 

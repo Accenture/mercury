@@ -711,6 +711,88 @@
       "quote": "The target's flow runs under that deadline plus one second",
       "test": "crates/knowledge-graph::graph_runtime::a_synchronous_target_outlives_the_node_that_waits_for_it",
       "since": "4.12.32+"
+    },
+    {
+      "id": "trace-path-holds-no-query-string",
+      "claim": "The trace path of an inbound HTTP request is the method and the URI path; the query string and a fragment are left out at the REST edge.",
+      "pages": [
+        "docs/guides/observability.md",
+        "docs/guides/reserved-names-and-headers.md",
+        "docs/guides/event-envelope-reference.md"
+      ],
+      "quote": "it is the method and the URI path, without the query string and without a fragment",
+      "test": "crates/platform-core::rest_automation::edge_starts_trace_and_traceparent_parent_is_adopted",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "written-url-masks-user-id-and-leaves-query-out",
+      "claim": "A URL that the engine writes to a log line or a trace annotation passes through util::mask_url: a user id and password are written as *** and the text is cut at its first ? or #.",
+      "pages": [
+        "docs/guides/observability.md"
+      ],
+      "quote": "Writes a user id and password as `***` and leaves the query string and a fragment out",
+      "test": "crates/platform-core::mask_url_vectors::every_vector_is_written_as_the_file_says",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "trace-record-written-at-any-level",
+      "claim": "The trace record of a traced function is written whatever the log level says: at the level warn the record still reaches the installed logger.",
+      "pages": [
+        "docs/guides/observability.md"
+      ],
+      "quote": "Written whatever the log level says",
+      "test": "crates/platform-core::trace_record_level::the_trace_record_reaches_the_logger_when_the_level_is_warn",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "event-over-http-target-holds-no-user-id",
+      "claim": "An Event-over-HTTP target that holds a user id and a password is refused with a text that says where a credential travels.",
+      "pages": [
+        "docs/guides/event-over-http.md"
+      ],
+      "quote": "A target URL holds no user id and no password",
+      "test": "crates/platform-core::event_api::a_target_with_a_user_id_and_password_is_refused",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "schema-codec-line-masks-registry-url",
+      "claim": "The start-up line of the schema codec writes the Schema Registry URL through util::mask_url, so a user id and password in the URL are written as ***.",
+      "pages": [
+        "docs/guides/minimalist-kafka.md"
+      ],
+      "quote": "a user id and password in the registry URL are written as `***`",
+      "test": "crates/minimalist-kafka::written_url::the_schema_codec_line_masks_the_registry_url",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "log-masking-rule-replaces-first-group",
+      "claim": "A log-masking rule replaces what its pattern matches or, with a capture group, its first group only; a match in which that group took no part and a span of no characters are left as they are.",
+      "pages": [
+        "docs/guides/log-masking.md"
+      ],
+      "quote": "A match in which the first group took no part is left as it is",
+      "test": "extensions/log-masking::log_masking_vectors::every_text_is_written_as_its_vector_says",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "log-masking-structured-message-keeps-shape",
+      "claim": "A message that is a JSON object passes through the log-masking rules value by value and keeps its shape and its keys.",
+      "pages": [
+        "docs/guides/log-masking.md"
+      ],
+      "quote": "The message keeps its shape and its keys",
+      "test": "extensions/log-masking::log_masking_vectors::every_structured_message_is_written_as_its_vector_says",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "log-masking-unusable-rules-stop-the-start",
+      "claim": "A log-masking rule file that cannot be read, or that holds a rule the crate cannot use, is an error of install(), which installs nothing, so an application that returns it from main does not start.",
+      "pages": [
+        "docs/guides/log-masking.md"
+      ],
+      "quote": "A filter that quietly filters nothing is worse than none",
+      "test": "extensions/log-masking::install::install_refuses_rules_that_cannot_be_used_and_then_installs_once",
+      "since": "4.12.33+"
     }
   ]
 }
