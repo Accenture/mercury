@@ -636,6 +636,9 @@ a person or an AI assistant - needs to know where a value can go:
   condition holds; and the two built-in header features are demonstrations - leave them out, or
   put a `FeatureRunner` of your own in their place, under its own name, that records what your
   security rules allow ([`#[fetch_feature]`](../macros-reference.md)).
+- **The whole of it, for every layer** - what the engine writes where, what it masks and what it
+  leaves as it is - is in the observability guide:
+  [What the log holds, and what the engine masks](../observability.md#log-content).
 
 ## graph.extension {#extension}
 

@@ -230,7 +230,8 @@ engines):
 >       composable function or a fetch feature. The two header logs show a credential header as `***` -
 >       `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and the names of
 >       `fetcher.mask.extra.headers` - a best effort for the names they know
->       ([credentials](skills-reference.md#credentials)).
+>       ([credentials](skills-reference.md#credentials);
+>       [what the log holds](../observability.md#log-content)).
 > - [ ] A `$` source is an **RFC 9535** JSONPath query, used only as a data mapping's source: no Jayway forms
 >       (`in`, `=~`, `.length()`), and no JSONPath inside a `{reference}`
 >       ([JSON Path](../event-script/syntax.md#json-path)).

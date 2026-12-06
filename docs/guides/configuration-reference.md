@@ -421,6 +421,12 @@ The trace record that `distributed.tracing` writes for each function of a traced
 does not follow this level: it is written at any level, `off` included. The `tracing` flag
 of a REST entry decides whether a request is traced.
 
+`debug` and `trace` are development settings. They turn on the lines of every crate that
+logs through the `log` facade, the HTTP, Kafka and Redis clients among them, and the engine
+masks nothing in those lines. Keep the level at `info` or above wherever real credentials
+or personal data are in use
+([What the log holds, and what the engine masks](observability.md#log-content)).
+
 !!! note "Rust port"
     A port addition — the Java original configures levels through log4j2 XML instead.
 

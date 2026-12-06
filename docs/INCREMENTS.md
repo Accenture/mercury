@@ -6741,3 +6741,36 @@ logger's elective filter of the spec's 3.9.
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`, and
 `cargo test --locked --offline` for `mercury-platform-core`, `mercury-event-script`, `mercury-knowledge-graph` and
 `mercury-log-masking`.
+
+## Increment 238 — the pages: what the log holds, and what the engine masks (2026-12-05)
+
+The seventh work package of RFC-0019 (mercury-composable), the twin of the Java repository's pages of the same
+day: the section of the spec's 3.10. Documentation and its gate; no engine code.
+
+- **The section** *What the log holds, and what the engine masks* (`#log-content`) of the observability guide,
+  before *See also*. A table of what is written where, one row for each kind of value as the engine is after
+  Increments 230 to 237: the trace path, a URL, the fetcher's header logs, the configured headers of a start-up
+  line, a refusal, a failing graph, the trace record, an error. And the list of what is declared and not masked.
+- **What differs from the Java page is said where it is,** in two notes. This engine's HTTP client has no line
+  that writes a request or a response, journaling is not ported, and there is no relay, WebSocket client, OAuth
+  allow-list, cookie line, mini-scheduler or presence connector; `debug` turns on the lines of every crate that
+  logs through the `log` facade.
+- **The gaps closed on their pages:** `path` in *What a trace records*, `my_trace_path` in the reserved names and
+  the trace path of the event envelope reference, whose example was a URL template (`GET /api/greeting/{user}`)
+  where the path is the one the caller sent; `debug` and `trace` under `log.level` in the configuration reference
+  and in *Log formats*; the codec's start-up line in the `minimalist-kafka` guide, with `USER_INFO` as the
+  source that keeps a password out of the registry URL.
+- **The pointers:** a closing item of *Credentials - security by design*; an item in the function guide's
+  checklist, and the pointer in the graph guide's existing item.
+- **Eight claims** in the registry (78): the trace path, the URL rule, the trace record at any level, the
+  Event-over-HTTP target, the codec's line, and three of the log-masking page. Five pin sentences that
+  Increments 231 to 237 wrote; three were written first and failed the check until the pages held them.
+- **The claims check** (`scripts/check-doc-claims.py`) strips block comments before it looks for a test's
+  definition, and it took every `/*` for a comment's start. A route pattern (`"/api/files/*"`) and an Accept
+  header (`"*/*"`) in a test file hid every function between them: 70 definitions in `routing.rs`, `server.rs`
+  and `tests/rest_automation.rs`, the test of the trace path among them. A block comment now starts at a line
+  start or after white space. Measured over the 322 Rust files of the tree: 4,744 definitions, 70 hidden before
+  and none after; a commented-out definition is still not seen.
+
+Gates: `scripts/check-doc-claims.py` (78 claims), `scripts/check-llms-links.py`, `mkdocs build --strict`, and
+`cargo test --locked --offline -p ai-contract-provider`.

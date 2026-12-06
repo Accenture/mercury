@@ -735,6 +735,13 @@ keys below are honoured by name; any other key is logged at startup as ignored, 
 | `bearer.auth.logical.cluster`, `bearer.auth.identity.pool.id` | Confluent Cloud: sent as the `target-sr-cluster` and `Confluent-Identity-Pool-Id` headers. |
 | `basic.auth.credentials.source` | `USER_INFO` (`basic.auth.user.info` = `user:password`), `URL` (credentials carried in `schema.registry.url`), or `SASL_INHERIT` (the Kafka template's `sasl.username` / `sasl.password`). |
 
+**What the codec writes when it starts.** One `info` line, `Schema codec ready`, names the registry URL, the key
+prefix and the kind of authentication, and never a secret or a token. The URL passes through the engine's rule for
+a URL that it writes: a user id and password in the registry URL are written as `***`, and a query string is left
+out. That matters for `basic.auth.credentials.source: URL`, with which the basic credentials are carried in
+`schema.registry.url` itself. `USER_INFO` keeps them out of the URL
+([What the log holds, and what the engine masks](observability.md#log-content)).
+
 OAuth 2.0 client-credentials (e.g. Azure AD / Entra ID):
 
 ```yaml

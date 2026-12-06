@@ -162,6 +162,11 @@ Both are part of the telemetry plumbing and are never themselves traced.
     function that accidentally copies its input headers onto its reply cannot leak them.
     Do not set them yourself; `po.my_correlation_id()` / `po.my_trace_id()` /
     `po.my_trace_path()` read the same data at any depth of the call graph.
+    The trace path of an inbound HTTP request is the method and the URI path, such as
+    `GET /api/profile/100`. The query string and a fragment are left out, so the
+    `my_trace_path` of such a request carries no query parameter; a function reads its
+    query parameters from the request
+    ([What a trace records](observability.md#what-a-trace-records)).
 
 `flow_id`, `correlation_id`
 :   Engine-internal headers on events addressed to `event.script.manager` (flow selection
