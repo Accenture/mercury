@@ -28,8 +28,9 @@ delivered increment become the next Current State (the VBDI loop — see `DECAY.
 
 ## Repository Structure
 
-Cargo workspace; thirteen published crates (verified 13/13 on crates.io at v4.12.30) — the seven core
-crates under `crates/` and six add-ons under `extensions/`; five workspace members stay unpublished (`publish = false`:
+Cargo workspace; fourteen crates that are published (thirteen verified on crates.io, 13/13 at v4.12.30, and
+`mercury-log-masking` from the release after 4.12.32) — the seven core
+crates under `crates/` and seven add-ons under `extensions/`; five workspace members stay unpublished (`publish = false`:
 the test support, the Redis test double, the API playground, the graph packager and the benchmark reporter):
 
 ```
@@ -50,6 +51,7 @@ extensions/
   minigraph-state-redis  ← pluggable suspend/resume state store
   opentelemetry-forwarder← the no-SDK OTLP trace forwarder, opt-in by otel.forwarding
   agent-loop             ← llm.run, the agent loop of RFC-0011 (Increment 198; published since 4.12.30)
+  log-masking            ← the elective log filter of RFC-0019 around the engine's public logger (Increment 237)
   redis-test-double      ← test-only Redis double (publish = false)
   api-playground         ← Swagger UI in a Mercury page, the Java extension's twin (publish = false)
 examples/<name>/         ← standalone workspace crates, never cargo examples in a library crate

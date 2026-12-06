@@ -146,3 +146,6 @@
 - historical-releases-tags-and-pages-rust — The Java Mercury's releases v1.12.8 to v3.0.19 live here as tags and GitHub releases; thei… — faded — 2026-Q4.md
 - catch-up-java-4-12-29 — Catch up the Java engine's common features since 4.12.27, the mini-scheduler excepted (Eri… — faded — 2026-Q4.md
 - release-4-12-30 — Release v4.12.30 — SHIPPED 2026-11-05: the lock-step twin of Java 4.12.30, catching up fro… — faded — 2026-Q4.md
+- node-version-statements-and-ci-runtime-rust — A Node statement names the current Node.js LTS as the version to use and keeps the true mi… — faded — 2026-Q4.md
+- date-month-year-plugins — `f:addMonths`, `f:monthsBetween`, `f:addYears` and `f:yearsBetween` are on `main` as Incre… — completed thread, swept — 2026-Q4.md
+- flow-input-cookie-session — A flow reads the request's cookies and session values, on `main` as Increment 211 — DONE 2… — completed thread, swept — 2026-Q4.md

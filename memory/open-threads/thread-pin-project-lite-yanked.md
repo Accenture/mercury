@@ -6,4 +6,4 @@
   the registry and from CI's annotations, never from an offline gate ([[conv-release-gates-rust]]).
   - origin: 2026-12-02-223744
   → serves: vision-mercury
-  <!-- id: pin-project-lite-yanked | created: 2026-12-02 | last_used: 2026-12-02 | uses: 1 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: pin-project-lite-yanked | created: 2026-12-02 | last_used: 2026-12-02 | uses: 1 | tier: archive-candidate | origin: 2026-12-02-223744 -->

@@ -88,62 +88,23 @@
   facade, `Platform::keep_running`, `group.protocol=auto`; 12 crates. Origin 2026-09-22-010413.md.) Prior: v4.12.12
   (2026-09-21 — the catch-up release 4.12.7 → 4.12.12 in one step, PR #296 → `983e7550`, tag → `1ef183cb`; Increments 118–124.)
 - **last_enabled:** 2026-07-15
-- **last_review:** 2026-12-01 | through 2026-12-01-015307.md (CADENCE — 10 sessions since the 2026-11-24 review:
-  `refresh-metadata` refreshed 14 footers before the review log and 7 once it existed, tier changes 14; archived 2
-  faded facts (`decimal-result-precision-limit-rust`, 22 sessions, and `historical-releases-tags-and-pages-rust`, 25)
-  after step 6 found no use of either subject in the window's 71 commits and 20 logs; swept 2 completed threads
-  (`catch-up-java-4-12-29` 29, `release-4-12-30` 26); closed `hot-deploy-graph-sets` at the scan of the unchecked
-  threads, every item delivered (#425 merged, ADR-0038 decided in the Java repository); reactivated 0, superseded 0;
-  archive-verify pass; invariants not due (24 of 40 since 2026-11-13-032326); stalled threads none; contradictions
-  none; live facts 30 → 26. Smoke test not run.)
-  Prior: 2026-11-24 | through 2026-11-24-064252.md (ON COMMAND + CADENCE — refreshed 11 footers, tier changes 8;
-  archived 1 faded fact (`confluent-client-parity-rust`); KEPT `conv-tests-remove-temp-files-rust` as a declaration
-  gap, its third; swept 2 completed threads (`release-4-12-26`, `release-4-12-27`); live facts 22 → 19)
-  Prior: 2026-11-13 | through 2026-11-13-023344.md (ON COMMAND + CADENCE — refreshed 6 footers, tier changes 6; archived 2
-  faded facts; swept 1 thread (`reverify-invariants-20261024`); `webapp-single-source-java-repo` KEPT the same day as a
-  declaration gap; live facts 18 → 15)
-  Prior: 2026-11-03 | through 2026-11-03-005834.md (CADENCE — refreshed 6 footers, tier changes 4; archived 0; swept 1 thread
-  (`release-4-12-24`); one stale statement corrected (the "released lock-step" wording); live facts 16 → 15)
-  Prior: 2026-10-24 | through 2026-10-24-040826.md (ON COMMAND + CADENCE — refreshed 5 footers, tier changes 2; archived 3 faded
-  facts and KEPT `mock-upload-loads-every-member` as a declaration gap; swept 0; the invariant re-verify gate raised (53 of 40);
-  live facts 15 → 13, lines 348)
-  Prior: 2026-10-11 | through 2026-10-11-034408.md (ON COMMAND — refreshed 4 footers, tier changes 3; archived 0 and KEPT
-  `conv-tests-remove-temp-files-rust` as a declaration gap; swept 0; invariants not due (36 of 40); live facts 14, lines 389)
-  Prior: 2026-10-09 | through 2026-10-09-032244.md (CADENCE — 17 sessions since the 2026-10-06 review: `refresh-metadata` refreshed 9
-  footers, tier changes 8 (3 → active, 5 → archive-candidate); archived 10 faded facts after step 6 found no reliance - the window's 82
-  commits on their paths were RFC-0007's and ADR-0027's work, not the rules (`redis-restart-aware-retry` 28, `static-decision-table-is-
-  graph-data-rust` 29, `graph-math-typed-arithmetic-rust` 28, `graph-manifest-list-later-wins-rust` 23, `example-and-template-carry-their-
-  flows` 34, `mapping-source-verbatim-substitution` 29, `jsonpath-jayway-result-shape` 29, `ci-floats-on-stable-toolchain` 37,
-  `worktree-build-bakes-resource-root` 31, and `graph-null-property-filtered-rust` 21, which crossed the window with this review's own log); swept 3 closed threads (`hello-task-doc-references`, `reverify-invariants-20261004`,
-  `rust-jsonpath-indefinite-list`); reactivated 0, superseded 0, archive-verify pass; invariants not due (28 of 40 since
-  2026-10-04-160854); stalled threads none (no open thread remains); contradictions none; Doc Gaps none in the window. Live facts
-  27 → 14, lint 0 errors. Smoke test not run.)
-  Prior: 2026-10-06 | through 2026-10-06-013022.md (CADENCE — 10 sessions since the 2026-10-04 review: `refresh-metadata`
-  refreshed 16 footers, 16 tier changes (13 → archive-candidate, 3 → active); archived 4 faded facts, `graph-math-dialect-closed-set-rust`
-  (sslu 22), `conv-template-version-sweep-rust` (sslu 23), and `connected-edge-spans` and `llm-helper-certification-rust`, which crossed the
-  window with the review's own log, after step 6 found no reliance in the window - its one commit on their paths,
-  `1e8f3ad4`, changed `skills-reference.md` in the data-mapper section, not the dialect, and the v4.12.20 sweep `a033ea70` falls before the
-  window; swept 0 (the three closed threads closed inside the window); reactivated 0, superseded 0, archive-verify pass; invariants not due
-  (re-verified 2026-10-04); no stalled thread; contradiction scan: none; Doc Gaps: none open. Live facts 28 → 24.)
-  Prior: 2026-10-04 | through 2026-10-04-160854.md (CADENCE + SIZE, on Eric's command — 11 sessions since the 2026-09-28 review
-  (`review_every` 10) and continuity 604 lines > 600; `refresh-metadata` refreshed 19 footers (16 before the review log, 3 after it), 17 tier changes
-  (8 working → active, 3 archive-candidate → active, 4 active → archive-candidate, 2 working → archive-candidate); archived 7 — 6 faded Key
-  Decisions (`redis-connection-foundation-rust`, `distributed-cache-rust`, `redis-failure-classification-rust`, `headless-app-keep-running`,
-  `otel-forwarder-no-sdk`, sslu 26–28, and `schema-registry-native-codec`, which crossed the window with the review's own log) and 1 superseded (`webapp-bundle-follows-help-edits` → `webapp-single-source-java-repo`);
-  `redis-restart-aware-retry` was archived in the first pass and REVERSED before commit — Increment 146 (2026-09-30-235931, which declared
-  none) pinned its contract, so the fade was a declaration gap ([[conv-declare-consulted-references-rust]]); declared in this review's log;
-  swept 3 completed threads (`ot-minimalist-kafka-port`, `ot-sync-over-async-port`,
-  `otel-forwarder-certification`) to `2026-Q4.md`; reactivated 0, superseded 0 new, archive-verify pass (memory-lint 0 errors);
-  invariants DUE (45 of 40 since 2026-09-17-004239) → [[reverify-invariants-20261004]] raised; no stalled thread; contradiction scan: one
-  stale statement annotated (`graph-math-typed-arithmetic-rust`'s "decimal is not added to the dialect" boundary, overtaken by `DECIMAL:`
-  in v4.12.20), no altitude drift. Facts 36 → 27 (memory-lint live count, the new thread included); lines 604 → 487; memory-lint 0/0. Smoke test not run.)
-  Prior: 2026-09-28 | through 2026-09-28-234016.md (ON COMMAND after the 13/13 smoke test — archived 0, swept 0; the smoke test's
-  staleness fixes landed in `d482723a`; lines 483, facts 24) ·
-  2026-09-25 | through 2026-09-25-010828.md (ON COMMAND, Eric — SIZE review at the 600-line cap after the v4.12.17 cycle: archived 1
-  (`fork-join-awaits-on-calling-task`, faded), swept 0, reactivated 0; six shipped-decision facts, the stale `status` release clause and two
-  release priors condensed — lines 600 → ~520, facts 29 → 28; three facts re-tiered active → archive-candidate; one stale "Open" line in
-  `connected-edge-spans` corrected to SHIPPED) · 2026-09-24 | through 2026-09-24-003204.md (advisory sweep at the v4.12.16 seam) ·
-  2026-09-23 | 2026-09-23-014725.md.
+- **last_review:** 2026-12-06 | through 2026-12-06-051730.md (CADENCE and the maintainer's word — 10 sessions since
+  the 2026-12-01 review, the 4.12.32 release and the RFC-0019 sprint: every footer already matched the reference
+  log; archived 1 faded fact (`node-version-statements-and-ci-runtime-rust`, 27 sessions) after step 6 found no
+  reliance - the two commits on its paths mirror the Java repository's scripts, and its one open to-do is the
+  comment on the pinned action in `rust.yml`; swept 2 completed threads (`date-month-year-plugins` 23,
+  `flow-input-cookie-session` 23); reactivated 0, superseded 0; archive-verify pass; invariants not due (35 of 40
+  since 2026-11-13-032326); stalled threads none; contradictions none; [[conv-release-gates-rust]] and the crate
+  list of `memory/instructions.md` refreshed for the fourteenth published crate; this block's record of earlier
+  reviews condensed to a list. Live facts 33 → 30. Smoke test not run.)
+  Prior: 2026-12-01 | through 2026-12-01-015307.md (cadence: 2 faded facts archived, 2 completed threads swept,
+  `hot-deploy-graph-sets` closed at the scan of the unchecked threads; live facts 30 → 26).
+  Earlier reviews, each summarized in the session log named: 2026-11-24-064252 (a declaration gap kept),
+  2026-11-13-023344, 2026-11-03-005834, 2026-10-24-040826 (the invariant gate raised), 2026-10-11-035015 (through
+  2026-10-11-034408), 2026-10-09-060118 (through 2026-10-09-032244; 10 faded facts archived), 2026-10-06-013022,
+  2026-10-04-160854 (the first reversal of a fade as a declaration gap; the invariant gate raised),
+  2026-09-28-234016 (after the 13/13 smoke test), 2026-09-25-010828, 2026-09-24-003204, and the seam close of
+  2026-09-23-014725.
 - **last_invariant_check:** 2026-11-13 | 2026-11-13-032326.md (COMPLETE, on command — Eric walked the 7 never-decay facts and the
   Vision against live-tree evidence at `7d60d9db`; ALL CONFIRMED. `inv-telemetry-presentation-parity` holds with Increment
   197's recorded difference (a tokio task-local trace, so each async run carries the node's trace, span and cid explicitly
@@ -348,7 +309,7 @@ layers shipped; the two above have held through every re-verify.)*
   timeout is the larger one, by a margin scheduling cannot close; pin the relation in a test (the target answers
   with the `model.ttl` its flow runs under), not a race's usual outcome; a graph added to the test manifest moves
   the count that `tests/compiler.rs` pins. Not changed: the asynchronous path and the API fetcher's `x-ttl`.
-  <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-02 | uses: 2 | tier: active | origin: 2026-12-01-025328 -->
+  <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-02 | uses: 2 | tier: archive-candidate | origin: 2026-12-01-025328 -->
 
 ## Conventions
 
@@ -446,22 +407,6 @@ layers shipped; the two above have held through every re-verify.)*
   Java repository's `test-temp-file-housekeeping`.
   <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-11-30 | uses: 9 | tier: archive-candidate | origin: 2026-10-06-053150 -->
 
-- **A Node statement names the current Node.js LTS as the version to use and keeps the true minimum in brackets, and a
-  CI action's Node runtime is moved by the action's own release (the maintainer, 2026-11-23; Increment 209, PR #418).** Asked
-  whether the "Node.js 18+" statements should stay as technical floors, the maintainer chose to state Node 26: "Node.js
-  26 LTS (minimum 18)" in the READMEs of `hello-world`, `kafka-demo`, `sync-over-async-demo` and `api-playground` and the
-  headers of the two `sse-client.mjs` and of `fetch-swagger-ui.js`. `templates/starter-graph/scripts/ai-companion-broker.mjs`
-  keeps ">= 22": it is the Java repository's file byte for byte, so it changes there first; the Java twins of the seven
-  files were not edited from this repository. No script pins a Node version, and the test reports keep the versions they
-  ran with. In CI a workflow does not choose an action's runtime: the action declares it, and `node24` is the newest
-  GitHub offers (there is no `node26`), so a Node deprecation warning is cleared by the release of the action that
-  declares the newer runtime (`actions/checkout@v7`, `actions/setup-python@v7`). `rustsec/audit-check` has no such
-  release (v2.0.0 declares Node 20), so `rust.yml` pins its main branch's `858dc40f52ca2b8570b7a997c1c4e35c6fc9a432`.
-  **How to apply:** when a Node line reaches end of life or a new LTS begins, update the stated version and keep the
-  minimum the script's built-ins need; return `rustsec/audit-check` to a version tag once a release declares Node 24;
-  `agent-memory.yml` is installed by the agent-memory tool, so check its `actions/checkout` line after an upgrade.
-  <!-- id: node-version-statements-and-ci-runtime-rust | created: 2026-11-24 | last_used: 2026-11-24 | uses: 1 | tier: archive-candidate | origin: 2026-11-24-005208 -->
-
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
   there is a reason").** The Java change for the month and year date plugins could not land in two pages:
@@ -497,8 +442,8 @@ layers shipped; the two above have held through every re-verify.)*
   <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-12-06 | uses: 2 | tier: active | origin: 2026-11-30-065731 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
-  at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace has 28 members and thirteen
-  are published. `cargo package --workspace` stops at a member that is not published, whose path dependencies
+  at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
+  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
   carry no version, so the gate passes each published crate with `-p` - the members whose `publish` is not
   `false`, read from `cargo metadata --no-deps` - to `cargo package --locked --offline`, from the committed tree
   and with the build verification on (a minute and a half). The memory files are outside every package and do not
@@ -524,7 +469,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-06 | uses: 2 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-06 | uses: 3 | tier: active | origin: 2026-12-02-223744 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
