@@ -267,7 +267,7 @@ layers shipped; the two above have held through every re-verify.)*
   binary that boots the example must name something of `knowledge_graph`, or the engine's inventory is not linked
   and `/api/graph/...` answers 404; and a negative control (the same run without the stand-in) is what shows that
   new assertions can fail.
-  <!-- id: playground-agent-graphs-twin | created: 2026-11-18 | last_used: 2026-12-01 | uses: 2 | tier: active | origin: 2026-11-18-105101 -->
+  <!-- id: playground-agent-graphs-twin | created: 2026-11-18 | last_used: 2026-12-01 | uses: 2 | tier: archive-candidate | origin: 2026-11-18-105101 -->
 
 - **A synchronous fan-out fails as one node: the first failing element in list order decides (Increment 216,
   2026-11-26; the twin of mercury-composable #682 and its fact `fan-out-first-failure-decides`, the maintainer's ruling
@@ -478,7 +478,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-05 | uses: 10 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-06 | uses: 11 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -494,7 +494,7 @@ layers shipped; the two above have held through every re-verify.)*
   does it" is a reason only where a Java guide or a shipped file states the behaviour. The reader departs from the
   core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
   text.
-  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-11-30 | uses: 1 | tier: archive-candidate | origin: 2026-11-30-065731 -->
+  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-12-06 | uses: 2 | tier: active | origin: 2026-11-30-065731 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace has 28 members and thirteen
@@ -524,7 +524,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-02 | uses: 1 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-06 | uses: 2 | tier: active | origin: 2026-12-02-223744 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

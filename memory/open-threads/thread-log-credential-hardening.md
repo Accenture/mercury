@@ -66,7 +66,16 @@
   `825797aa`; the Java half is `0838773d2` on a branch of the same name. Probed with `examples/hello-world` at
   the level off. #448, merge `c996108c`, MERGED 2026-12-05; the Java half is mercury-composable #719, squash
   `458a1f310`, merged the same day. Record: 2026-12-05-043421.md.
+  **WP6, the logger's elective filter, Increment 237:** `PlatformLogger` is public, with `from_config()` and
+  `max_level()`, for an application to wrap; the crate `mercury-log-masking` (`extensions/log-masking`) is the
+  worked wrapper - `MaskingRules` reads a `log-masking.yaml`, `MaskingLogger` wraps any `log::Log`, and
+  `install()` puts it around the engine's logger and returns an error for a rule file that cannot be used.
+  The rules, the sample file and `log-masking-vectors.json` are the Java module's, byte for byte; a guide,
+  `docs/guides/log-masking.md`, listed in the contract provider's file list. Declared and not reached: the
+  `context` block of a JSON line. Built test first on the branch `feat/log-masking`, one commit, `125101c2`;
+  the Java half is `7c4425521` on a branch of the same name. #449, merge `73f75960`, MERGED 2026-12-06; the
+  Java half is mercury-composable #720, squash `81b59b1aa`, merged the same day. Record: 2026-12-06-042637.md.
   **Next:** the further work packages.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-05 | uses: 8 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-06 | uses: 9 | tier: working | origin: 2026-12-01-025328 -->

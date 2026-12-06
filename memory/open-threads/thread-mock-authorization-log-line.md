@@ -7,4 +7,4 @@
   wider subject is [[log-credential-hardening]].
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: mock-authorization-log-line | created: 2026-12-01 | last_used: 2026-12-01 | uses: 1 | tier: active | origin: 2026-12-01-025328 -->
+  <!-- id: mock-authorization-log-line | created: 2026-12-01 | last_used: 2026-12-01 | uses: 1 | tier: archive-candidate | origin: 2026-12-01-025328 -->
