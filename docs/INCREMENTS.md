@@ -6774,3 +6774,29 @@ day: the section of the spec's 3.10. Documentation and its gate; no engine code.
 
 Gates: `scripts/check-doc-claims.py` (78 claims), `scripts/check-llms-links.py`, `mkdocs build --strict`, and
 `cargo test --locked --offline -p ai-contract-provider`.
+
+## Increment 239 — the log section names its decision, ADR-0040 of mercury-composable (2026-12-06)
+
+RFC-0019 (mercury-composable) was promoted to ADR-0040 there on 2026-12-06, after its eight work packages and a
+live drive of the four runtimes. Documentation only; no engine code.
+
+- **The pointer.** The section *What the log holds, and what the engine masks* of the observability guide names
+  the decision, ADR-0040 in the `mercury-composable` repository, as the canonical package page names ADR-0026.
+- **This engine in the drive.** It ran twice: the release `v4.12.32` (`8ec04217`) as the control, then `main`
+  (`da911654`). The applications were `examples/hello-flow`, `examples/minigraph-playground` with two graphs of
+  the drive's own, and a scratch copy of `examples/hello-world` with `mercury-log-masking`.
+- **The control** wrote a request's query string into all six of its trace records and into the exported span,
+  wrote a provider's URL with its user id, its password and its query string in the fetcher's line and in its
+  `url` annotation, failed that call with a text that names them, saved the values of `Cookie` and `Set-Cookie`
+  in the header logs, and wrote no line at `-Dlog.level=warn`.
+- **The build** wrote the method and the path in the records and in the span, wrote
+  `GET http://***@127.0.0.1:9321/provider/items/100` in the line and the annotation, refused the provider
+  written with a user id and a password with a 400 that names neither, saved `***` for both cookie headers, and
+  wrote the six trace records at `warn` and no other line. The provider still received its query parameter.
+- **The filter.** With the masking logger installed, a request path that holds an e-mail address is written
+  `<e-mail>` in the trace records; without it, the address is written as it was sent.
+- **No defect was found.** The record is the Java repository's `docs/test-reports/log-content-live-drive.md`,
+  which holds the four runtimes and what the drive did not cover.
+
+Gates: `scripts/check-doc-claims.py` (78 claims), `scripts/check-llms-links.py`, `mkdocs build --strict`, and
+`cargo test --locked --offline -p ai-contract-provider`.

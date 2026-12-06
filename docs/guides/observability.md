@@ -511,7 +511,8 @@ key added by `update_context`:
 The engine masks what it writes itself where it can tell that a value is a credential.
 That is a best effort for the shapes it recognises, and no more: the engine does not know
 what a path, a payload or a line of your own holds. This section says what is written
-where, and what is written as it is.
+where, and what is written as it is. The decision and its alternatives are recorded in
+ADR-0040 in the `mercury-composable` repository.
 
 ### What is written where {#log-content-table}
 

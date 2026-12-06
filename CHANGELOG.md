@@ -186,6 +186,13 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    `/*` inside a text for the start of a comment, which had hidden 70 test functions in three files from it.
    **Upgrade note:** none - documentation only; the upgrade notes of the behaviour are those of Security 2 to 6,
    Changed 1 and Added 2 above.
+2. **The log section of the observability guide names its decision (Increment 239).** RFC-0019 was promoted to
+   ADR-0040 in mercury-composable on 2026-12-06, and *What the log holds, and what the engine masks* says where
+   the decision and its alternatives are recorded. The promotion followed a live drive in which this engine ran
+   twice, the release 4.12.32 as the control and then the current build: the control wrote a request's query
+   string into its trace records and into the exported span, and a provider's URL as configured, and the build
+   wrote neither. The record is the Java repository's test report `log-content-live-drive.md`.
+   **Upgrade note:** none - documentation only.
 ---
 ## Version 4.12.32, 12/2/2026
 
