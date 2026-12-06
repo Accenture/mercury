@@ -75,7 +75,16 @@
   `context` block of a JSON line. Built test first on the branch `feat/log-masking`, one commit, `125101c2`;
   the Java half is `7c4425521` on a branch of the same name. #449, merge `73f75960`, MERGED 2026-12-06; the
   Java half is mercury-composable #720, squash `81b59b1aa`, merged the same day. Record: 2026-12-06-042637.md.
-  **Next:** the further work packages.
+  **WP7, the pages, Increment 238:** the section *What the log holds, and what the engine masks*
+  (`#log-content`) of the observability guide - a table of what is written where, eight rows, and the list of
+  what is declared and not masked, with two notes for what the Java page has and this engine has no line for;
+  the trace path, the level and the codec's start-up line said on their pages; pointers from *Credentials -
+  security by design* and two checklists; eight claims in the registry (78), three of which failed first. The
+  claims check sees 70 test functions that a `/*` inside a text had hidden from it. Documentation and its
+  gate, no engine code. One commit on the branch `docs/log-content-pages`, `1e82d9ba`. #450, merge `10e120c2`,
+  MERGED 2026-12-06; the Java half is mercury-composable #721, squash `cd1930f94`, merged the same day. Record:
+  2026-12-06-054256.md.
+  **Next:** the further work package, the packs, which is no work of this repository.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-06 | uses: 9 | tier: working | origin: 2026-12-01-025328 -->
+  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-06 | uses: 10 | tier: working | origin: 2026-12-01-025328 -->
