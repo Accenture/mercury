@@ -1,0 +1,564 @@
+{
+  "format": "mercury-log-masking-vectors",
+  "version": "1",
+  "note": "Shared by the Java and Rust engines and the Python and Node.js language packs, byte-identical in the four repositories. The rules of the elective log-masking module (RFC-0019). In each set, file is the content of a rule file, log-masking.yaml, written here as JSON. The rules are applied in the file's order, each to the result of the one before. A rule replaces what its pattern matches or, when the pattern has a capture group, its first group only; a match in which that group took no part, and a span of no characters, are left as they are; the replacement is a literal text, *** when the rule gives none. A text of more than max.length characters, counted as Unicode code points, is cut at that length before the rules read it, and the mark ' [log-masking: cut at N characters]' follows what is written. For every entry of texts, the rules given text write written. For every entry of messages, a structured message, the rules read each text value on its own, at any depth, and leave the keys and the values of other types as they are. Every entry of refused is a rule file that the module refuses when it starts, with an error text that holds names: the key at fault in single quotes and, for a rule that has a name, the name in brackets. The set sample holds the rules of the shipped sample file, and a test in each runtime holds the two together. The texts are ASCII and on one line: outside ASCII, and at a line break, the regular-expression engines of the four runtimes differ, which the module's page declares. Every credential here is a placeholder word.",
+  "sets": [
+    {
+      "id": "sample",
+      "file": {
+        "masking": {
+          "max.length": 8192,
+          "rules": [
+            {
+              "name": "bearer token",
+              "pattern": "Bearer\\s+([A-Za-z0-9._~+/=-]+)"
+            },
+            {
+              "name": "secret in name=value text",
+              "pattern": "(?:password|passwd|secret|token|api[_-]?key)[\"']?\\s*[=:]\\s*[\"']?([^\\s\"',;&]+)",
+              "ignore.case": true
+            },
+            {
+              "name": "e-mail address",
+              "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+              "replacement": "<e-mail>"
+            },
+            {
+              "name": "card number in groups of four digits",
+              "pattern": "\\b\\d{4}[ -]\\d{4}[ -]\\d{4}[ -]\\d{4}\\b",
+              "replacement": "<card number>"
+            }
+          ]
+        }
+      },
+      "texts": [
+        {
+          "id": "nothing-to-mask",
+          "text": "Reactive HTTP server running on port-8085",
+          "written": "Reactive HTTP server running on port-8085"
+        },
+        {
+          "id": "empty-text",
+          "text": "",
+          "written": ""
+        },
+        {
+          "id": "bearer-token",
+          "text": "calling the provider with Bearer sample.token-value and 3 retries",
+          "written": "calling the provider with Bearer *** and 3 retries"
+        },
+        {
+          "id": "bearer-token-at-the-end",
+          "text": "Authorization: Bearer sample-token-value",
+          "written": "Authorization: Bearer ***"
+        },
+        {
+          "id": "bearer-rule-is-case-sensitive",
+          "text": "the bearer of this message",
+          "written": "the bearer of this message"
+        },
+        {
+          "id": "secret-keeps-its-name",
+          "text": "login failed for password=sample-word at the gateway",
+          "written": "login failed for password=*** at the gateway"
+        },
+        {
+          "id": "secret-with-a-colon",
+          "text": "secret: sample-word",
+          "written": "secret: ***"
+        },
+        {
+          "id": "secret-any-case",
+          "text": "PASSWORD = sample-word, Api-Key: sample-word; API_KEY=sample-word",
+          "written": "PASSWORD = ***, Api-Key: ***; API_KEY=***"
+        },
+        {
+          "id": "secret-in-quoted-text",
+          "text": "request body was \"password\": \"sample-word\", 'token': 'sample-word'",
+          "written": "request body was \"password\": \"***\", 'token': '***'"
+        },
+        {
+          "id": "secret-ends-at-an-ampersand",
+          "text": "form: user=someone&password=pw&a=1",
+          "written": "form: user=someone&password=***&a=1"
+        },
+        {
+          "id": "name-inside-a-longer-word-is-not-a-secret",
+          "text": "max_tokens=4096 for this call",
+          "written": "max_tokens=4096 for this call"
+        },
+        {
+          "id": "e-mail-address",
+          "text": "user someone@example.com signed in",
+          "written": "user <e-mail> signed in"
+        },
+        {
+          "id": "two-e-mail-addresses",
+          "text": "from first.person@example.com to second_person+tag@mail.example.org",
+          "written": "from <e-mail> to <e-mail>"
+        },
+        {
+          "id": "an-at-sign-alone-is-no-address",
+          "text": "retry @ 5 seconds, user@localhost",
+          "written": "retry @ 5 seconds, user@localhost"
+        },
+        {
+          "id": "rules-in-order",
+          "text": "token=someone@example.com",
+          "written": "token=***"
+        },
+        {
+          "id": "card-number-with-spaces",
+          "text": "card 0000 1111 2222 3333 accepted",
+          "written": "card <card number> accepted"
+        },
+        {
+          "id": "card-number-with-dashes",
+          "text": "card 0000-1111-2222-3333 accepted",
+          "written": "card <card number> accepted"
+        },
+        {
+          "id": "digits-that-are-no-card-number",
+          "text": "order 1234 5678 at 1764892800000, id 0000111122223333",
+          "written": "order 1234 5678 at 1764892800000, id 0000111122223333"
+        },
+        {
+          "id": "several-rules-in-one-line",
+          "text": "someone@example.com paid with 0000 1111 2222 3333, Bearer sample-token",
+          "written": "<e-mail> paid with <card number>, Bearer ***"
+        }
+      ],
+      "messages": [
+        {
+          "id": "trace-record-keeps-its-shape",
+          "message": {
+            "trace": {
+              "path": "GET /api/profile/100",
+              "service": "hello.world",
+              "success": true,
+              "status": 200,
+              "exec_time": 0.25,
+              "id": "5f0e9c1c7a2f4c0b9d0c1b2a3f4e5d6c"
+            },
+            "annotations": {
+              "user": "someone@example.com",
+              "attempt": 2
+            }
+          },
+          "written": {
+            "trace": {
+              "path": "GET /api/profile/100",
+              "service": "hello.world",
+              "success": true,
+              "status": 200,
+              "exec_time": 0.25,
+              "id": "5f0e9c1c7a2f4c0b9d0c1b2a3f4e5d6c"
+            },
+            "annotations": {
+              "user": "<e-mail>",
+              "attempt": 2
+            }
+          }
+        },
+        {
+          "id": "values-in-a-list",
+          "message": {
+            "recipients": [
+              "first@example.com",
+              "second@example.com"
+            ],
+            "calls": [
+              {
+                "header": "Bearer sample-token",
+                "ok": false
+              },
+              {
+                "header": null
+              }
+            ]
+          },
+          "written": {
+            "recipients": [
+              "<e-mail>",
+              "<e-mail>"
+            ],
+            "calls": [
+              {
+                "header": "Bearer ***",
+                "ok": false
+              },
+              {
+                "header": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-key-is-not-touched",
+          "message": {
+            "someone@example.com": "signed in"
+          },
+          "written": {
+            "someone@example.com": "signed in"
+          }
+        },
+        {
+          "id": "limit-a-rule-does-not-see-the-key-of-a-value",
+          "message": {
+            "password": "sample-word",
+            "note": "password=sample-word"
+          },
+          "written": {
+            "password": "sample-word",
+            "note": "password=***"
+          }
+        },
+        {
+          "id": "nothing-to-mask",
+          "message": {
+            "type": "info",
+            "count": 3
+          },
+          "written": {
+            "type": "info",
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "groups",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "the first group only",
+              "pattern": "(account)=(\\d+)"
+            },
+            {
+              "name": "a group that may take no part",
+              "pattern": "a(b)?c",
+              "replacement": "#"
+            },
+            {
+              "name": "a group that may be empty",
+              "pattern": "x(\\d*)",
+              "replacement": "#"
+            }
+          ]
+        }
+      },
+      "texts": [
+        {
+          "id": "first-group-only",
+          "text": "account=12345",
+          "written": "***=12345"
+        },
+        {
+          "id": "group-took-no-part",
+          "text": "ac abc",
+          "written": "ac a#c"
+        },
+        {
+          "id": "empty-group-is-left",
+          "text": "x x7 x",
+          "written": "x x# x"
+        }
+      ],
+      "messages": []
+    },
+    {
+      "id": "literal-replacement",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "a replacement is not a template",
+              "pattern": "id-(\\d+)",
+              "replacement": "$1\\1"
+            }
+          ]
+        }
+      },
+      "texts": [
+        {
+          "id": "replacement-is-literal",
+          "text": "id-42",
+          "written": "id-$1\\1"
+        }
+      ],
+      "messages": []
+    },
+    {
+      "id": "empty-match",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "a pattern that can match no characters",
+              "pattern": "\\d*",
+              "replacement": "#"
+            }
+          ]
+        }
+      },
+      "texts": [
+        {
+          "id": "empty-match-is-left",
+          "text": "a7b",
+          "written": "a#b"
+        }
+      ],
+      "messages": []
+    },
+    {
+      "id": "cut",
+      "file": {
+        "masking": {
+          "max.length": 16,
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+"
+            }
+          ]
+        }
+      },
+      "texts": [
+        {
+          "id": "at-the-bound",
+          "text": "abc 123 def 4567",
+          "written": "abc *** def ***"
+        },
+        {
+          "id": "cut-at-the-bound",
+          "text": "abc 123 def 456 ghi 789",
+          "written": "abc *** def ***  [log-masking: cut at 16 characters]"
+        },
+        {
+          "id": "counted-in-code-points",
+          "text": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00 abc 12 def 345678",
+          "written": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00 abc *** def  [log-masking: cut at 16 characters]"
+        }
+      ],
+      "messages": [
+        {
+          "id": "each-value-is-cut-on-its-own",
+          "message": {
+            "short": "id 7",
+            "long": "abc 123 def 456 ghi 789"
+          },
+          "written": {
+            "short": "id ***",
+            "long": "abc *** def ***  [log-masking: cut at 16 characters]"
+          }
+        }
+      ]
+    }
+  ],
+  "refused": [
+    {
+      "id": "no-masking-section",
+      "file": {
+        "rules": []
+      },
+      "names": "'masking'"
+    },
+    {
+      "id": "no-rules",
+      "file": {
+        "masking": {
+          "max.length": 8192,
+          "rules": []
+        }
+      },
+      "names": "'masking.rules'"
+    },
+    {
+      "id": "rules-is-not-a-list",
+      "file": {
+        "masking": {
+          "rules": "none"
+        }
+      },
+      "names": "'masking.rules'"
+    },
+    {
+      "id": "unknown-key-in-the-section",
+      "file": {
+        "masking": {
+          "max-length": 100,
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+"
+            }
+          ]
+        }
+      },
+      "names": "'masking.max-length'"
+    },
+    {
+      "id": "max-length-is-zero",
+      "file": {
+        "masking": {
+          "max.length": 0,
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+"
+            }
+          ]
+        }
+      },
+      "names": "'masking.max.length'"
+    },
+    {
+      "id": "max-length-is-not-a-number",
+      "file": {
+        "masking": {
+          "max.length": "long",
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+"
+            }
+          ]
+        }
+      },
+      "names": "'masking.max.length'"
+    },
+    {
+      "id": "rule-is-not-a-mapping",
+      "file": {
+        "masking": {
+          "rules": [
+            "\\d+"
+          ]
+        }
+      },
+      "names": "'masking.rules[0]'"
+    },
+    {
+      "id": "rule-without-a-name",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+"
+            },
+            {
+              "pattern": "\\d+"
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[1]'"
+    },
+    {
+      "id": "rule-without-a-pattern",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "digits"
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[0]'"
+    },
+    {
+      "id": "rule-with-an-empty-name",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "",
+              "pattern": "\\d+"
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[0]'"
+    },
+    {
+      "id": "rule-with-an-empty-pattern",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "nothing",
+              "pattern": ""
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[0]' (nothing)"
+    },
+    {
+      "id": "pattern-does-not-compile",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+"
+            },
+            {
+              "name": "open group",
+              "pattern": "id-(\\d+"
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[1]' (open group)"
+    },
+    {
+      "id": "unknown-key-in-a-rule",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+",
+              "ignore-case": true
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[0].ignore-case'"
+    },
+    {
+      "id": "replacement-is-not-a-text",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+",
+              "replacement": 0
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[0].replacement'"
+    },
+    {
+      "id": "ignore-case-is-not-true-or-false",
+      "file": {
+        "masking": {
+          "rules": [
+            {
+              "name": "digits",
+              "pattern": "\\d+",
+              "ignore.case": "yes"
+            }
+          ]
+        }
+      },
+      "names": "'masking.rules[0].ignore.case'"
+    }
+  ]
+}

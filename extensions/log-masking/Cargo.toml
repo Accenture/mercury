@@ -1,0 +1,21 @@
+[package]
+name = "mercury-log-masking"
+description = "Elective log filter for Mercury: wraps the engine's logger and applies the rules of a log-masking.yaml file to a line before it is written - a best effort that an installation extends or replaces"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["logging", "masking", "pii", "observability", "mercury"]
+categories = ["development-tools::debugging"]
+
+[lib]
+name = "log_masking"
+
+[dependencies]
+mercury-platform-core = { version = "4.12.32", path = "../../crates/platform-core" }
+log = { version = "0.4", features = ["std"] }
+regex = "1"
+serde_json = "1"
+# the YAML reader of platform-core, for the rule file
+serde_yaml = { package = "yaml_serde", version = "0.10" }

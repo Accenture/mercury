@@ -265,12 +265,66 @@ impl LogFormat {
 pub const TRACE_RECORD_TARGET: &str = "distributed.tracing";
 
 /// The process logger (the log4j2 appenders' analog).
-struct PlatformLogger {
+///
+/// It is public for an application to wrap (RFC-0019 of mercury-composable).
+/// The `log` crate takes one logger for a process, and [`init`] does nothing
+/// when one is installed. So an application that installs a logger of its
+/// own before the engine starts, with this one inside, has it for the whole
+/// process: its logger reads or rewrites a record and hands it on, and this
+/// one decides by the level and writes the line in the configured format.
+///
+/// ```ignore
+/// let inner = PlatformLogger::from_config();
+/// let level = inner.max_level();
+/// log::set_boxed_logger(Box::new(MyLogger { inner }))?;
+/// // the maximum level of the process, which init() sets only for its own logger
+/// log::set_max_level(level);
+/// ```
+///
+/// The crate `mercury-log-masking` is a worked wrapper: it applies the rules
+/// of a `log-masking.yaml` file to a line before this logger writes it.
+pub struct PlatformLogger {
     format: LogFormat,
     level: log::LevelFilter,
 }
 
 impl PlatformLogger {
+    /// The logger that [`init`] installs: it reads `log.format` (`text` |
+    /// `json` | `compact`, default `text`) and `log.level` (default `info`;
+    /// the `RUST_LOG` environment variable wins) from the application
+    /// configuration, after the `-Dkey=value` runtime arguments.
+    pub fn from_config() -> PlatformLogger {
+        // runtime -D overrides win over configuration files (System.getProperty parity)
+        crate::util::overrides::load_runtime_args();
+        let config = AppConfigReader::get_instance();
+        let format = LogFormat::resolve(&config.get_property_or("log.format", "text"));
+        let level_text = std::env::var("RUST_LOG")
+            .ok()
+            .unwrap_or_else(|| config.get_property_or("log.level", "info"));
+        let level = match level_text.to_ascii_lowercase().as_str() {
+            "error" => log::LevelFilter::Error,
+            "warn" => log::LevelFilter::Warn,
+            "debug" => log::LevelFilter::Debug,
+            "trace" => log::LevelFilter::Trace,
+            "off" => log::LevelFilter::Off,
+            _ => log::LevelFilter::Info,
+        };
+        // initialize the log-context template BEFORE the logger is installed:
+        // the JSON logger consults it on every line, and letting the first log
+        // line trigger the lazy init would re-enter the OnceLock from inside
+        // its own initializer (the config logs while loading) — a deadlock
+        LogContextConfig::instance();
+        PlatformLogger { format, level }
+    }
+
+    /// The level this logger writes at, for the process's maximum level:
+    /// `log::set_max_level(logger.max_level())`. A trace record is written at
+    /// any level and does not pass the facade's maximum level, so this is the
+    /// level of every other line.
+    pub fn max_level(&self) -> log::LevelFilter {
+        self.level
+    }
+
     /// The text this logger prints for a record, in its format.
     fn line(&self, record: &log::Record, now: std::time::SystemTime) -> String {
         let time = trace::iso8601_utc(now);
@@ -362,29 +416,14 @@ impl log::Log for PlatformLogger {
 /// wins) from the application configuration. `-Dkey=value` runtime arguments
 /// (the JVM `-D` analog) are loaded into the override registry first, so
 /// `hello_world -- -Dlog.format=json` switches format at launch. Idempotent —
-/// a second call is a no-op (the `log` crate accepts one logger per process).
+/// a second call is a no-op (the `log` crate accepts one logger per process),
+/// and so is a call after an application has installed a logger of its own,
+/// which then sets the maximum level itself (see [`PlatformLogger`]).
 pub fn init() {
-    // runtime -D overrides win over configuration files (System.getProperty parity)
-    crate::util::overrides::load_runtime_args();
-    let config = AppConfigReader::get_instance();
-    let format = LogFormat::resolve(&config.get_property_or("log.format", "text"));
-    let level_text = std::env::var("RUST_LOG")
-        .ok()
-        .unwrap_or_else(|| config.get_property_or("log.level", "info"));
-    let level = match level_text.to_ascii_lowercase().as_str() {
-        "error" => log::LevelFilter::Error,
-        "warn" => log::LevelFilter::Warn,
-        "debug" => log::LevelFilter::Debug,
-        "trace" => log::LevelFilter::Trace,
-        "off" => log::LevelFilter::Off,
-        _ => log::LevelFilter::Info,
-    };
-    // initialize the log-context template BEFORE installing the logger: the
-    // JSON logger consults it on every line, and letting the first log line
-    // trigger the lazy init would re-enter the OnceLock from inside its own
-    // initializer (the config logs while loading) — a deadlock
+    let logger = PlatformLogger::from_config();
+    let level = logger.max_level();
     let context = LogContextConfig::instance();
-    if log::set_boxed_logger(Box::new(PlatformLogger { format, level })).is_ok() {
+    if log::set_boxed_logger(Box::new(logger)).is_ok() {
         log::set_max_level(level);
         if context.is_enabled() {
             log::info!(

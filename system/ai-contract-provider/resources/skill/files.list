@@ -34,6 +34,7 @@ references/guides/knowledge-graph/minigraph-commands.json
 references/guides/knowledge-graph/playground-and-companion.md
 references/guides/knowledge-graph/skills-reference.md
 references/guides/knowledge-graph/workflow-suspension.md
+references/guides/log-masking.md
 references/guides/macros-reference.md
 references/guides/methodology.md
 references/guides/minimalist-kafka.md

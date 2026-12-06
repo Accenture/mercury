@@ -1,0 +1,9 @@
+#
+# A rule file that must be refused: the second rule's pattern does not compile.
+#
+masking:
+  rules:
+    - name: 'digits'
+      pattern: '\d+'
+    - name: 'open group'
+      pattern: 'id-(\d+'
