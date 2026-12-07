@@ -12,7 +12,7 @@ publish = false
 mercury-platform-core = { path = "../../crates/platform-core" }
 async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 log = "0.4"
 rmpv = "1"
 tokio = { version = "1", features = ["time"] }

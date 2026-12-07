@@ -169,6 +169,24 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    `Invalid event - unknown type {type}`, where the line wrote the event's headers. **Upgrade note:** read - a log
    search that matched the reason of `Graph traversal aborted:` or the `error=` of the exception handler's line in
    the application log is to be read again.
+7. **serde_json 1.0.157 (Increment 240).** The lockfile held `serde_json` 1.0.150. Two RustSec advisories dated
+   2026-12-06 name it, and both are fixed in 1.0.157. RUSTSEC-2026-0650: a text that nests the key the library
+   uses for a `RawValue`, parsed as a `Value`, gets past the nesting limit of 128 and overflows the stack, a
+   denial of service. RUSTSEC-2026-0649: a `RawValue` deserialized from a `Map` was not checked to be one JSON
+   value. The advisories state no feature condition; in the library's source the affected code is compiled only
+   with its `raw_value` feature. This workspace does not turn the feature on, on any target platform, and no
+   crate of it names `RawValue`, so the code was not in a build of this workspace: the reproduction that the first
+   advisory gives parses as an ordinary object under the workspace's features, and overflows the stack with
+   1.0.150 only when `raw_value` is on. An application is another matter: it resolves the library itself, never
+   from the lockfile inside a crate, and Cargo builds one `serde_json` with the features of all its dependents,
+   so where an application turns `raw_value` on, itself or through another dependency, the engine's parsing of a
+   JSON request body runs the affected code. Two things change. The lockfile moves that one crate, version and
+   checksum alone. And every manifest of the workspace that names the library - the crates, the examples and the
+   starter templates - declares `serde_json = "1.0.157"` where it declared `"1"`, so from the next release an
+   application that depends on the engine's crates resolves 1.0.157 or later. **Upgrade note:** read - when an
+   application takes the next release, Cargo moves `serde_json` in its lockfile to 1.0.157 or later, and an
+   application that pins an older `serde_json` lifts the pin. An application that stays on 4.12.32 and turns
+   `raw_value` on updates its own lockfile (`cargo update -p serde_json`).
 
 ### Documentation
 

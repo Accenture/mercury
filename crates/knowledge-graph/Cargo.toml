@@ -31,7 +31,7 @@ mercury-knowledge-graph-macros = { version = "4.12.32", path = "../knowledge-gra
 async-trait = "0.1"
 log = "0.4"
 rmpv = { version = "1", features = ["with-serde"] }
-serde_json = "1"
+serde_json = "1.0.157"
 serde_yaml = { package = "yaml_serde", version = "0.10" }
 # sync: a watched run's return channel holds its stream writer under an async lock (RFC-0011 section 8.4)
 tokio = { version = "1", features = ["rt", "time", "macros", "sync"] }
