@@ -31,8 +31,10 @@
   (released 23:12:49Z), which also carries `commons-codec` 1.23.0 for the field's Snyk gate and two Sonar
   findings, neither with a counterpart here; the language packs stay at 4.12.31. The sprint that follows is
   [[log-credential-hardening]]; the deadline rule is [[flow-timeout-above-task-timeout-rust]]. After the tag, on
-  `main`: Increment 229 (#441, merge `847e84c2`, 2026-12-03) - the lock's `pin-project-lite` at 0.2.19. Origin
-  2026-12-02-223744.md.
+  `main`: Increment 229 (#441, merge `847e84c2`, 2026-12-03) - the lock's `pin-project-lite` at 0.2.19; and
+  Increment 240 (#452, merge `75104d79`, 2026-12-07) - `serde_json` 1.0.157 in the lock and as the minimum of
+  every manifest, for RUSTSEC-2026-0649 and 0650, which reaches an application with the next release (origin
+  2026-12-07-194039.md). Origin 2026-12-02-223744.md.
   Prior: v4.12.31 (2026-12-01 05:59:51Z — the lock-step twin of Java 4.12.31: hot deployment of graph sets with a
   task's provider on the node, `graph.math` on text values and ternaries with the `DECIMAL` precision limit, the
   month and year date plugins, the fan-out's first failure, jiff for chrono, the Playground example's six agent
@@ -130,7 +132,9 @@
 match-arm block wrapping failed PR #242's format gate; the 1.99.0 clippy skew of 2026-10-01 is recorded in
 [[ci-floats-on-stable-toolchain]], and `async-trait` is locked at 0.1.92). Cargo **workspace**
 (`Cargo.toml` root, members `crates/*`); `crates/platform-core` is the first crate.
-**Deps in use:** serde 1, serde_json 1, **yaml_serde 0.10** (the YAML Organization's maintained continuation
+**Deps in use:** serde 1, serde_json 1 (the minimum is 1.0.157 in every manifest since Increment 240, 2026-12-07,
+the maintainer's request: the first version without RUSTSEC-2026-0649 and 0650 - a manifest added later declares
+`serde_json = "1.0.157"`, never `"1"`), **yaml_serde 0.10** (the YAML Organization's maintained continuation
 of the archived `serde_yaml`, wired as `serde_yaml = { package = "yaml_serde", version = "0.10" }` so every
 `use serde_yaml::` stays — migrated 2026-09-24 after Eric saw `serde_yaml v0.9.34+deprecated` in the 4.12.16 publish
 log; its parser `libyaml-rs` is libyaml transliterated by c2rust, the same technique as the retired `unsafe-libyaml`,
@@ -321,7 +325,12 @@ layers shipped; the two above have held through every re-verify.)*
   run can be a warning, not a vulnerability (2026-10-26):** on a schedule `rustsec/audit-check` opens an issue for each
   advisory, informational ones included, and the job has no `issues: write`, so the refused call ("Resource not accessible
   by integration") fails the run; read the JSON in the log before treating it as a vulnerability (RUSTSEC-2026-0386,
-  tokio *unsound*, Increment 190).
+  tokio *unsound*, Increment 190). **When the JSON does hold a vulnerability (2026-12-07, `serde_json`
+  RUSTSEC-2026-0649 and 0650, Increment 240):** the job then fails on a pull request and a push too, so the lockfile
+  is updated at once. To say whether a build of this workspace held the affected code, read which feature compiles
+  it, take the resolved features from `cargo tree --workspace --target all -f '{p} [{f}]' -i <crate>`, and run the
+  advisory's reproduction in a scratch crate outside the repository with and without that feature; the run with it
+  is the control.
 - **Apache-2.0 header** comment on every source file (ported from the Java originals'
   header style). EXCEPTION ruled by Eric 2026-09-11: `templates/*` starter sources carry a
   ONE-LINE scaffold attribution instead — templates seed field applications that are not
