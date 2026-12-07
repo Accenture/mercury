@@ -22,7 +22,7 @@ log = "0.4"
 # Java's Object tree); serde_json + serde_json_path serve the `$.…` JSONPath
 # view (user-defined complex queries — maintainer decision 2026-07-16)
 rmpv = { version = "1", features = ["with-serde"] }
-serde_json = "1"
+serde_json = "1.0.157"
 serde_json_path = "0.7"
 base64 = "0.22"
 # dates, times and zones (increment 207: jiff replaces chrono, chrono-tz and iana-time-zone,

@@ -22,7 +22,7 @@ log = "0.4"
 regex = "1"
 rmpv = { version = "1", features = ["with-serde"] }
 # a tool catalog given as JSON text
-serde_json = "1"
+serde_json = "1.0.157"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 
 [dev-dependencies]

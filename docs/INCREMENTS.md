@@ -6801,7 +6801,7 @@ live drive of the four runtimes. Documentation only; no engine code.
 Gates: `scripts/check-doc-claims.py` (78 claims), `scripts/check-llms-links.py`, `mkdocs build --strict`, and
 `cargo test --locked --offline -p ai-contract-provider`.
 
-## Increment 240 — serde_json 1.0.157, for two RustSec advisories against the locked 1.0.150 (2026-12-07)
+## Increment 240 — serde_json 1.0.157, in the lockfile and as the manifests' minimum, for two advisories (2026-12-07)
 
 The weekly `audit` run on `main` of 2026-12-07 failed. Its report held two vulnerabilities and no warning, both
 against `serde_json` 1.0.150 in the lockfile.
@@ -6830,10 +6830,17 @@ against `serde_json` 1.0.150 in the lockfile.
 - **Why the update is taken all the same.** The engine parses JSON it did not write: the REST server reads an
   `application/json` request body into a `Value`, and the HTTP client a response. Cargo builds one `serde_json`
   with the features of all its dependents, so an application that turns `raw_value` on, itself or through another
-  dependency, has the affected code under the engine's parsing. Every manifest declares `serde_json = "1"`: such
-  an application resolves the library itself and updates its own lockfile, and the crates of 4.12.32 need no new
-  release.
-- **The change.** `cargo update -p serde_json --precise 1.0.157` moved that one crate, version and checksum alone;
+  dependency, has the affected code under the engine's parsing.
+- **The minimum in the manifests (the maintainer's request, 2026-12-07, after the option was put to them).** The
+  lockfile protects a build of this workspace and nothing else: an application resolves the library itself,
+  never from the lockfile inside a crate, and a requirement of `serde_json = "1"` lets its lockfile keep an
+  affected version. The twenty-two manifests that name the library - the crates, the extensions, the examples,
+  the starter templates, the contract provider and the graph packager; twenty-three lines with platform-core's
+  test dependency - declare `serde_json = "1.0.157"`. A comment in platform-core's manifest gives the reason.
+  The lockfile is the same for it, since it records the version resolved and not the requirement. The crates
+  published as 4.12.32 keep their `"1"`: the minimum reaches an application with the next release, when Cargo
+  moves `serde_json` in its lockfile, and an application that pins an older version lifts the pin.
+- **The lockfile.** `cargo update -p serde_json --precise 1.0.157` moved that one crate, version and checksum alone;
   no other edge re-resolved. No source changes. The two crates were compared before the first build. 1.0.157
   declares the same minimum Rust version (1.71) and no new dependency for the workspace's features (`foldhash` is
   optional, for `preserve_order` without `std`). Its build script now also writes two generated source files into
