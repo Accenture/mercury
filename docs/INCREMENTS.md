@@ -6800,3 +6800,48 @@ live drive of the four runtimes. Documentation only; no engine code.
 
 Gates: `scripts/check-doc-claims.py` (78 claims), `scripts/check-llms-links.py`, `mkdocs build --strict`, and
 `cargo test --locked --offline -p ai-contract-provider`.
+
+## Increment 240 — serde_json 1.0.157, for two RustSec advisories against the locked 1.0.150 (2026-12-07)
+
+The weekly `audit` run on `main` of 2026-12-07 failed. Its report held two vulnerabilities and no warning, both
+against `serde_json` 1.0.150 in the lockfile.
+
+- **The advisories.** RUSTSEC-2026-0650: a text that nests the key the library uses for a `RawValue`, parsed as a
+  `Value`, gets past the nesting limit of 128 and overflows the stack, a denial of service. RUSTSEC-2026-0649: a
+  `RawValue` deserialized from a `Map` was not checked to be one JSON value. Both are dated 2026-12-06 and name
+  1.0.157 as the first patched version. They reached the database after the `audit` job of 2026-12-06 had passed
+  on the same commit, `ba724a81`; no change of this repository made the run fail.
+- **How the run reported it.** On a schedule the action opens an issue for each advisory, and the job has no
+  `issues: write`, so the run ends with `Resource not accessible by integration`, as the run of 2026-10-26 did for
+  a warning (Increment 190). The finding is in the JSON of the log. This time it is a vulnerability, which fails
+  the job on a pull request and on a push as well.
+- **What it touches.** The advisories state no feature condition. In the source of 1.0.150 the module `raw` and
+  every place that handles that key (`de.rs`, `value/de.rs`) are compiled only with the library's `raw_value`
+  feature. The workspace resolves `serde_json` with `default` and `std`, and `float_roundtrip` for platform-core's
+  tests, on every target platform (`cargo tree --target all`), and no source file of the workspace names
+  `RawValue`. Twenty-two workspace members depend on the library, and eight third-party crates of the lockfile -
+  `apache-avro`, `jsonschema`, `jsonschema-value`, `rdkafka`, `referencing`, `serde_json_path`,
+  `serde_json_path_core` and `trybuild` - and none turns the feature on.
+- **Measured.** The reproduction that RUSTSEC-2026-0650 gives, 400 layers, in a scratch crate outside the
+  repository: with 1.0.150 and the workspace's features it parses as an object of one key whose value is a text;
+  with 1.0.150 and `raw_value` the process overflows its stack, which shows that the reproduction works; with
+  1.0.157 and `raw_value` it is refused, `unsupported nesting of RawValue`; with 1.0.157 and the workspace's
+  features it parses as before. So the affected code was not in a build of this workspace.
+- **Why the update is taken all the same.** The engine parses JSON it did not write: the REST server reads an
+  `application/json` request body into a `Value`, and the HTTP client a response. Cargo builds one `serde_json`
+  with the features of all its dependents, so an application that turns `raw_value` on, itself or through another
+  dependency, has the affected code under the engine's parsing. Every manifest declares `serde_json = "1"`: such
+  an application resolves the library itself and updates its own lockfile, and the crates of 4.12.32 need no new
+  release.
+- **The change.** `cargo update -p serde_json --precise 1.0.157` moved that one crate, version and checksum alone;
+  no other edge re-resolved. No source changes. The two crates were compared before the first build. 1.0.157
+  declares the same minimum Rust version (1.71) and no new dependency for the workspace's features (`foldhash` is
+  optional, for `preserve_order` without `std`). Its build script now also writes two generated source files into
+  its own output folder. Outside the `raw_value` code, the changes that reach this workspace are the position
+  reported for invalid UTF-8 inside a JSON text, which now points at the first invalid byte, `Number::as_f32`,
+  which answers `None` for a value that is not finite as an `f32` and which no crate of the workspace calls, and
+  a buffer in `Value`'s `Display`. CHANGELOG Unreleased, `Security` item 7.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
+`cargo test --workspace --locked --offline` against the new lockfile; the fourteen published crates packaged and
+verified offline; the online packaging run; and the CI `audit` job on the pull request.

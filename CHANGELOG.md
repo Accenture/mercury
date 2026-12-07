@@ -169,6 +169,21 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    `Invalid event - unknown type {type}`, where the line wrote the event's headers. **Upgrade note:** read - a log
    search that matched the reason of `Graph traversal aborted:` or the `error=` of the exception handler's line in
    the application log is to be read again.
+7. **serde_json 1.0.157 (Increment 240).** The lockfile held `serde_json` 1.0.150. Two RustSec advisories dated
+   2026-12-06 name it, and both are fixed in 1.0.157. RUSTSEC-2026-0650: a text that nests the key the library
+   uses for a `RawValue`, parsed as a `Value`, gets past the nesting limit of 128 and overflows the stack, a
+   denial of service. RUSTSEC-2026-0649: a `RawValue` deserialized from a `Map` was not checked to be one JSON
+   value. The advisories state no feature condition; in the library's source the affected code is compiled only
+   with its `raw_value` feature. This workspace does not turn the feature on, on any target platform, and no
+   crate of it names `RawValue`, so the code was not in a build of this workspace: the reproduction that the first
+   advisory gives parses as an ordinary object under the workspace's features, and overflows the stack with
+   1.0.150 only when `raw_value` is on. The lockfile moves that one crate, version and checksum alone. Every
+   manifest declares `serde_json = "1"` as before, so the crates of 4.12.32 need no new release: an application
+   that depends on them resolves the library itself, never from the lockfile inside a crate. **Upgrade note:**
+   none for an application that does not use `raw_value` - a lockfile bump. Read if an application turns
+   `raw_value` on, itself or through another dependency: Cargo builds one `serde_json` with the features of all
+   its dependents, so the engine's parsing of a JSON request body then runs the affected code, and that
+   application updates its own lockfile (`cargo update -p serde_json`).
 
 ### Documentation
 
