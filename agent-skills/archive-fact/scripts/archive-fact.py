@@ -17,6 +17,7 @@ Usage:
   --reason   "faded" (default) or e.g. "superseded by new-id"
   --quarter  archive file memory/archive/<quarter>.md (default: derived from today UTC)
   --note     INDEX one-liner override (default: derived from the block's first line)
+             Either way, a fact that an ADR formalizes keeps that ADR's number in its INDEX line.
   --dry-run  print what would move; change nothing
 
 Exit: 0 = moved (or dry-run ok), 1 = refused (id missing / already archived / unsafe),
@@ -85,6 +86,32 @@ def derive_note(block_lines):
     return (first[:90].rstrip() + "…") if len(first) > 90 else first
 
 
+ADR_LEDGER = os.path.join("docs", "arch-decisions", "ADR.md")
+
+
+def adr_links(root):
+    """fid -> 'ADR-NNNN', read from the optional ledger's entry comments
+    (`<!-- id: adr-NNNN | ... | formalizes: <fid> ... -->`). A fact that an ADR formalizes fades
+    like any other, and the ADR is then the authoritative source (v4.42.5) — so its INDEX line
+    must carry the number. No ledger, no links; an id named by several entries maps to the newest."""
+    path = os.path.join(root, ADR_LEDGER)
+    if not os.path.isfile(path):
+        return {}
+    best = {}
+    for m in re.finditer(r"<!--\s*id:\s*adr-(\d+)\s*\|(.*?)-->", read_text(path)):
+        f = re.search(r"\bformalizes:\s*([a-z0-9-]+)", m.group(2))
+        if f and (f.group(1) not in best or int(m.group(1)) > int(best[f.group(1)])):
+            best[f.group(1)] = m.group(1)
+    return {fid: "ADR-" + num for fid, num in best.items()}
+
+
+def with_adr(note, adr):
+    """The INDEX one-liner, guaranteed to carry the number of the ADR that formalizes the fact."""
+    if not adr or re.search(r"\b" + re.escape(adr) + r"\b", note):
+        return note
+    return f"{note} ({adr})"
+
+
 def derive_quarter(today):
     return f"{today.year}-Q{(today.month - 1) // 3 + 1}"
 
@@ -113,6 +140,7 @@ def archive_facts(root, ids, reason, quarter, note, dry_run):
     cont = read_text(cont_path)
     lines = cont.split("\n")
     threads = thread_files(mem)
+    adrs = adr_links(root)
 
     # Archived-already guard: scan existing archive footers (any *.md but INDEX).
     archived_ids = set()
@@ -153,7 +181,7 @@ def archive_facts(root, ids, reason, quarter, note, dry_run):
     kept = list(lines)
     for fid, top, bot in plans_sorted:
         block = lines[top : bot + 1]
-        n = note if (note and len(ids) == 1) else derive_note(block)
+        n = with_adr(note if (note and len(ids) == 1) else derive_note(block), adrs.get(fid))
         moved.append((fid, n))
         archive_chunks.append("\n".join(block))
         index_chunks.append(f"- {fid} — {n} — {reason} — {quarter}.md")
@@ -172,7 +200,7 @@ def archive_facts(root, ids, reason, quarter, note, dry_run):
         block = [ln for ln in read_text(path).split("\n")]
         while block and not block[-1].strip():
             block.pop()
-        n = note if (note and len(ids) == 1) else derive_note(block)
+        n = with_adr(note if (note and len(ids) == 1) else derive_note(block), adrs.get(fid))
         moved.append((fid, n))
         archive_chunks.append("\n".join(block))
         index_chunks.append(f"- {fid} — {n} — {reason} — {quarter}.md")
@@ -189,6 +217,9 @@ def archive_facts(root, ids, reason, quarter, note, dry_run):
         return 1, "refused: removing those blocks would empty continuity.md — nothing moved"
 
     summary = "\n".join(f"  {fid} → {quarter}.md  ({n})" for fid, n in moved)
+    handed = [f"  {fid} → {adrs[fid]}" for fid, _ in moved if fid in adrs]
+    if handed:
+        summary += "\nADR handover — name each in the review summary:\n" + "\n".join(handed)
     if dry_run:
         return 0, f"DRY-RUN — would move {len(moved)} fact(s):\n{summary}\n(no files changed)"
 

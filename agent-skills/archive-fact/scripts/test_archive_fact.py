@@ -168,5 +168,85 @@ class TestArchiveThreadFile(unittest.TestCase):
         self.assertIn("continuity.md or memory/open-threads/", msg)
 
 
+ADR_CONT = """# Continuity
+
+## Key Decisions
+
+- **A decision whose long title wraps onto a second line before it reaches the tag that
+  names its record (ADR-0003)** — body text.
+  <!-- id: wrapped-decision | created: 2026-01-01 | last_used: 2026-01-01 | uses: 1 | tier: active -->
+
+- Tagged on its first line (ADR-0002) — body text.
+  <!-- id: tagged-decision | created: 2026-01-02 | last_used: 2026-01-02 | uses: 1 | tier: active -->
+
+- An ordinary decision that no ADR formalizes.
+  <!-- id: plain-decision | created: 2026-01-03 | last_used: 2026-01-03 | uses: 1 | tier: active -->
+
+- [ ] **Keep me open.**
+  <!-- id: keep-fact | created: 2026-01-04 | last_used: 2026-01-04 | uses: 1 | tier: active -->
+"""
+
+ADR_LEDGER = """# Architecture Decision Records (ADR)
+
+<!-- id: adr-NNNN | status: accepted | formalizes: <continuity-id> -->
+
+## ADR-0003 — Wrapped
+<!-- id: adr-0003 | status: accepted | formalizes: wrapped-decision | proposed-as: RFC-0001 -->
+
+## ADR-0002 — Tagged
+<!-- id: adr-0002 | status: accepted | formalizes: tagged-decision -->
+"""
+
+
+class TestArchiveAdrHandover(unittest.TestCase):
+    # v4.42.5: a fact that an ADR formalizes fades like any other, and the ADR is then the
+    # authoritative source — so its INDEX line always carries the ADR's number, read from the
+    # ledger's `formalizes:` link (the tag may sit on the title's second line, past the derived cut).
+    def _setup(self, ledger=True):
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "memory", "archive"))
+        with open(os.path.join(root, "memory", "continuity.md"), "w") as f:
+            f.write(ADR_CONT)
+        with open(os.path.join(root, "memory", "archive", "INDEX.md"), "w") as f:
+            f.write("# Archive INDEX\n")
+        with open(os.path.join(root, "memory", "archive", "2026-Q1.md"), "w") as f:
+            f.write("# 2026-Q1\n")
+        if ledger:
+            os.makedirs(os.path.join(root, "docs", "arch-decisions"))
+            with open(os.path.join(root, "docs", "arch-decisions", "ADR.md"), "w") as f:
+                f.write(ADR_LEDGER)
+        return root
+
+    def _index_line(self, root, fid):
+        with open(os.path.join(root, "memory", "archive", "INDEX.md")) as f:
+            return [ln for ln in f.read().split("\n") if ln.startswith("- " + fid + " —")][0]
+
+    def test_index_line_carries_the_formalizing_adr_number(self):
+        root = self._setup()
+        ids = ["wrapped-decision", "tagged-decision", "plain-decision"]
+        code, msg = archive_fact.archive_facts(root, ids, "faded", "2026-Q1", None, False)
+        self.assertEqual(code, 0)
+        self.assertIn("(ADR-0003) — faded", self._index_line(root, "wrapped-decision"))   # tag was on line 2: added
+        self.assertEqual(self._index_line(root, "tagged-decision").count("ADR-0002"), 1)  # already there: not doubled
+        self.assertNotIn("ADR-", self._index_line(root, "plain-decision"))                # no ADR formalizes it
+        self.assertIn("ADR handover", msg)
+        self.assertIn("  wrapped-decision → ADR-0003", msg)
+        self.assertIn("  tagged-decision → ADR-0002", msg)
+        self.assertNotIn("plain-decision → ADR", msg)
+
+    def test_note_override_keeps_the_adr_number(self):
+        root = self._setup()
+        archive_fact.archive_facts(root, ["wrapped-decision"], "faded", "2026-Q1", "custom note", False)
+        self.assertEqual(self._index_line(root, "wrapped-decision"),
+                         "- wrapped-decision — custom note (ADR-0003) — faded — 2026-Q1.md")
+
+    def test_no_ledger_adds_nothing(self):
+        root = self._setup(ledger=False)
+        code, msg = archive_fact.archive_facts(root, ["wrapped-decision"], "faded", "2026-Q1", None, False)
+        self.assertEqual(code, 0)
+        self.assertNotIn("ADR handover", msg)
+        self.assertNotIn("ADR-", self._index_line(root, "wrapped-decision"))
+
+
 if __name__ == "__main__":
     unittest.main()

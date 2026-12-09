@@ -11,6 +11,7 @@
 //
 // Usage: node archive-fact.mjs --id ID [--id ID2 ...] [--reason REASON]
 //                              [--quarter YYYY-Qn] [--note TEXT] [--root PATH] [--dry-run]
+//        A fact that an ADR formalizes keeps that ADR's number in its INDEX line (derived or --note).
 // Exit:  0 = moved (or dry-run ok), 1 = refused, 2 = could not locate memory/.
 //        Run `memory-lint` afterward to confirm.
 
@@ -68,6 +69,31 @@ function derive_note(block_lines) {
   return first.length > 90 ? first.slice(0, 90).replace(/\s+$/, "") + "…" : first;
 }
 
+const ADR_LEDGER = join("docs", "arch-decisions", "ADR.md");
+
+function adr_links(root) {
+  // fid -> 'ADR-NNNN', read from the optional ledger's entry comments
+  // (`<!-- id: adr-NNNN | ... | formalizes: <fid> ... -->`). A fact that an ADR formalizes fades
+  // like any other, and the ADR is then the authoritative source (v4.42.5) — so its INDEX line
+  // must carry the number. No ledger, no links; an id named by several entries maps to the newest.
+  const out = new Map();
+  const path = join(root, ADR_LEDGER);
+  if (!existsSync(path) || !statSync(path).isFile()) return out;
+  const best = new Map();
+  for (const m of read_text(path).matchAll(/<!--\s*id:\s*adr-(\d+)\s*\|(.*?)-->/g)) {
+    const f = m[2].match(/\bformalizes:\s*([a-z0-9-]+)/);
+    if (f && (!best.has(f[1]) || parseInt(m[1], 10) > parseInt(best.get(f[1]), 10))) best.set(f[1], m[1]);
+  }
+  for (const [fid, num] of best) out.set(fid, "ADR-" + num);
+  return out;
+}
+
+function with_adr(note, adr) {
+  // The INDEX one-liner, guaranteed to carry the number of the ADR that formalizes the fact.
+  if (!adr || new RegExp(`\\b${adr}\\b`).test(note)) return note;
+  return `${note} (${adr})`;
+}
+
 function derive_quarter(y, mo) {
   return `${y}-Q${Math.floor((mo - 1) / 3) + 1}`;
 }
@@ -93,6 +119,7 @@ export function archive_facts(root, ids, reason, quarter, note, dry_run) {
   const cont_path = join(mem, "continuity.md");
   const lines = read_text(cont_path).split("\n");
   const threads = thread_files(mem);
+  const adrs = adr_links(root);
 
   const archived_ids = new Set();
   const arch_dir = join(mem, "archive");
@@ -131,7 +158,7 @@ export function archive_facts(root, ids, reason, quarter, note, dry_run) {
   const kept = [...lines];
   for (const [fid, top, bot] of plans_sorted) {
     const block = lines.slice(top, bot + 1);
-    const n = note && ids.length === 1 ? note : derive_note(block);
+    const n = with_adr(note && ids.length === 1 ? note : derive_note(block), adrs.get(fid));
     moved.push([fid, n]);
     archive_chunks.push(block.join("\n"));
     index_chunks.push(`- ${fid} — ${n} — ${reason} — ${quarter}.md`);
@@ -147,7 +174,7 @@ export function archive_facts(root, ids, reason, quarter, note, dry_run) {
   for (const [fid, path] of thread_plans) {
     const block = read_text(path).split("\n");
     while (block.length && block[block.length - 1].trim() === "") block.pop();
-    const n = note && ids.length === 1 ? note : derive_note(block);
+    const n = with_adr(note && ids.length === 1 ? note : derive_note(block), adrs.get(fid));
     moved.push([fid, n]);
     archive_chunks.push(block.join("\n"));
     index_chunks.push(`- ${fid} — ${n} — ${reason} — ${quarter}.md`);
@@ -161,7 +188,9 @@ export function archive_facts(root, ids, reason, quarter, note, dry_run) {
 
   if (cont_plans.length && new_cont.trim() === "") return { code: 1, msg: "refused: removing those blocks would empty continuity.md — nothing moved" };
 
-  const summary = moved.map(([fid, n]) => `  ${fid} → ${quarter}.md  (${n})`).join("\n");
+  let summary = moved.map(([fid, n]) => `  ${fid} → ${quarter}.md  (${n})`).join("\n");
+  const handed = moved.filter(([fid]) => adrs.has(fid)).map(([fid]) => `  ${fid} → ${adrs.get(fid)}`);
+  if (handed.length) summary += "\nADR handover — name each in the review summary:\n" + handed.join("\n");
   if (dry_run) return { code: 0, msg: `DRY-RUN — would move ${moved.length} fact(s):\n${summary}\n(no files changed)` };
 
   // Thread files delete LAST, after their content is safely in the archive.

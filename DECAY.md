@@ -252,8 +252,10 @@ false, not dormant). Only a human can reverse a supersession by hand-editing it 
 
 A fact is cheapest to validate the moment it's written. When you add or materially
 rewrite a fact, first scan the facts it might conflict with — `core` / Architectural
-Invariants and the active Key Decisions / Conventions in the same area — and act on any
-contradiction instead of silently letting both coexist:
+Invariants and the active Key Decisions / Conventions in the same area, and, where the repo
+keeps an ADR ledger, its accepted entries in that area (a decision whose fact has faded is
+still in force — §12, v4.42.5) — and act on any contradiction instead of silently letting
+both coexist:
 
 - **Clear replacement** → **supersede** (§9): the new fact wins, the old is marked
   `superseded`. (E.g. "versioning now via the `Accept` header" replaces "version in the
@@ -264,6 +266,9 @@ contradiction instead of silently letting both coexist:
 - **Contradicts a `core` invariant** → surface it prominently and stop; a new fact must
   not silently override an invariant. Either the invariant is being deliberately
   superseded (a human-confirmed act, §9) or the new fact is wrong.
+- **Conflicts with an accepted ADR** — whether its fact is live or already archived → the
+  ADR is the authoritative source (§12). Propose a superseding ADR (a human gate), or the
+  new fact is wrong; never write it as if the decision were open.
 - **Drifts from a higher altitude (VBDI, §12)** → the same check runs *up the chain*: an
   Implementation that doesn't serve its Design, a Design that doesn't serve its Blueprint
   gap, or a Blueprint gap that doesn't serve the Vision is drift — surface it as a
@@ -316,7 +321,17 @@ memory layer enforces:
   decision, prompts a human-gated *proposal*, and the ledger is written on acceptance — the ledger
   records decisions only; work under consideration lives in the repo's proposal register, e.g.
   `docs/arch-decisions/RFC.md` with its own `RFC-NNNN` ids, never as a `Proposed` ADR, v4.41.2).
-  *Implementation* = code/commits,
+  **A fact that an ADR formalizes is not exempt from decay** (v4.42.5): an invariant never
+  decays, but a tagged Key Decision fades and is archived like any other fact, with no
+  pointer line left behind — from then on the accepted ADR is the authoritative source,
+  which is what the ledger is for. Such a fact carries its `(ADR-NNNN)` number into the
+  archive (`REVIEW.md` step 4). So the agent scans the ledger **before proposing an
+  architectural change** — a new or changed Key Decision or Architectural Invariant, the
+  design of a feature that may change the architecture, or anything else that would warrant
+  an ADR; routine work such as a bug fix is not a trigger. It reads headings and status
+  first, then the entries in the area, plus the register's open proposals, and a change
+  that conflicts with an accepted ADR proposes a superseding one. The read is triggered by
+  that event, never by session start. *Implementation* = code/commits,
   traced in sessions. *Feedback* = the review ritual. **Only Vision + Blueprint are new; the
   rest is the existing layer, named.**
 - **The trace is the determinism.** Implementation → Design → Blueprint (`serves: <gap>`)

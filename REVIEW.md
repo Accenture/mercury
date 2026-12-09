@@ -95,6 +95,15 @@ stalled thread as `[thread-stale]`, so the condition cannot hide.
    - remove it from `continuity.md`.
    Superseded facts archive **promptly** — no `archive_window` wait, since they are
    false, not merely stale — and carry their `superseded-by` link into the archive.
+   **A fact that an ADR formalizes archives like any other — and keeps its `(ADR-NNNN)`
+   number** (v4.42.5): a Key Decision is not kept back when it fades, and no pointer line is
+   left in `continuity.md` — from then on the accepted ADR is the authoritative source
+   (`DECAY.md` §12). Its `INDEX.md` line must carry the number, so a search of the index
+   lands on the ledger. `archive-fact` guarantees it: it reads the `formalizes:` links in
+   `docs/arch-decisions/ADR.md`, adds `(ADR-NNNN)` when the line lacks it (a derived line
+   is cut at 90 characters and a tag may sit on the title's second line; a `--note` is
+   covered too), and lists each handover in its output. By hand, write the number into the
+   line. Name each handover in the summary (step 10).
 5. **Sweep completed threads.** `- [x]` Open Threads whose completion is older than
    `archive_window` sessions move to the archive the same way (usually the biggest
    lean-up) — for a thread file the sweep moves its block to the quarter file +
@@ -210,7 +219,9 @@ stalled thread as `[thread-stale]`, so the condition cannot hide.
    is stalled, skip this step.
 9. **Stamp.** Set `last_review` to today + the latest session file name.
 10. **Summarise.** Write a `## Memory Review` block into *this* session's log — list the archived /
-   swept / reactivated ids **there**, in that block.
+   swept / reactivated ids **there**, in that block. For each archived fact that an ADR formalizes,
+   add an `ADR handover` line naming the fact and its ADR (step 4), so the human sees which decisions
+   now live in the ledger alone.
    **⚠️ Do not list archived ids under `## Memory References`.** Archiving a fact is **not** a "use."
    `memory-lint` (and the by-hand check) count any id under `## Memory References` as referenced
    *this* session — so naming an archived id there sets its `sessions_since_last_used` to 0,
@@ -274,6 +285,7 @@ This two-way movement is what keeps the system smart rather than merely lossy.
 - Reactivated:   1  (drizzle-over-prisma — referenced today after 9 dormant sessions)
 - Superseded:    1  (rest-versioning-v1 → rest-versioning-v2; archived flagged superseded)
 - Archived:      3  facts → memory/archive/2026-Q2.md (faded)
+- ADR handover:  1  (cursor-pagination → ADR-0004 — the accepted ADR is now the authoritative source)   # omit when none
 - Swept threads: 4  completed Open Threads → archive
 - Archive-verify: pass (no archived id appears in the last archive_window sessions; no id in both places)
 - Tier changes:  6  (2 working→active, 1 active→archive-candidate, 3 →archived)
