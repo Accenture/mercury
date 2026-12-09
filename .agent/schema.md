@@ -324,18 +324,36 @@ or copy `templates/docs/arch-decisions/` by hand. Governance is offered, never i
 **Map, don't duplicate.** Live constraints stay in `continuity.md`
 (`## Architectural Invariants` / `## Key Decisions`) — the *what* that holds *now*, with an
 `id`. An ADR is the durable *why* (context, alternatives, consequences). They cross-link:
-`formalizes: <continuity-id>` on the ADR ↔ a visible **`(ADR-NNNN)` tag in the invariant's
-title** (e.g. `Target-repo scope only (ADR-0001)`). That tag is a **pointer for humans** — it
-is **not** a cue for the agent to open `docs/arch-decisions/ADR.md`; the constraint text in `continuity.md`
-stays authoritative and is read every session, the ADR is read on demand only. The constraint
-text is never restated as competing truth.
+`formalizes: <continuity-id>` on the ADR ↔ a visible **`(ADR-NNNN)` tag in the fact's
+title** (e.g. `Target-repo scope only (ADR-0001)`). That tag is a **pointer for humans** — on
+its own it is **not** a cue for the agent to open `docs/arch-decisions/ADR.md`. While the fact is
+live, its text in `continuity.md` is the statement read every session, and the two never
+compete: a change to the decision supersedes both (*When to maintain it*).
+
+**After the fact fades, the ADR is the authoritative source** (v4.42.5). An invariant never
+decays, but a Key Decision that an ADR formalizes fades and is archived like any other fact —
+it is not kept back, and no pointer line is left behind. That is what the ledger is for: from
+then on the accepted ADR states the decision. So an entry's **Abstract stands on its own** —
+it gives the overall context: what was decided and its scope, complete without the fact. And
+**a fact that fades after an ADR recorded its decision carries the `(ADR-NNNN)` number**: in
+its title while live, and in its `memory/archive/INDEX.md` line once archived, so a search of
+the index lands on the ledger. `archive-fact` reads the ledger's `formalizes:` link and adds
+the number when the line lacks it; by hand, write it. `formalizes:` keeps naming the id.
+
+**When to read it.** Never at session start. The agent scans the ledger **before proposing an
+architectural change** (the Design altitude) — a new or changed Key Decision or Architectural
+Invariant, the design of a feature that may change the architecture, or anything else that
+would warrant an ADR. Routine work such as a bug fix is not a trigger. It reads headings and
+status first, then the entries in the area, plus the register's open proposals. A change that
+conflicts with an accepted ADR proposes a superseding one. The read is triggered by that event, so the ledger keeps its zero default
+token cost.
 
 ```
 ## ADR-NNNN — <Title>
 **Status:** Accepted · **Date:** YYYY-MM-DDThh:mm:ss.mmmZ · **Serves:** <vision-id>
 <!-- id: adr-NNNN | status: accepted | formalizes: <continuity-id> -->
 
-**Abstract.** What was decided + scope.
+**Abstract.** The overall context: what was decided + scope — complete on its own.
 **Rationale.** Why, alternatives, and the consequences/trade-offs accepted.
 ```
 
@@ -351,12 +369,12 @@ relevant), its entry left in place with `Status` updated (mirrors `DECAY.md` §9
 monotonic; entries are listed **newest first**.
 
 **When to maintain it.** Adopting the log is on-demand, but once it exists it is **kept in
-sync**: when a new durable architecture decision is made, or a continuity fact carrying an
-`(ADR-NNNN)` tag is superseded/invalidated, the agent **proposes** the matching ledger edit
-(a new ADR, and/or the old one's `Status` → `Superseded`/`Deprecated`), keeping `formalizes:`
-↔ `(ADR-NNNN)` consistent. Like every Design-altitude change it is a **human gate** — the agent
-proposes (in the register, or in the conversation), the human approves, and only then is the ADR
-written; it is the one time the on-demand ledger is opened during a session.
+sync**: when a new durable architecture decision is made, or a decision an ADR records is
+superseded/invalidated — whether its continuity fact is live or already archived — the agent
+**proposes** the matching ledger edit (a new ADR, and/or the old one's `Status` →
+`Superseded`/`Deprecated`), keeping `formalizes:` ↔ `(ADR-NNNN)` consistent. Like every
+Design-altitude change it is a **human gate** — the agent proposes (in the register, or in the
+conversation), the human approves, and only then is the ADR written.
 
 ---
 

@@ -183,3 +183,85 @@ test("missing id names both surfaces", () => {
     assert.ok(msg.includes("continuity.md or memory/open-threads/"));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+// v4.42.5: a fact that an ADR formalizes fades like any other, and the ADR is then the
+// authoritative source — so its INDEX line always carries the ADR's number, read from the
+// ledger's `formalizes:` link (the tag may sit on the title's second line, past the derived cut).
+const ADR_CONT = `# Continuity
+
+## Key Decisions
+
+- **A decision whose long title wraps onto a second line before it reaches the tag that
+  names its record (ADR-0003)** — body text.
+  <!-- id: wrapped-decision | created: 2026-01-01 | last_used: 2026-01-01 | uses: 1 | tier: active -->
+
+- Tagged on its first line (ADR-0002) — body text.
+  <!-- id: tagged-decision | created: 2026-01-02 | last_used: 2026-01-02 | uses: 1 | tier: active -->
+
+- An ordinary decision that no ADR formalizes.
+  <!-- id: plain-decision | created: 2026-01-03 | last_used: 2026-01-03 | uses: 1 | tier: active -->
+
+- [ ] **Keep me open.**
+  <!-- id: keep-fact | created: 2026-01-04 | last_used: 2026-01-04 | uses: 1 | tier: active -->
+`;
+
+const ADR_LEDGER = `# Architecture Decision Records (ADR)
+
+<!-- id: adr-NNNN | status: accepted | formalizes: <continuity-id> -->
+
+## ADR-0003 — Wrapped
+<!-- id: adr-0003 | status: accepted | formalizes: wrapped-decision | proposed-as: RFC-0001 -->
+
+## ADR-0002 — Tagged
+<!-- id: adr-0002 | status: accepted | formalizes: tagged-decision -->
+`;
+
+function adrSetup(ledger = true) {
+  const root = mkdtempSync(join(tmpdir(), "aftest-adr-"));
+  mkdirSync(join(root, "memory", "archive"), { recursive: true });
+  writeFileSync(join(root, "memory", "continuity.md"), ADR_CONT);
+  writeFileSync(join(root, "memory", "archive", "INDEX.md"), "# Archive INDEX\n");
+  writeFileSync(join(root, "memory", "archive", "2026-Q1.md"), "# 2026-Q1\n");
+  if (ledger) {
+    mkdirSync(join(root, "docs", "arch-decisions"), { recursive: true });
+    writeFileSync(join(root, "docs", "arch-decisions", "ADR.md"), ADR_LEDGER);
+  }
+  return root;
+}
+const indexLine = (root, fid) =>
+  rd(root, "archive", "INDEX.md").split("\n").filter((ln) => ln.startsWith(`- ${fid} —`))[0];
+
+test("index line carries the formalizing ADR number", () => {
+  const root = adrSetup();
+  try {
+    const ids = ["wrapped-decision", "tagged-decision", "plain-decision"];
+    const { code, msg } = archive_facts(root, ids, "faded", "2026-Q1", null, false);
+    assert.equal(code, 0);
+    assert.ok(indexLine(root, "wrapped-decision").includes("(ADR-0003) — faded"));          // tag was on line 2: added
+    assert.equal(indexLine(root, "tagged-decision").split("ADR-0002").length - 1, 1);       // already there: not doubled
+    assert.ok(!indexLine(root, "plain-decision").includes("ADR-"));                         // no ADR formalizes it
+    assert.ok(msg.includes("ADR handover"));
+    assert.ok(msg.includes("  wrapped-decision → ADR-0003"));
+    assert.ok(msg.includes("  tagged-decision → ADR-0002"));
+    assert.ok(!msg.includes("plain-decision → ADR"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("note override keeps the ADR number", () => {
+  const root = adrSetup();
+  try {
+    archive_facts(root, ["wrapped-decision"], "faded", "2026-Q1", "custom note", false);
+    assert.equal(indexLine(root, "wrapped-decision"),
+      "- wrapped-decision — custom note (ADR-0003) — faded — 2026-Q1.md");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("no ledger adds nothing", () => {
+  const root = adrSetup(false);
+  try {
+    const { code, msg } = archive_facts(root, ["wrapped-decision"], "faded", "2026-Q1", null, false);
+    assert.equal(code, 0);
+    assert.ok(!msg.includes("ADR handover"));
+    assert.ok(!indexLine(root, "wrapped-decision").includes("ADR-"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -44,6 +44,13 @@ It (1) extracts each id's block (the column-0 `- ` bullet down through its `<!--
 (2) **appends** it to the quarter archive under a dated heading and adds an `INDEX.md` line (append mode —
 never truncates), and (3) rewrites `continuity.md` without those blocks (read-into-variable, single write).
 
+**A fact that an ADR formalizes keeps its number** (v4.42.5). Where the repo keeps a ledger
+(`docs/arch-decisions/ADR.md`), the helper reads each entry's `formalizes: <id>` link; when an id being
+archived is named by one, its `INDEX.md` line always carries `(ADR-NNNN)` — added when the derived line or
+the `--note` lacks it — and the output ends with an `ADR handover` list to copy into the review summary
+(`REVIEW.md` steps 4 and 10). The fact fades; the accepted ADR is then the authoritative source, and a
+search of the index lands on it. No ledger, no change in behavior.
+
 **Always run `memory-lint` afterward** (it confirms no id ended up in both places and no link dangles). The
 helper is safe by construction; the lint is the deterministic proof.
 
