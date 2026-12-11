@@ -7080,3 +7080,40 @@ Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --lock
 `cargo test --workspace --locked --offline` (171 suites, 877 tests passed, none failed, 11 ignored), on the
 local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`. The benchmark and the
 experiments were scratch tests, removed after their runs.
+
+## Increment 244 — a draft's OpenAPI document is saved under a file name that follows the graph-id rule (2026-12-11)
+
+The twin of mercury-composable #735, on the maintainer's word. It came out of a review of a static-analysis
+finding on the Playground's Schema panel (DOM-based cross-site scripting on the download, CWE-79). The finding
+is not exploitable as reported: the document's text goes into a `Blob` typed `application/yaml` behind a link
+with the `download` attribute and is never read as HTML. The same line had a smaller weakness, and this engine
+had its half of it.
+
+- **What was open.** A draft's name is free text that any member of a session may type. For a session's draft,
+  `get_graph_openapi` wrote `draft_name(model)`, the root node's `name` trimmed, into `Content-Disposition` as
+  it was typed, and the panel saved the document under whatever the header held up to a `"` or `;`. A draft
+  named `notes.html";` was offered as `notes.html`, so a member could choose the name and the extension of the
+  file that another member saved. A deployed graph's id and a graph set's name are checked by
+  `model_gate::is_valid_graph_id` before they reach their headers; only the draft's route was open. Dev mode.
+- **The route.** `file_name_of` in `rest.rs`: letters, digits, `_` and `-` are kept, every other run of
+  characters becomes one hyphen, outer hyphens go, and a name that keeps nothing is `draft`. The contract and
+  the document's title keep the name as typed. Java parity: `GetGraphOpenApi.fileNameOf`.
+- **The bundle.** Deployed with `npm run release:rust` from the Java repository's `main`, which holds the
+  panel's half: the header's name passes through the rule for a graph id and the panel writes `.yaml` itself.
+  The application chunk and the entry page's one line changed; the copy is byte for byte the Java engine's,
+  source maps apart, and the help pages are unchanged.
+- **The test.** `openapi_draft_file_name_follows_the_graph_id_rule`, a step of `graph_runtime`, the twin of the
+  Java `GraphOpenApiEndpointTest#draftFileNameFollowsTheGraphIdRule`, over HTTP. It is the first test of the
+  draft's route here. Against the route as it was, the engine answered
+  `filename="../my notes.html";x.yaml"`; it now answers `my-notes-html-x.yaml`, with the document's title still
+  the name as typed, and a name of `";/.` is `draft`.
+- **Also touched.** One paragraph in the graph-contract guide, the Java page's text; its claim in the registry,
+  `graph-openapi-draft-file-name`; CHANGELOG Unreleased, `Security` item 1, with an upgrade note - a draft
+  named `My Draft` is saved as `My-Draft.yaml`.
+- **Not in this increment.** The scanner was not run. The change does not remove the flow that its finding
+  follows, the document's text into the link.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
+`cargo test --workspace --locked --offline` (171 suites, 877 tests passed, none failed, 11 ignored), on the
+local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`. `cargo audit` was not run: the
+tool is not on this machine, and `Cargo.lock` is unchanged.

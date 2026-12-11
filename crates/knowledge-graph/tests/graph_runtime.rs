@@ -740,6 +740,7 @@ async fn graph_runtime_end_to_end() {
     successful_retry_resolves_the_error_context(&platform).await;
     suspend_resume_x_run_over_the_real_http_stack(&platform).await;
     openapi_document_on_demand(&platform).await;
+    openapi_draft_file_name_follows_the_graph_id_rule(&platform).await;
     input_validation_at_the_root(&platform).await;
     dry_run_validates_the_input_at_the_root(&platform).await;
     suspend_resume_store_calls_chain_to_their_skill_spans(&platform).await;
@@ -5638,6 +5639,139 @@ async fn suspend_resume_x_run_over_the_real_http_stack(platform: &Platform) {
         Some("resume"),
         second.header("x-run"),
         "the x-run header must reach the HTTP response (Java parity)"
+    );
+}
+
+/// Java parity (`GraphOpenApiEndpointTest#draftFileNameFollowsTheGraphIdRule`): a draft's name is
+/// free text that any member of a session may type, and it becomes the file name of the download.
+/// The header offers it by the rule for a graph id, so a name cannot end the quoted file name
+/// early, choose the file's extension or carry a path. The document's title keeps the name as it
+/// was typed.
+async fn openapi_draft_file_name_follows_the_graph_id_rule(platform: &Platform) {
+    let po = PostOffice::new(platform);
+    let port = platform_core::automation::server_address()
+        .expect("rest server started by lifecycle")
+        .port();
+    let target = format!("http://127.0.0.1:{port}");
+    let (sid, in_route, out_route) = ("ws-770097-1", "ws.770097.1.in", "ws.770097.1.out");
+    let tap = Arc::new(Mutex::new(Vec::<String>::new()));
+    platform
+        .register(out_route, Arc::new(OutTap { seen: tap.clone() }), 1)
+        .expect("register out tap");
+    open_session(&po, in_route).await;
+    for _ in 0..50 {
+        if knowledge_graph::commands::has_session(sid) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(knowledge_graph::commands::has_session(sid), "session open");
+    async fn ws(po: &PostOffice, in_route: &str, out_route: &str, command: &str) {
+        po.send(
+            EventEnvelope::new()
+                .set_to("graph.command.singleton")
+                .set_raw_body(rmpv::Value::Map(vec![
+                    (rmpv::Value::from("type"), rmpv::Value::from("command")),
+                    (rmpv::Value::from("in"), rmpv::Value::from(in_route)),
+                    (rmpv::Value::from("out"), rmpv::Value::from(out_route)),
+                    (rmpv::Value::from("message"), rmpv::Value::from(command)),
+                ])),
+        )
+        .await
+        .expect("command dispatched");
+    }
+    async fn get(
+        po: &PostOffice,
+        target: &str,
+        url: &str,
+        query: Option<(&str, &str)>,
+    ) -> EventEnvelope {
+        let mut request = platform_core::automation::AsyncHttpRequest::new()
+            .set_method("GET")
+            .set_target_host(target)
+            .set_url(url)
+            .set_header("accept", "*/*");
+        if let Some((key, value)) = query {
+            request = request.set_query_parameter(key, value);
+        }
+        po.request(
+            EventEnvelope::new()
+                .set_to("async.http.request")
+                .set_raw_body(request.to_value()),
+            Duration::from_secs(8),
+        )
+        .await
+        .expect("http reply")
+    }
+    /// True once the draft's document carries the name that was typed as its title.
+    async fn titled(po: &PostOffice, target: &str, url: &str, typed: &str) -> bool {
+        for _ in 0..150 {
+            let json = get(po, target, url, Some(("format", "json"))).await;
+            if json.status() == 200 {
+                if let Some(document) = event_script::conversions::to_json(json.body()) {
+                    if document["info"]["title"] == typed {
+                        return true;
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    }
+    let url = format!("/api/openapi/session/{sid}");
+    let typed = "../my notes.html\";x";
+    ws(
+        &po,
+        in_route,
+        out_route,
+        &format!(
+            "create node root\nwith type Root\nwith properties\nname={typed}\npurpose=A draft"
+        ),
+    )
+    .await;
+    ws(
+        &po,
+        in_route,
+        out_route,
+        "create node end\nwith type End\nwith properties\nskill=graph.data.mapper\nmapping[]=int(input.body.n) -> output.body.n",
+    )
+    .await;
+    ws(
+        &po,
+        in_route,
+        out_route,
+        "connect root to end with contains",
+    )
+    .await;
+    // the precondition, and what stays: the document's title is the name as it was typed
+    assert!(
+        titled(&po, &target, &url, typed).await,
+        "the draft holds the name as it was typed"
+    );
+    let yaml = get(&po, &target, &url, None).await;
+    assert_eq!(200, yaml.status(), "yaml: {:?}", yaml.body());
+    assert_eq!(
+        Some("attachment; filename=\"my-notes-html-x.yaml\""),
+        yaml.header("content-disposition")
+    );
+    // a name that holds nothing the rule keeps falls back to the name of a draft without one
+    let nothing_kept = "\";/.";
+    ws(
+        &po,
+        in_route,
+        out_route,
+        &format!("update node root\nwith type Root\nwith properties\nname={nothing_kept}\npurpose=A draft"),
+    )
+    .await;
+    assert!(
+        titled(&po, &target, &url, nothing_kept).await,
+        "the draft holds the second name as it was typed"
+    );
+    assert_eq!(
+        Some("attachment; filename=\"draft.yaml\""),
+        get(&po, &target, &url, None)
+            .await
+            .header("content-disposition")
     );
 }
 

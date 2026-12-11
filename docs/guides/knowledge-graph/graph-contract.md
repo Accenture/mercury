@@ -174,6 +174,10 @@ Dev-mode routes (`app.env=dev`, in the four `rest.yaml` copies the starter and t
 | `GET /api/openapi/{graph-id}?view=contract` | the derived contract with its evidence, as JSON |
 | `GET /api/openapi/session/{sessionId}` | the same three views for a session's **draft**, named after its root node's `name` (else `draft`) |
 
+A draft's attachment is named by the rule for a graph id: the letters, digits, `-` and `_` of the root
+node's `name` are kept and every other run of characters becomes one hyphen, so a draft named `My Draft`
+is saved as `My-Draft.yaml`. The document's title keeps the name as it was typed.
+
 The document is derived from the model each time it is requested and never stored. It holds the graph's
 one endpoint, `POST /api/graph/{graph-id}`, with the request body schema, the declared or discovered
 `input.header.*` as header parameters (a declared header carries its `required` and its schema), the
