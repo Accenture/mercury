@@ -6852,3 +6852,84 @@ against `serde_json` 1.0.150 in the lockfile.
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
 `cargo test --workspace --locked --offline` against the new lockfile; the fourteen published crates packaged and
 verified offline; the online packaging run; and the CI `audit` job on the pull request.
+
+## Increment 241 — simple.kafka.notification answers on delivery, and PostOffice::answer_later (2026-12-11)
+
+The twin of the Java engine's change to `SimpleKafkaNotification` (mercury-composable #727), on the maintainer's
+word after the question whether this engine needs the same treatment.
+
+- **What was wrong.** The function awaited the delivery of its record inside its call
+  (`publisher.publish(...).await`), and a worker has at most one event in flight. So each of the function's five
+  workers was held for a broker's acknowledgement, and the route published five records for each round of
+  acknowledgements, whatever the Kafka client could batch. In the Java engine this held only for a caller with a
+  reply address; here it held for every caller.
+- **The function.** It prepares the record, hands it to the Kafka client (`KafkaRequestPublisher::hand_over`,
+  which returns when the record is in the client's queue) and hands the wait for the delivery to its worker as a
+  future. The worker takes its next event, and a caller that gave a reply address is answered when the delivery
+  is known. A record that the client refuses, an input error and a producer that is switched off fail in the
+  call, and the worker answers at once. A direct call, which has no worker, waits for the acknowledgement as it
+  did, so the tests that call `handle_event` themselves needed no change.
+- **The engine: `PostOffice::answer_later`.** The Java function became an event interceptor: it answers its
+  caller itself, from the client's delivery callback, and stamps that answer with what it captured on the worker
+  thread. An event interceptor of this engine in another crate cannot build a worker's answer: the execution
+  time and the annotations of a reply have no public setter, and the record of a call that is no
+  request-response would be written when the worker returns, with the time to hand the record over. So the
+  answer stays the worker's to build. A function leaves a future for its worker (a tokio task-local slot that
+  the worker scopes around the call, `answer_later.rs`); the worker gives the future a task of its own, inside
+  the execution's trace, and announces that it is ready; and the code that concludes a call - the reply, the
+  sanitization, the trace record - is one method, `Execution::conclude`, which the worker calls when a function
+  returns and the future's task calls when the future ends. A function that returns an error is answered at
+  once and its future is dropped. The future comes back to the caller where no worker can take it.
+- **The publisher.** `hand_over` asks a full queue again for room every 100 ms, for ten seconds at most, as the
+  `rdkafka` crate's own `send` does, and returns a `Delivery`; `Delivery::acknowledged` resolves on the delivery
+  report and logs a failure once. `publish` and `publish_keyed` are the two together, so the dead-letter writer
+  is unchanged. A client that is dropped with a record in its queue is a failed delivery, where the crate's
+  `send` would have panicked.
+- **Measured.** One broker on a development machine (the Java repository's embedded test broker, run on its
+  own), records of 1 KB, six partitions, `acks=all`, the client's default `linger.ms`, a release build, records a
+  second, each caller answered:
+
+  | Sender | Before, 5 workers | After, 5 workers | After, 20 workers |
+  |---|---|---|---|
+  | A burst of events with a reply address | 702 | 56,819, 56,245, 56,057 | 53,654, 53,739, 54,055 |
+  | 500 requests in flight, each awaited | 710 | 46,282 | 48,760 |
+  | 64 requests in flight, each awaited | 726 | 9,473 | 9,237 |
+  | One request at a time | 142 | 144 | |
+
+  A burst of 400,000 events, four times the client's queue of 100,000 messages, was published at 55,941 records
+  a second without a failure. Before the change the source handed 5,000 events over in 0.04 s and the route
+  took 7 s to publish them: a sender that does not wait for its answers was never paced by the broker.
+- **The alternative that was measured.** A worker of this engine is a task, not a kernel thread, so the
+  unchanged function can be given many: with 200 workers it published 24,020 records a second for a burst, and
+  with 1,000, the most a route may have, 60,515 for a burst and 48,005 for 500 in flight. That reaches the same
+  rate with no engine change, and it is how the engine runs its HTTP client: `async.http.request` has 500
+  workers, and each awaits its exchange. Its price is a pool size to choose and a bound in workers; during a
+  broker outage its backlog waits on disk in the route's queue. The change keeps the pool at five, as the Java
+  function has, needs no setting, and bounds the records in flight by the client's queue, which holds 100,000
+  records or 1 GB in memory by default.
+- **Tests.** `tests/notification_delivery.rs` in `minimalist-kafka`, on librdkafka's mock cluster with its
+  round-trip time holding the acknowledgements back: one worker and two requests have two records in flight
+  while neither caller is answered (seen to fail on the unchanged function: one record in flight), a failed
+  delivery is answered with its error, the record of a call with a reply address is written once on delivery,
+  and a request-response call reads the time until delivery. `tests/answer_later.rs` in `platform-core`, seven
+  cases: the worker takes its next event while an answer is pending, the answer's execution time, a failed
+  answer, a function that fails after it handed its answer over, a future handed back outside a function and
+  for a second call, and the two shapes of the trace record.
+- **Guides.** *When the caller is answered* in the `minimalist-kafka` guide, with the Java text and a note on
+  this engine's mechanism; the shared-codec note with the worker figures; two rows of the differences table;
+  `answer_later` in the API overview; `exec_time` in the observability guide. Two claims in the registry.
+  CHANGELOG Unreleased, `Added` item 3 and `Changed` item 2.
+- **The decision: ADR-0020.** Written on the maintainer's word, as the second commit of the pull request: a
+  function may hand its answer to its worker as a future. It amends ADR-0019, whose abstract says that a worker
+  delivers the reply before it announces that it is ready; ADR-0019 is marked as amended and stands otherwise.
+  The entry holds the alternative that was measured and why the engine call was chosen, and declares what it
+  does not decide: the HTTP client stays on its 500 workers, and what a release of the route or a shutdown
+  does with a pending answer has no test. The design spec's description of the dispatch
+  (`draft-design-specs/platform-core-port.md`, *Current design*) and the API overview name the entry.
+- **Not in this increment.** The Java guide's *Bulk publishing and flow control* and *Tuning the producer*
+  (mercury-composable #728): the settings and their defaults are librdkafka's here, and need figures of their
+  own.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
+`cargo test --workspace --locked --offline` (170 suites, 870 tests passed, none failed, 11 ignored), on the
+local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`.

@@ -45,6 +45,20 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    texts, 6 structured messages and 15 refused rule files, byte for byte the same in the Java engine's module. See
    [Log Masking](docs/guides/log-masking.md). **Upgrade note:** none - nothing is masked until an application calls
    `install()`, and `logging::init()` behaves as it did.
+3. **`PostOffice::answer_later` hands a function's answer to its worker as a future (Increment 241, ADR-0020).** A worker runs
+   one function at a time and answers the caller when the function returns, so a function that waits for something
+   outside the engine - a broker's acknowledgement - held its worker for the wait. Such a function now hands the rest
+   of its work to its worker as a future and returns: the worker gives the future a task of its own and takes its next
+   event, and the caller is answered when the future ends, with its envelope or with its error, as it would have been
+   had the function returned that result itself. The answer carries the correlation id, the execution's span and
+   annotations, and the time until the future ended; the trace record of a call that is no request-response is written
+   at that moment; and the future runs inside the execution's trace. The value that the function returns after the
+   call is not sent, and a function that returns an error is answered with that error at once, the future dropped. The
+   future comes back as the `Err` value where no worker can take it - outside a function's call, and for a second
+   future in one call. What is pending is then bounded by the function and no longer by its workers. The Java engine
+   has no such call: there a function of this kind is an event interceptor that answers from a callback.
+   `simple.kafka.notification` uses it (Changed 2). See `answer_later` in the API overview; the decision is ADR-0020,
+   which amends ADR-0019. **Upgrade note:** none.
 
 ### Changed
 
@@ -58,6 +72,31 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    cost. A logger that an application installs in place of the engine's is handed the record and decides for
    itself. **Upgrade note:** read - an installation that runs at `warn` or above gets one record for each function
    of a traced request, and turns tracing off in the REST entry to leave them out.
+2. **`simple.kafka.notification` no longer holds a worker for a broker's acknowledgement: it answers on delivery
+   (Increment 241; the twin of the Java engine's change).** The function awaited the delivery of its record inside its
+   call, and a worker has one event in flight, so the function's five workers published five records for each round of
+   acknowledgements, whatever the Kafka client could batch - for a caller with a reply address and for one without.
+   The function now hands the record to the Kafka client (`KafkaRequestPublisher::hand_over`) and the wait for the
+   delivery to its worker as a future (Added 3): its worker takes the next event, and a caller that gave a reply
+   address is answered when the delivery is known. What that caller receives is not changed: an empty body with status
+   200 when the broker has acknowledged the record, or the failure with its status, which a flow's exception handler
+   receives; the answer's execution time and the function's trace record hold the time until the delivery was known,
+   as before. A failed delivery is logged once, whoever the caller is, as before. The records in flight are bounded by
+   the Kafka client's queue (`queue.buffering.max.messages` and `queue.buffering.max.kbytes`; a worker asks again for
+   room for ten seconds at most) and no longer by the number of workers. Measured on a development machine against one
+   broker, records of 1 KB, six partitions, `acks=all`, the client's default `linger.ms`, five workers, a release
+   build, in records a second before and after: a burst of events that each carry a reply address, as a flow sends
+   them, 702 and 56,374 (three runs, 56,057 to 56,819); a sender that keeps 64 requests in flight and waits for each
+   answer, 726 and 9,473; one that keeps 500 in flight, 710 and 46,282; one request at a time, 142 and 144, which the
+   client's `linger.ms` decides. Every caller was answered, and a burst of 400,000 events, four times the client's
+   queue, went through without a failure. A record that the client refuses, an input error and a producer that is
+   switched off are answered by the worker at once, as before. A direct call of the function, which has no worker,
+   still waits for the acknowledgement. `KafkaRequestPublisher` gains `hand_over`, which returns a `Delivery` whose
+   `acknowledged()` resolves on the broker's acknowledgement; `publish` and `publish_keyed` are the two together, as
+   they were. Unlike the Java function, this one is not an event interceptor: its worker builds the answer. See *When
+   the caller is answered* in the `minimalist-kafka` guide. **Upgrade note:** read - (1) a flow or a function that
+   publishes through the route needs no change. (2) A sender that relied on five records in flight at a time is no
+   longer paced by the workers: it bounds its own requests in flight, and the client's queue bounds the rest.
 
 ### Fixed
 

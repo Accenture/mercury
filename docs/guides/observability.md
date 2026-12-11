@@ -179,8 +179,11 @@ present, your `annotations`:
     (rounded to 3 decimal places at the source, so every consumer reports the same value).
     For the built-in HTTP client (`async.http.request`) it is the time of the HTTP
     exchange: from the request the client received to the answer it had — the whole
-    response for a buffered answer, the head of the stream for a progressive one. The
-    answer of a request-response call carries the same value (`exec_time()`).
+    response for a buffered answer, the head of the stream for a progressive one. For
+    `simple.kafka.notification`, which
+    [answers on delivery](minimalist-kafka.md#answer-on-delivery), it is the time until the
+    delivery of its record was known. The answer of a request-response call carries the
+    same value (`exec_time()`).
 
 `status`, `success`, `exception`
 :   HTTP-style status code, a boolean verdict, and — only on failure — the error message.

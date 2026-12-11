@@ -38,9 +38,85 @@ raised as *Proposed* under the older practice and were confirmed together when i
 
 ---
 
+## ADR-0020 — A function may hand its answer to its worker as a future: `PostOffice::answer_later` {#adr-0020}
+**Status:** Accepted · **Date:** 2026-12-11T01:53:14.000Z · **Serves:** vision-mercury · **Formalizes:** answer-later-frees-the-worker-rust · **Amends:** [ADR-0019](#adr-0019)
+<!-- id: adr-0020 | status: accepted | amends: adr-0019 | formalizes: answer-later-frees-the-worker-rust -->
+<!-- accepted 2026-12-11 on the maintainer's word, with the change that built it (mercury #454, Increment 241) -->
+
+**Abstract.** A function that waits for something outside the engine, such as a broker's
+acknowledgement, may hand the rest of its work to its worker as a future and return:
+`PostOffice::answer_later(answer)`. The worker gives the future a **task of its own**, inside
+the execution's trace, and announces that it is ready, so it takes its next event while the
+answer is pending. The call is concluded when the future ends, by the code that concludes a
+call when a function returns (`Execution::conclude` in `crates/platform-core/src/platform.rs`):
+the reply to a caller that named a `reply_to`, its sanitization, and the trace record. The
+answer is therefore what it would have been had the function returned the future's result
+itself: it carries the correlation id, the execution's span and annotations, and the time
+until the future ended. Three rules bound the call. A function that returns an **error** is
+answered with that error at once, and its future is dropped without being polled. The value
+that a function returns after the call is not sent. And the future is **handed back** to the
+function, as the `Err` value, where no worker can take it - outside a function's call, and
+for a second future in one call - and the function then awaits it itself. The call is opt-in:
+a function that does not make it runs as ADR-0019 describes. `simple.kafka.notification` is
+the first function to use it: it hands its record to the Kafka client and answers when the
+delivery is known (Increment 241).
+
+**What this entry amends.** ADR-0019's abstract says that a worker "runs the function,
+delivers the reply when the event names a `reply_to`, and announces again, so a worker has at
+most one event in flight". For a function that makes this call the worker announces when the
+function returns, and the reply follows from the future's task. A worker still runs one
+function call at a time; what a route has pending is then bounded by the function that made
+the call and no longer by the route's workers. The rest of ADR-0019 stands as written: the
+manager and its workers, the bounded mailbox that suspends a sender, the elastic queue, first
+ready first served.
+
+**Rationale.** `simple.kafka.notification` awaited the delivery of its record inside its
+call. With one call per worker, its five workers published five records for each round of
+acknowledgements, for every caller: 702 records a second for a burst on a development
+machine's broker, where the Kafka client alone reaches some 56,000. The Java engine had the
+same limit for a caller with a reply address and removed it by making the function an **event
+interceptor**, which answers its caller from the client's delivery callback and stamps that
+answer itself (mercury-composable #727). That shape does not carry over. An interceptor of
+this engine in another crate cannot build a worker's answer: the execution time and the
+annotations of a reply have no public setter, and the record of a call that is no
+request-response would be written when the worker returns, with the time to hand the record
+over. Opening those setters would let any function write the engine's own fields. So the
+answer stays the worker's to build, in one place, and the function hands over only the wait.
+
+**The alternative that was measured** is no engine change and a larger pool, since a worker
+of this engine is a task and not a kernel thread. The unchanged function published 24,020
+records a second for a burst with 200 workers, and with 1,000, the most a route may have,
+60,515 for a burst and 48,005 for 500 requests in flight: the rate of this change (56,374
+and 46,282 with five workers) on the same broker. It is how the engine runs its HTTP client,
+`async.http.request`, whose 500 workers each await an exchange, and it would have left
+ADR-0019 as written. Both were put to the maintainer, who chose the engine call. The reasons
+given for it: a worker held for each record caps what the Kafka client can batch at the
+pool's size for each round of acknowledgements, so the rate would follow the broker's
+round-trip time (reasoned, not measured: on the local broker the two tie); the pool stays at
+five, as the Java function has, with no size to choose; and the guide reads as the Java
+guide does. An HTTP exchange has no batch to gain, so the HTTP client stays as it is; moving
+it is not decided here.
+
+Consequences accepted: the call is a **public API** of `platform-core`, open to every
+function, where ADR-0019's other exception, the engine's direct routes, is a privilege that
+registration does not expose; its use is declared in the guides, not enforced, so a function
+that makes the call needs a bound of its own on what it leaves pending. For the notification
+that bound is the Kafka client's queue, 100,000 records or 1 GB by default: during a broker
+outage the backlog is held there in memory, and a call fails once the queue has been full
+for ten seconds, where held workers would have left the backlog on disk in the route's
+elastic queue. A route of one worker stays a strict FIFO lane for its function's calls
+(ADR-0017), but the answers of a function that makes this call end in the order of their
+futures. The future's task is not one of the route's workers; what a release of the route
+or a shutdown does with an answer that is pending is not decided here, and no test pins it.
+The port differs from the Java engine in mechanism only: on both, the caller is answered on
+delivery and the answer's execution time runs until then (`docs/INCREMENTS.md`, Increment 241,
+has the figures and the tests).
+
+---
+
 ## ADR-0019 — Async event engine: sequential-reading RPC on tokio, dispatched by a per-route manager and its workers {#adr-0019}
-**Status:** Accepted · **Date:** 2026-11-22T06:25:13.000Z · **Serves:** vision-mercury · **Supersedes:** [ADR-0002](#adr-0002)
-<!-- id: adr-0019 | status: accepted | supersedes: adr-0002 | formalizes: inv-async-tokio-rpc -->
+**Status:** Accepted (amended by [ADR-0020](#adr-0020): a function may hand its answer to its worker as a future, and the worker then announces that it is ready before that answer is delivered; the dispatch, the mailbox and the elastic queue stand) · **Date:** 2026-11-22T06:25:13.000Z · **Serves:** vision-mercury · **Supersedes:** [ADR-0002](#adr-0002)
+<!-- id: adr-0019 | status: accepted | supersedes: adr-0002 | amended-by: adr-0020 | formalizes: inv-async-tokio-rpc -->
 
 **Abstract.** Functions execute as **tokio tasks** over an in-memory event bus built from
 tokio's own channels; no other channel crate is involved. Each route has one **manager task**

@@ -21,9 +21,17 @@
 //! as a Kafka header (bytes), and uses the event body as the message body —
 //! bytes verbatim, or a Map/List automatically serialized to JSON bytes (the
 //! outbound symmetry of the flow adapter's inbound `serializer: 'json'`).
-//! Publishing awaits the broker acknowledgement, so an RPC caller
-//! (`po.request`) fails fast on a publishing failure while an async caller
-//! (`po.send`) simply does not observe it — and failures are always logged.
+//!
+//! **Answer on delivery.** The function hands the record to the Kafka client
+//! and its worker takes the next event; the client sends the record with
+//! others. A caller that gave a reply address (`po.request`, a flow's task)
+//! is answered when the delivery is known: with an empty body when the broker
+//! has acknowledged the record, or with the failure. The Java function does
+//! this as an event interceptor that answers from the client's delivery
+//! callback; here the function hands the rest of its work to its worker as a
+//! future (`PostOffice::answer_later`), and the worker's own code builds the
+//! answer. A caller without a reply address (`po.send`) is not answered, and
+//! a failed delivery is logged whoever the caller is.
 //!
 //! **Trace propagation.** Rather than forwarding the caller's (now-stale)
 //! `traceparent`, it stamps a fresh W3C `traceparent` built from this
@@ -78,9 +86,11 @@ fn header_names() -> &'static HeaderNames {
     })
 }
 
-/// The Kafka notification function — see the module documentation. Several
-/// workers because publishing mostly awaits the broker acknowledgement; each
-/// call is independent (the shared producer is thread-safe).
+/// The Kafka notification function — see the module documentation. A worker
+/// is held while it prepares a record and hands it to the client, never for a
+/// broker's acknowledgement, so the five workers of the Java function are
+/// enough here too; each call is independent (the shared producer is
+/// thread-safe).
 #[preload(route = "simple.kafka.notification", instances = 5)]
 #[derive(Default)]
 pub struct SimpleKafkaNotification;
@@ -171,10 +181,19 @@ impl ComposableFunction for SimpleKafkaNotification {
                 ),
             ));
         };
-        publisher
-            .publish(topic, partition, kafka_headers, payload)
+        // the record goes into the client's queue; a record that the client
+        // refuses fails here, and this worker answers with the error
+        let delivery = publisher
+            .hand_over(topic, partition, None, kafka_headers, payload)
             .await?;
-        Ok(EventEnvelope::new())
+        let answer = async move { delivery.acknowledged().await.map(|()| EventEnvelope::new()) };
+        // the client has the record: this worker takes its next event, and the
+        // caller is answered when the delivery is known. A direct call has no
+        // worker to take the answer, so it waits here.
+        match po.answer_later(answer) {
+            Ok(()) => Ok(EventEnvelope::new()),
+            Err(answer) => answer.await,
+        }
     }
 }
 

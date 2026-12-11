@@ -259,6 +259,36 @@ impl PostOffice {
         self
     }
 
+    /// Hand this function's answer to its worker as a future, and return. The
+    /// worker takes its next event, and the caller is answered when the future
+    /// ends - with its envelope, or with its error - as it would have been had
+    /// the function returned that result itself: the answer carries the
+    /// correlation id, this execution's span and annotations, and the time
+    /// until the future ended. The record of a call that is no
+    /// request-response is written at that moment too. The future runs inside
+    /// this execution's trace, so what it sends and logs belongs to it.
+    ///
+    /// It is for a function that waits for something outside the engine, such
+    /// as a broker's acknowledgement: `simple.kafka.notification` hands its
+    /// record to the Kafka client and answers this way when the delivery is
+    /// known. What is pending is then bounded by the function and no longer by
+    /// its workers.
+    ///
+    /// The value that the function returns after this call is not sent. A
+    /// function that returns an error is answered with that error at once, as
+    /// any function is, and the future is dropped without being polled.
+    ///
+    /// The future comes back as the `Err` value when no worker can take it:
+    /// outside a function's call - a direct call in a test, a task that the
+    /// function spawned - and for a second future in one call. The caller then
+    /// awaits it itself.
+    pub fn answer_later<F>(&self, answer: F) -> Result<(), F>
+    where
+        F: std::future::Future<Output = Result<EventEnvelope, AppError>> + Send + 'static,
+    {
+        crate::answer_later::hand_over(answer)
+    }
+
     /// Attach business context to the **application log** stream only (Java
     /// `updateContext`) — appears in the `context` block of every subsequent
     /// structured log line of this request. A `null` value removes the key.

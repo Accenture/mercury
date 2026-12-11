@@ -555,8 +555,12 @@ the producing application writes a map, the wire carries JSON bytes, and a consu
 `serializer: 'json'` hands its flow a map again. This JSON convenience applies to **non-schema-registry
 topics only**; `null` stays `null` (a Kafka tombstone).
 
-Publishing is **drop-n-forget** (Kafka's commit log is the durable buffer), but async delivery failures are
-logged rather than silently masked.
+The function hands the record to the Kafka client and its worker takes the next event. The client keeps the
+record in its queue and sends it with others, so no worker waits for a broker. A caller that gives no reply
+address, as `po.send` above, is not answered: for it the publishing is **drop-n-forget**, and Kafka's commit
+log is the durable buffer. A failed delivery is logged, once for each record, whoever the caller is. A caller
+that gives a reply address is answered when the delivery is known; see
+[when the caller is answered](#answer-on-delivery).
 
 Two contract details worth knowing: any **other body type** (a string, a number) is rejected loudly with a
 400 — convert to bytes or a map/list first. And the **correlation-id header is auto-stamped as a
@@ -573,8 +577,36 @@ topics only.
 
 > **The codec is shared.** On this engine the Schema Registry codec is thread-safe, so the notification
 > function's default pool of five workers shares one codec — there is no per-worker encoder and no
-> kernel-thread constraint (the Java page's "keep the worker pool small" note has no analog here). Raise
-> `instances` only if profiling shows the publishing path is the genuine bottleneck.
+> kernel-thread constraint (the Java page's "keep the worker pool small" note has no analog here). A worker is
+> held only while it prepares a record and hands it to the Kafka client, never for a broker's acknowledgement,
+> so the default pool sustains high throughput, and a larger one adds nothing: against one broker, 20 workers
+> published 53,816 records a second for a burst of events against 56,374 with 5 (three runs each), and about
+> the same as 5 for 500 and for 64 awaited requests in flight. Raise `instances`, with
+> [`yaml.preload.override`](configuration-reference.md#yamlpreloadoverride) and without a rebuild, only if
+> profiling shows that preparing the records - the serialization of a schema topic, for example - is the
+> genuine bottleneck.
+
+### When the caller is answered {#answer-on-delivery}
+
+A caller that gives a reply address - `po.request`, or a flow's task, which the flow engine always calls with
+one - is answered when the delivery of its record is known: with an empty body when the broker has
+acknowledged the record, or with the failure as an error. So a flow's next task runs once the record is in
+Kafka, and a publishing failure takes the flow to its exception handler. A record that the Kafka client
+refuses when it is handed over is answered with its error at once.
+
+The answer does not hold a worker. The records in flight are bounded by the Kafka client's queue
+(`queue.buffering.max.messages` and `queue.buffering.max.kbytes`) and not by the number of workers: when the
+queue is full, a worker asks again for room, for ten seconds at most, and the call then fails. A sender that
+waits for each answer before it sends more is paced by the broker's acknowledgement (`acks`, `linger.ms`),
+and the more requests it keeps in flight, the more records the client sends in one request. A sender that
+does not wait for its answers is not paced by this function: its events wait in the route's own queue, in
+memory and then on disk, and pacing such a sender is the sender's design.
+
+> *Rust port:* the Java function is an event interceptor that answers its caller itself, from the Kafka
+> client's delivery callback. On this engine the function hands the rest of its work to its worker as a
+> future ([`answer_later`](api-overview.md#answer_lateranswer)), and the worker builds the answer, so the
+> caller receives what any function's answer carries. `twin-kafka` is not ported, so there is no second
+> notification function here.
 
 ### Partitioning strategies {#partitioning}
 
@@ -962,6 +994,8 @@ spec (`draft-design-specs/minimalist-kafka-port.md`, §7):
 | `group.protocol=auto` | one `group.version` feature probe per cluster | optimistic: `consumer` first, rebuilt once as `classic` when the broker refuses the join |
 | `topic-pattern` | `subscribe(Pattern)` | the anchored `^(<pattern>)$` handed to the client's regex subscription; a new matching topic joins at the next metadata refresh |
 | Threading | Kafka-driving functions on kernel threads; Confluent serdes owner-confined | native client threads + async tasks; one shared, thread-safe codec |
+| [Answer on delivery](#answer-on-delivery) | the notification function is an event interceptor that answers from the client's delivery callback | the function hands its answer to its worker as a future (`PostOffice::answer_later`); the caller receives the same answer |
+| Records in flight | bounded by `buffer.memory`; a worker waits for room up to `max.block.ms` | bounded by `queue.buffering.max.messages` and `queue.buffering.max.kbytes`; a worker asks again for room for ten seconds at most |
 | Headless app | the JVM stays up on non-daemon consumer threads | the adapter declares that it keeps the process running; `SIGTERM`/Ctrl-C stop the consumers gracefully ([shutdown](#shutdown)) |
 | Shutdown | closes every consumer, then closes the producer within the same 10 s grace, logging how many records were left undelivered | stops every consumer (each leaves its group on close), then flushes the producer within the 10 s grace and forgets it; records the grace could not deliver are counted in the log |
 | Schema codecs | Confluent's serializers as a library | this engine's own JSON Schema and Avro codecs on `jsonschema` / `apache-avro`; the frame and payloads are byte-identical |

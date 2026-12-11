@@ -303,6 +303,42 @@ request (the log context is on by default — see the
 reserved context keys (`cid`, `traceId`, `tracePath`, `spanId`, `parentSpanId`, `service`,
 `utc`) are rejected with status 400; outside a trace the call is a silent no-op.
 
+### `answer_later(answer)`
+
+| Signature | Returns |
+|---|---|
+| `answer_later<F>(&self, answer: F)`, `F: Future<Output = Result<EventEnvelope, AppError>> + Send + 'static` | `Result<(), F>` |
+
+Hands this function's answer to its worker as a future, for a function that waits for something
+outside the engine, such as a broker's acknowledgement. The function returns, its worker takes the
+next event, and the caller is answered when the future ends - with its envelope, or with its error -
+as it would have been had the function returned that result itself: the answer carries the
+correlation id, this execution's span and annotations, and the time until the future ended. The
+trace record of a call that is no request-response is written at that moment too. The future runs
+inside this execution's trace, so what it sends and logs belongs to it.
+
+The value that the function returns after the call is not sent. A function that returns an error is
+answered with that error at once, as any function is, and the future is dropped without being
+polled. What is pending is then bounded by the function and no longer by its workers.
+
+The future comes back as the `Err` value when no worker can take it: outside a function's call - a
+direct call in a test, a task that the function spawned - and for a second future in one call. The
+caller then awaits it itself:
+
+```rust
+// simple.kafka.notification: the record is with the Kafka client, the answer follows on delivery
+let delivery = publisher.hand_over(topic, partition, None, headers, payload).await?;
+let answer = async move { delivery.acknowledged().await.map(|()| EventEnvelope::new()) };
+match po.answer_later(answer) {
+    Ok(()) => Ok(EventEnvelope::new()),
+    Err(answer) => answer.await,
+}
+```
+
+*Rust port:* the Java engine has no such call. There a function of this kind is an event interceptor
+that answers its caller from a callback and stamps the answer itself (`simple.kafka.notification`,
+`async.http.request`). The decision is ADR-0020 in this repository's ADR ledger.
+
 ## Deterministic packaging: `canonical_packager`
 
 `platform_core::canonical_packager` turns a set of maps into **one byte array whose bytes depend only on its content**: the same
