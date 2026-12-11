@@ -6933,3 +6933,72 @@ word after the question whether this engine needs the same treatment.
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
 `cargo test --workspace --locked --offline` (170 suites, 870 tests passed, none failed, 11 ignored), on the
 local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`.
+
+## Increment 242 — the minimalist-kafka guide: how a bulk sender is paced and how the producer is tuned (2026-12-11)
+
+The twin of the Java guide's two sections (mercury-composable #728), on the maintainer's word, stacked on
+Increment 241. Documentation only: no source file changed.
+
+- **Bulk publishing and flow control.** The Java text carries over: the answer on delivery is the flow control,
+  the table of who waits for it, and a sender of a batch that asks for the answers and bounds what it has in
+  flight. Three things are this engine's own. The sample awaits a window with `join_all` on the function's own
+  task: a request from a spawned task is outside the function's trace, which is why the engine's own fan-out
+  uses `join_all` too, and the answers come back in the order of the requests. `po.send` waits for a full
+  mailbox, where the Java call returns at once, so a sender that does not wait for its answers is paced by the
+  route's queue and not by the broker. And the events of such a sender wait on disk under
+  `transient.data.store`, which the row names.
+- **Tuning the producer.** The settings are lines of `kafka-producer.yml`, and the keys and defaults are
+  librdkafka's (2.12.1, read from the client's own `CONFIGURATION.md`): `acks`, `enable.idempotence`,
+  `linger.ms`, `batch.size` and `batch.num.messages`, `queue.buffering.max.messages` and
+  `queue.buffering.max.kbytes`, `message.timeout.ms`. The defaults are the recommended values with the Java
+  guide's one exception, `linger.ms: 0` for a sender of one record at a time. What differs from the Java client
+  is stated: `enable.idempotence` is `false` here and `true` there, `batch.size` 1000000 against 16384,
+  `message.timeout.ms` 300000 against `delivery.timeout.ms` 120000 (the Java name is an alias here), and
+  `buffer.memory` and `max.block.ms` are no settings of this client. The client refused both when the producer
+  was built ("No such configuration property"), and the library's start returns that as
+  `Unable to build Kafka producer`.
+- **Measured.** One broker on a development machine (the Java repository's embedded test broker, run on its
+  own), records of 1 KB, six partitions, `acks: all`, five workers, a release build, records a second, the mean
+  of two or three runs:
+
+  | Sender | `linger.ms: 5` | `linger.ms: 0` |
+  |---|---|---|
+  | One request at a time | 146 | 6,408 |
+  | 8 requests in flight | 1,164 | 16,710 |
+  | 64 requests in flight | 9,424 | 16,920 |
+  | 500 requests in flight | 47,698 | 18,675 |
+  | A burst of events with a reply address | 57,398 | 56,859 |
+
+  Beside the table: `linger.ms: 1`, one at a time, 501; `linger.ms: 20`, a burst, 57,110; the sample's windows
+  with the default, 9,151 with 64, 39,241 with 500 and 59,405 with 2,000; `acks: 1`, 64 in flight, 9,423 against
+  9,424; `enable.idempotence: true`, 56,683 for a burst, 8,664 with 64 in flight and 141 one at a time;
+  `batch.size: 16384`, a burst, 58,905; a client queue of 1,000 records, a burst, 11,436 with no failed call, and
+  of 10,000, 56,912. A loop of `po.send` handed 200,000 events over in 1.5 seconds whether they were published
+  in 3.5 seconds or, with the queue of 1,000, in 17.5; 400,000 were handed over in 3.0 seconds and published in
+  7.0.
+- **Where the shape differs from the Java client's.** With `linger.ms: 0` this client published about as much
+  with 500 requests in flight as with 64 (18,675 and 16,920), where the Java client reached 46,234; and one
+  record at a time reached 6,408 where the Java client reached 4,130. The recommendation is the same.
+- **Also touched.** The configuration reference's entry for the client templates and the row of
+  `kafka.producer.properties` point at the section; *When the caller is answered* points at the flow control;
+  the differences table gains a row for the producer's settings; `docs/llms.txt`. CHANGELOG Unreleased,
+  `Documentation` item 3.
+- **No counterpart here.** The Java pull request also corrected a tip on putting the queue's directory on a
+  tmpfs and added a line to the `twin-kafka` page: this repository's configuration reference has no such tip,
+  and `twin-kafka` is not ported.
+- **What `enable.idempotence: true` costs.** An experiment on the client's mock cluster, one produce request
+  answered with an injected error, with the setting on and off. On: `OUT_OF_ORDER_SEQUENCE_NUMBER` for the
+  request expected next raised the client's fatal error, and every later publish failed at hand-over with
+  `Fatal (Local: Fatal error)`; an unknown producer id with nothing else in flight and a duplicate sequence
+  number were delivered; a retriable error was retried; a permanent error failed its own record. Off: the
+  out-of-order answer failed that one record and the next was delivered. The client's documentation says that
+  the Java producer fails the batch, resets its producer id and continues. `kafka.health` probes with a client
+  of its own and does not see the fatal error. The guide has a subsection for it, and its recommendation for
+  the setting is to decide with that cost in view.
+- **The shipped template is unchanged.** Whether `kafka-producer.yml` sets `enable.idempotence: true` was put to
+  the maintainer before the experiment and again after it. He asked for it together with a publisher that
+  replaces a producer the client has stopped; that is a change of its own and no part of this increment.
+
+Gates: `scripts/check-doc-claims.py`, `scripts/check-llms-links.py`, `mkdocs build --strict` and the
+`ai-contract-provider` tests. The benchmark was a test file in the scratch folder with a temporary
+dev-dependency, both removed after the runs; the broker was stopped.

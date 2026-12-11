@@ -600,13 +600,145 @@ queue is full, a worker asks again for room, for ten seconds at most, and the ca
 waits for each answer before it sends more is paced by the broker's acknowledgement (`acks`, `linger.ms`),
 and the more requests it keeps in flight, the more records the client sends in one request. A sender that
 does not wait for its answers is not paced by this function: its events wait in the route's own queue, in
-memory and then on disk, and pacing such a sender is the sender's design.
+memory and then on disk, and pacing such a sender is the sender's design: see
+[bulk publishing and flow control](#bulk-publishing).
 
 > *Rust port:* the Java function is an event interceptor that answers its caller itself, from the Kafka
 > client's delivery callback. On this engine the function hands the rest of its work to its worker as a
 > future ([`answer_later`](api-overview.md#answer_lateranswer)), and the worker builds the answer, so the
 > caller receives what any function's answer carries. `twin-kafka` is not ported, so there is no second
 > notification function here.
+
+### Bulk publishing and flow control {#bulk-publishing}
+
+The answer on delivery is the flow control. Whoever waits for the answer is paced by the broker, and the engine
+needs no setting for it; a sender that does not wait is not paced by the broker. How the work is started decides
+which it is:
+
+| The work is started by | Does it wait for the delivery? |
+|---|---|
+| A task of a flow | Yes: the task after the publishing task runs when the record is acknowledged. |
+| An inbound binding of the [flow adapter](#adapter-yaml) | Yes: the adapter runs one flow at a time and waits for it ([delivery mode](#delivery-mode)), so a pipeline that consumes and publishes never runs ahead of the broker. |
+| A REST request into a flow | Yes, when the flow answers after its publishing task: each caller waits for its own response. |
+| A function that calls `po.request`, or `FlowExecutor::request`, and reads the answer | Yes, and how many requests it keeps in flight is its own choice. |
+| A function that calls `po.send`, or `FlowExecutor::launch`, in a loop | **No.** The call returns when the route has taken the event, not when the record is published: the events wait in the route's queue, the first 20 in memory and the rest on disk under [`transient.data.store`](configuration-reference.md#transientdatastore), and each flow that was started is held in memory until it ends. |
+
+So a function that sends a batch asks for the answers and bounds what it has in flight. Publishing one record
+and waiting for it before the next is the simplest form and the slowest, since each record is then a request of
+its own to the broker. A window is as safe and far faster, because the Kafka client sends what is in flight
+together:
+
+```rust
+use futures_util::future::join_all;
+
+// publish a batch, 500 records in flight at a time
+for window in events.chunks(500) {
+    let requests = window
+        .iter()
+        .map(|event| po.request(event.clone(), Duration::from_secs(30)));
+    // one answer for each request, when the broker has acknowledged its record
+    for answer in join_all(requests).await {
+        match answer {
+            Ok(reply) if !reply.has_error() => {}
+            Ok(reply) => { /* this record was not delivered: reply.status(), and reply.body() says why */ }
+            Err(e) => { /* no answer within the timeout: e is a 408 */ }
+        }
+    }
+}
+```
+
+The answers of one window come back in the order of its requests. `join_all`, of the `futures-util` crate,
+awaits the requests on the function's own task, so they stay inside its trace; a request that is sent from a
+task that the function spawned is outside it. The figures for one record at a time and for a window are in
+the table of the next section.
+
+> *Rust port:* `po.send` waits when the mailbox of the destination is full
+> (`elastic.queue.dispatch.mailbox.size`), where the Java call returns at once. That paces a sender by the
+> route's own queue, not by the broker: here a loop handed 400,000 events over in 3 seconds and the route took
+> 7 seconds to publish them, and 200,000 took 1.5 seconds to hand over whether they were published in 3.5
+> seconds or, with a small client queue, in 17.
+
+### Tuning the producer {#producer-tuning}
+
+The producer's settings are lines of the producer template (`kafka-producer.yml`, see [client
+configuration](#client-config)), which the publisher shares with the dead-letter writer. The shipped template sets
+`acks: all` and leaves every other setting of this section at the Kafka client's own default (librdkafka 2.12).
+**The defaults are the recommended values**, with one exception for `linger.ms`, and with `enable.idempotence`
+to decide where the Java client's default differs. To change a setting, add its line to a producer template of
+your own and point `kafka.producer.properties` at it - a file that your deployment renders, or another location
+on the classpath. A value may come from the environment:
+
+```yaml
+acks: '${KAFKA_ACKS:all}'
+linger.ms: '${KAFKA_LINGER_MS:5}'
+```
+
+| Setting | Default | What it decides on this path | Recommended |
+|---|---|---|---|
+| `acks` | `all` | When the broker acknowledges a record, which is when the caller is answered: `all` when the in-sync replicas have the record, `1` when the partition's leader has written it, `0` without waiting. | Keep `all`. With `1` or `0` an acknowledged record can be lost when a broker fails. |
+| `enable.idempotence` | `false` | Whether a request that the client sends again can write a record twice, or out of order within a partition. With `true` it cannot; the client then needs `acks: all` and keeps at most five requests in flight to a broker. | Decide with [what it costs](#idempotence-cost) below: `true` is the Java client's default, and on this client one kind of broker error then stops the producer. |
+| `linger.ms` | `5` | How long the client waits for more records before it sends a batch. A sender that waits for each answer pays this wait for every record that it sends alone. | Keep `5` where records are published in bulk or by many callers at once. Set `0` where they are published one at a time and awaited: a pipeline of an inbound binding, or a request that publishes one record and then answers. |
+| `batch.size`, `batch.num.messages` | `1000000`, `10000` | The largest batch, in bytes and in records. | Keep. |
+| `queue.buffering.max.messages`, `queue.buffering.max.kbytes` | `100000`, `1048576` (1 GB) | The bound on the records in flight: what the client holds until the broker has answered for it, whichever of the two is reached first. When the queue is full a worker asks again for room every 100 ms, for ten seconds at most, and the call then fails. | Keep the count. Lower the size where the process may not hold 1 GB of records. |
+| `message.timeout.ms` | `300000` | The latest moment at which a caller is answered with a failed delivery. A flow whose `ttl` is shorter ends by its own timeout first. `delivery.timeout.ms` is the same setting under the Java client's name. | Keep. |
+
+> *Rust port:* the keys and the defaults are librdkafka's, not the Java client's. `batch.size` is 16384 there and
+> `delivery.timeout.ms` 120000, and the Java client is idempotent by default. Two of its settings are no settings
+> of this client: `buffer.memory` and `max.block.ms`. They are not among the Java-only keys that the library drops
+> with a log line ([client configuration](#client-config)): the client refuses a key that it does not know, and
+> the library's start then fails with `Unable to build Kafka producer`. Their counterparts are the two
+> `queue.buffering.max.*` settings and the ten seconds of the table, a constant of the library.
+
+Measured on a development machine against one broker - records of 1 KB, six partitions, `acks: all`, five
+workers, two or three runs each - in records a second. Take the figures as the shape of the trade-off, not as
+the rate of your cluster:
+
+| Sender | `linger.ms: 5` | `linger.ms: 0` |
+|---|---|---|
+| One request at a time, each answer awaited | 146 | 6,408 |
+| 8 requests in flight, each answer awaited | 1,164 | 16,710 |
+| 64 requests in flight, each answer awaited | 9,424 | 16,920 |
+| 500 requests in flight, each answer awaited | 47,698 | 18,675 |
+| A burst of events with a reply address, none awaited before the next is sent | 57,398 | 56,859 |
+
+The rows "in flight" are that many senders, each waiting for its own answer before its next request. The sample
+of the section above sends a window and waits for the whole of it, which is a little slower because every window
+waits for its slowest record: with the default it measured 9,151 with windows of 64, 39,241 with 500 and 59,405
+with 2,000.
+
+With the default, a record that is sent alone waits out the 5 ms before it leaves, so a sender of one record at a
+time publishes about 145 records a second whatever the broker can take; with `0` it is limited by the round trip
+alone, and `1` measured 501. With many records in flight the default is the faster one, because the wait fills the
+batches: with `0`, 500 requests in flight published little more than 64 did. A longer wait bought nothing here:
+the burst measured 57,110 with `linger.ms: 20`.
+
+`enable.idempotence: true` measured the same for a burst (56,683) and for one request at a time (141), and about
+a twelfth less with 64 requests in flight (8,664). Its price is not a rate; see [below](#idempotence-cost). The
+Java client's `batch.size`, 16384, measured the same as the
+default for a burst (58,905), so a template that carries it needs no change. A client queue of 1,000 records
+slowed the burst to 11,436 records a second without failing a call: the workers waited for room, and the events
+waited in the route's queue.
+
+`acks` cannot be measured against one broker, which has no replica to wait for: 64 requests in flight measured
+9,423 with `acks: 1` and 9,424 with `all`. On a cluster, `acks: all` adds the time the in-sync replicas take.
+
+#### What `enable.idempotence: true` costs {#idempotence-cost}
+
+With `true`, a request that the client sends again cannot write a record twice or out of order. To keep that
+promise the client stops when it can no longer keep it. When the broker answers the request that the client
+expected to be acknowledged next with `OUT_OF_ORDER_SEQUENCE_NUMBER`, the client and the broker disagree on
+what was written, and the client raises a **fatal error**: that record fails, and every later publish fails
+too, at once, with a 500 whose text ends in `Fatal (Local: Fatal error)`, until the application is restarted.
+`kafka.health` does not show it, because it probes the cluster with a client of its own.
+
+With the default, `false`, the same answer fails that one record and the next record is published. The Java
+client is idempotent by default and does not stop either: as this client's own documentation describes it, it
+fails the batch, takes a new producer id and continues. So `true` on this engine is not what a Java application
+has: it trades duplicates and reordering on a retry for a producer that can stop.
+
+Seen on the client's mock cluster, with the error injected into one produce request. The other answers of this
+kind did not stop the producer: an unknown producer id with nothing else in flight and a duplicate sequence
+number were both delivered, a retriable error was retried, and a permanent error failed its own record only.
 
 ### Partitioning strategies {#partitioning}
 
@@ -960,7 +1092,7 @@ The essentials:
 | `yaml.kafka.flow.adapter` | — | Adapter config location; unset = inbound adapter off. |
 | `kafka.producer.enabled` | `true` | Set `false` on a consume-only leg to build no producer — see [switching off a client](#opt-out). A binding with `dlq-topic` then fails startup. |
 | `kafka.consumer.enabled` | `true` | Set `false` on a produce-only leg to start no adapter consumer; [`kafka.health`](#health) then probes through the producer template. |
-| `kafka.producer.properties` | `classpath:/kafka-producer.yml` | Producer template location (a `.properties` twin is also accepted). Set to an external file path (or explicit fallback list) to externalize. |
+| `kafka.producer.properties` | `classpath:/kafka-producer.yml` | Producer template location (a `.properties` twin is also accepted). Set to an external file path (or explicit fallback list) to externalize. The producer's own settings (`acks`, `linger.ms` and the others) are lines of this template: see [tuning the producer](#producer-tuning). |
 | `kafka.consumer.properties` | `classpath:/kafka-consumer.yml` | Consumer template location. Set to an external file path (or explicit fallback list) to externalize. |
 | `kafka.dlq.timeout.ms` | `10000` | Confirm-write timeout for the dead-letter publish. (Flow processing has no timeout knob — the flow's own `ttl` is the deadline.) |
 | `kafka.flow.max.retries` | `3` | Retry attempts before dead-lettering. |
@@ -995,6 +1127,7 @@ spec (`draft-design-specs/minimalist-kafka-port.md`, §7):
 | `topic-pattern` | `subscribe(Pattern)` | the anchored `^(<pattern>)$` handed to the client's regex subscription; a new matching topic joins at the next metadata refresh |
 | Threading | Kafka-driving functions on kernel threads; Confluent serdes owner-confined | native client threads + async tasks; one shared, thread-safe codec |
 | [Answer on delivery](#answer-on-delivery) | the notification function is an event interceptor that answers from the client's delivery callback | the function hands its answer to its worker as a future (`PostOffice::answer_later`); the caller receives the same answer |
+| [Producer settings](#producer-tuning) | the Java client's keys and defaults: idempotent, `batch.size` 16384, `delivery.timeout.ms` 120000 | librdkafka's: `enable.idempotence` is `false` unless the template sets it, `batch.size` 1000000, `message.timeout.ms` 300000; `buffer.memory` and `max.block.ms` are refused when the producer is built |
 | Records in flight | bounded by `buffer.memory`; a worker waits for room up to `max.block.ms` | bounded by `queue.buffering.max.messages` and `queue.buffering.max.kbytes`; a worker asks again for room for ten seconds at most |
 | Headless app | the JVM stays up on non-daemon consumer threads | the adapter declares that it keeps the process running; `SIGTERM`/Ctrl-C stop the consumers gracefully ([shutdown](#shutdown)) |
 | Shutdown | closes every consumer, then closes the producer within the same 10 s grace, logging how many records were left undelivered | stops every consumer (each leaves its group on close), then flushes the producer within the 10 s grace and forgets it; records the grace could not deliver are counted in the log |

@@ -128,7 +128,9 @@ repo's own source, so it answers the question without opening `crates/`.
   bounded retry then a per-binding `dlq-topic`, manual commit-after-process or `auto-commit`, the derived
   `max.poll.interval.ms`, `group.protocol=auto` for KIP-848), the outbound `simple.kafka.notification`
   function (bytes or map/list body, explicit `partition`, the auto-stamped `cid`, a fresh W3C
-  `traceparent` per hop, `murmur2_random` default partitioner), `kafka.health`, externalized
+  `traceparent` per hop, `murmur2_random` default partitioner, the caller answered on delivery, how a
+  bulk sender is paced, and tuning the producer with librdkafka's `acks`, `linger.ms`,
+  `enable.idempotence` and `queue.buffering.max.*`), `kafka.health`, externalized
   `kafka-producer.yml` / `kafka-consumer.yml` templates with `${ENV}` substitution, and the Confluent
   Schema Registry wire format for JSON Schema and Avro (subject-driven produce with `subject`/`version`
   headers, `schema.enabled` decode by embedded id, positive-only schema caches, the interpreted
