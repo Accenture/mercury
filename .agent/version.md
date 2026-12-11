@@ -4,7 +4,7 @@
 > Mode B can detect drift and upgrade in place (see the tool's `UPGRADE.md`).
 > `version` gates the upgrade ladder — don't hand-edit it unless you mean to.
 
-- **version:**       4.42.5
+- **version:**       4.42.6
 - **enabled_with:**  4.29.1
-- **last_upgraded:** 2026-12-09
+- **last_upgraded:** 2026-12-11
 - **mode:**          A

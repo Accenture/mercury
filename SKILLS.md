@@ -34,6 +34,10 @@ words out of the *identifiers* of prose string constants: skills ship into
 enterprise-scanned repos, and hardcoded-secret detectors key on trigger-word identifier +
 string-literal assignment (a Snyk field rejection, 2026-08-25 — the tool's own subject
 matter makes it prone to exactly this scanner class; `memory-lint`'s suites self-check it).
+Never build a regular expression from text a script reads — a file, an argument, the
+environment: match with a fixed pattern and compare what it finds as text, or escape the value
+where the pattern must contain it. Static analysis reports the unescaped form as a ReDoS path
+whatever the value can be (a field scan, 2026-12-11, on `archive-fact`).
 
 **Authoring is not finished when you save the file — `sync` and reload are part of it. Do all three:**
 1. Write `agent-skills/<name>/SKILL.md` (the neutral source of truth).

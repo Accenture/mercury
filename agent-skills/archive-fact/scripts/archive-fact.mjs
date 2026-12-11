@@ -88,9 +88,11 @@ function adr_links(root) {
   return out;
 }
 
-function with_adr(note, adr) {
+export function with_adr(note, adr) {
   // The INDEX one-liner, guaranteed to carry the number of the ADR that formalizes the fact.
-  if (!adr || new RegExp(`\\b${adr}\\b`).test(note)) return note;
+  // `adr` comes from the ledger file, so it is compared as text with the ADR numbers the note
+  // already names: the pattern is fixed, and nothing read from a file is compiled into one (v4.42.6).
+  if (!adr || (note.match(/\bADR-\d+\b/g) || []).includes(adr)) return note;
   return `${note} (${adr})`;
 }
 

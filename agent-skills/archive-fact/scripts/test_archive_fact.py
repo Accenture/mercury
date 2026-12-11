@@ -247,6 +247,19 @@ class TestArchiveAdrHandover(unittest.TestCase):
         self.assertNotIn("ADR handover", msg)
         self.assertNotIn("ADR-", self._index_line(root, "wrapped-decision"))
 
+    def test_adr_number_is_compared_as_text(self):
+        # v4.42.6: the number read from the ledger is matched as text against a fixed pattern —
+        # it is never compiled into a regular expression (a field static-analysis finding).
+        w = archive_fact.with_adr
+        self.assertEqual(w("a note", None), "a note")
+        self.assertEqual(w("a note", "ADR-0003"), "a note (ADR-0003)")
+        self.assertEqual(w("kept (ADR-0003)", "ADR-0003"), "kept (ADR-0003)")                    # named: not doubled
+        self.assertEqual(w("see ADR-00031, ADR-003", "ADR-0003"), "see ADR-00031, ADR-003 (ADR-0003)")  # other numbers
+        self.assertEqual(w("xADR-0003", "ADR-0003"), "xADR-0003 (ADR-0003)")                     # not a whole token
+        self.assertEqual(w("決定ADR-0003", "ADR-0003"), "決定ADR-0003")                            # ASCII boundary, as in node
+        self.assertEqual(w("a note (", "ADR-1("), "a note ( (ADR-1()")                           # text, not a pattern
+        self.assertEqual(w("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!", "(a+)+$"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa! ((a+)+$)")
+
 
 if __name__ == "__main__":
     unittest.main()
