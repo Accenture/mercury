@@ -650,7 +650,9 @@ probes through the producer template.
 The client templates: librdkafka parameter names (`bootstrap.servers`, `security.protocol`,
 `sasl.*`, `ssl.*`, `acks`, `auto.offset.reset`, `group.protocol`), `${ENV_VAR:default}`
 substitution. A single location is normal; a comma-separated list is a fallback chain. JVM-only keys
-are ignored with a startup log line naming each one.
+are ignored with a startup log line naming each one. The producer's own settings - `acks`, `linger.ms`,
+`enable.idempotence` and the others - are lines of the producer template, with librdkafka's defaults:
+[tuning the producer](minimalist-kafka.md#producer-tuning) gives what each decides and when to change one.
 
 #### `kafka.dlq.timeout.ms`
 

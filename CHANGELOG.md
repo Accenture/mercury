@@ -250,6 +250,24 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    string into its trace records and into the exported span, and a provider's URL as configured, and the build
    wrote neither. The record is the Java repository's test report `log-content-live-drive.md`.
    **Upgrade note:** none - documentation only.
+3. **The `minimalist-kafka` guide says how a bulk sender is paced and how the producer is tuned (Increment 242).**
+   The twin of the Java guide's two sections (mercury-composable #728), after the answer on delivery of Changed 2.
+   *Bulk publishing and flow control*: the answer is the flow control, so whoever waits for it is paced by the
+   broker - a task of a flow, an inbound binding, which runs one flow at a time, a function that calls
+   `po.request` - and a function that calls `po.send` or `FlowExecutor::launch` in a loop is not. A sender of a
+   batch asks for the answers and bounds what it has in flight; the sample awaits a window with `join_all` on the
+   function's own task, inside its trace. On this engine `po.send` waits for a full mailbox, which paces a sender
+   by the route's queue and not by the broker: a loop handed 400,000 events over in 3 seconds and they were
+   published in 7. *Tuning the producer*: the settings are lines of `kafka-producer.yml` with librdkafka's keys and
+   defaults, and the defaults are the recommended values with one exception that a measurement shows. A sender of
+   one record at a time pays the client's 5 ms `linger.ms` for every record - 146 records a second against 6,408
+   with `linger.ms: 0` on a development machine - while 500 requests in flight are faster with the default (47,698
+   against 18,675). The section says where this client differs from the Java client: `enable.idempotence` is
+   `false` unless the template sets it, `batch.size` and `message.timeout.ms` have other defaults, and
+   `buffer.memory` and `max.block.ms` are no settings of this client, so a template that carries one stops the
+   library's start. It also says what `enable.idempotence: true` costs here: a sequence error from the broker
+   then stops the producer, and every later publish fails until a restart, where the Java client takes a new
+   producer id and continues. **Upgrade note:** none - documentation only.
 ---
 ## Version 4.12.32, 12/2/2026
 
