@@ -38,6 +38,11 @@ Never build a regular expression from text a script reads — a file, an argumen
 environment: match with a fixed pattern and compare what it finds as text, or escape the value
 where the pattern must contain it. Static analysis reports the unescaped form as a ReDoS path
 whatever the value can be (a field scan, 2026-12-11, on `archive-fact`).
+Never commit a credential-shaped fixture: a test that needs a password property or a
+connection URL with inline credentials assembles the key or the URL at runtime, as it does
+the value. A credential scanner reports the committed shape whatever the value is, a format
+placeholder included (a field scan, 2026-12-11, on `memory-lint`'s Python suite, which
+self-checks it since).
 
 **Authoring is not finished when you save the file — `sync` and reload are part of it. Do all three:**
 1. Write `agent-skills/<name>/SKILL.md` (the neutral source of truth).

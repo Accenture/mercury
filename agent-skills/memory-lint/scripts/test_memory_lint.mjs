@@ -862,11 +862,14 @@ import { scan_secret_files } from "./memory-lint.mjs";
 
 test("scan_secret_files is credential-class only", () => {
   const secret = fixtureSecret("AGENT_MEMORY_TEST_SCANFILES");
+  // The key is assembled at runtime, as the value is: a repository credential scanner
+  // reports a datasource password key that is followed by a value, whatever the value.
+  const key = ["spring", "datasource", "pass" + "word"].join(".");
   const root = mkdtempSync(join(tmpdir(), "memlint-"));
   try {
     mkdirSync(join(root, "src"), { recursive: true });
     const props = join(root, "src", "app.properties");
-    writeFileSync(props, `spring.datasource.password=${secret}\n`);
+    writeFileSync(props, `${key}=${secret}\n`);
     const pj = join(root, "package.json");
     writeFileSync(pj, '{"author": "Dev One <dev.one@some-client-corp.com>"}\n');
     const w = scan_secret_files([props, pj]);
@@ -934,6 +937,35 @@ test("shipped scripts: prose identifiers stay scanner-neutral", () => {
     for (const m of readFileSync(new URL(name, here), "utf-8").matchAll(assignRx)) {
       const ident = m[1].toUpperCase();
       if (words.some((w) => ident.includes(w))) offenders.push(`${name}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("shipped scripts: no database-credential literal", () => {
+  // Field regression (a repository credential scan, 2026-12-11): the scanner reports
+  // the committed shape, whatever the value is. It reported the Python suite's datasource
+  // password property, whose value was an f-string placeholder, and in a document
+  // elsewhere a database URL with inline credentials. The URL rule reads on from the
+  // scheme to the first colon, across lines, so the second shape is matched over the
+  // whole text. A fixture that needs either shape assembles the key or the URL at
+  // runtime. Neither pattern below contains the shape it finds.
+  const shapes = [
+    ["datasource password property",
+     /(?:datasource|jdbc)[\w.\-]*pass(?:word|wd)[ \t]*[=:][ \t]*\S/gi],
+    ["database URL with inline credentials",
+     /\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|mariadb|sqlserver|rediss?):\/\/[^:]*:[^@\s]+@/gi],
+  ];
+  const here = new URL(".", import.meta.url);
+  const offenders = [];
+  for (const name of readdirSync(here).sort()) {
+    if (!name.endsWith(".py") && !name.endsWith(".mjs")) continue;
+    const text = readFileSync(new URL(name, here), "utf-8");
+    for (const [label, rx] of shapes) {
+      for (const m of text.matchAll(rx)) {
+        const line = text.slice(0, m.index).split("\n").length;
+        offenders.push(`${name}:${line}: ${label}`);
+      }
     }
   }
   assert.deepEqual(offenders, []);
