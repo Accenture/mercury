@@ -336,6 +336,34 @@ layers shipped; the two above have held through every re-verify.)*
   workers, and what a release of the route or a shutdown does with a pending answer has no test.
   <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-014042 -->
 
+- **The shipped producer template is idempotent and sends without a wait, and the publisher replaces a producer
+  that the Kafka client has stopped (the maintainer, 2026-12-11; Increments 242 and 243, #455 merge `e19af8b3` and
+  #456 merge `5a8c8a02`, MERGED the same day).** `kafka-producer.yml` sets
+  `enable.idempotence: '${KAFKA_ENABLE_IDEMPOTENCE:true}'` and `linger.ms: '${KAFKA_LINGER_MS:0}'`. The rulings,
+  in order. To the question whether the template sets `true`: "Yes, build it". After an experiment on the
+  client's mock cluster showed that an idempotent producer of this client stops for good -
+  `OUT_OF_ORDER_SEQUENCE_NUMBER` for the request expected next raises its fatal error and every later record is
+  refused, where the Java client takes a new producer id and continues: "Yes, with recovery". After the table
+  was measured again with the idempotent template: "agree to set linger.ms=0 in the template".
+  `KafkaRequestPublisher::replaceable(producer, rebuild)`: the publish that finds the producer stopped builds a
+  new one, puts it in place and is sent through it; the old one is flushed for 30 seconds at most, for its
+  records in flight; a producer that stops within `REPLACE_INTERVAL`, one minute, of having been put in place is
+  not replaced until then, since a cluster that refuses the producer its id (`ClusterAuthorizationFailed`) stops
+  every new one. `new(producer)` keeps a stopped producer. Measured with the idempotent template, `linger.ms: 0`
+  is as fast or faster for every sender (64 awaited requests in flight: 98,710 records a second against 8,680),
+  because the client keeps at most five requests in flight to a broker; a producer that is not idempotent has
+  the Java client's picture, and many requests in flight are faster with `5`. **How to apply:** before a shipped
+  default follows the Java client, run this client with the setting on and off on the mock cluster
+  (`request_errors`, `rd_kafka_test_fatal_error`), with a control that pins what the client does without the
+  fix; a recommendation carried over from the Java page is measured on this client, with the shipped template,
+  before it is repeated - the first table was measured for the old default and was wrong for the new one; read
+  the defaults in the client's own `CONFIGURATION.md`; a shipped default that a cluster may refuse gets an
+  environment switch; `buffer.memory` and `max.block.ms` are no settings of this client and stop the library's
+  start. Declared, not built: a record in the client's queue when the producer stopped is not sent again, and
+  `kafka.health` does not show a stopped producer. The Java repository's templates stay as they are ("Docs are
+  enough"): there the client is idempotent by default and continues by itself.
+  <!-- id: kafka-producer-idempotent-and-replaced-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-024712 -->
+
 ## Conventions
 
 > Established with the first code (increment 1, 2026-07-15); enforced from the first commit.
