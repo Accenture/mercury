@@ -23,7 +23,11 @@
 //!
 //! - a worker announces `Ready` (Java's `ready:<route>#<n>` bus signal), waits
 //!   for one event, processes it, and announces `Ready` again — at most one
-//!   in-flight event per worker;
+//!   in-flight event per worker. A function that waits for something outside
+//!   the engine may hand its answer to the worker as a future
+//!   ([`PostOffice::answer_later`](crate::PostOffice::answer_later)): the
+//!   worker then announces `Ready` when the function returns, and the caller
+//!   is answered by the future's own task;
 //! - the manager keeps a FIFO of ready workers. With no free worker it enters
 //!   **buffering** mode and spills events into the per-route [`ElasticQueue`]
 //!   (first [`MEMORY_BUFFER`](crate::util::elastic_queue::MEMORY_BUFFER) events
@@ -51,6 +55,7 @@ use std::time::Instant;
 
 use tokio::sync::{mpsc, Notify};
 
+use crate::answer_later;
 use crate::envelope::EventEnvelope;
 use crate::function::{AppError, ComposableFunction};
 use crate::trace::{self, TraceState};
@@ -696,7 +701,9 @@ fn spill(route: &str, elastic: &mut ElasticQueue, event: &EventEnvelope) {
 
 /// One worker (Java `WorkerHandler`): announce Ready → take one event →
 /// invoke the function → deliver the reply (if `reply_to`) with the request's
-/// correlation id → repeat. Exits when the route is released.
+/// correlation id → repeat. Exits when the route is released. A function that
+/// hands its answer over as a future is answered by that future's task, so the
+/// worker does not wait for it.
 async fn worker_loop(
     route: String,
     instance: usize,
@@ -818,8 +825,97 @@ async fn worker_loop(
             }
             _ => None,
         };
-        let (result, finished_state) =
-            trace::run_scoped(trace_state, function.handle_event(headers, event, instance)).await;
+        let ((result, finished_state), later) = answer_later::run_scoped(trace::run_scoped(
+            trace_state,
+            function.handle_event(headers, event, instance),
+        ))
+        .await;
+        let execution = Execution {
+            route: &route,
+            instance,
+            registry: &registry,
+            interceptor: options.interceptor,
+            reply_to,
+            cid,
+            from: event_from,
+            served_rpc,
+            started,
+        };
+        match (later, result) {
+            // the function handed its answer over as a future
+            // (PostOffice::answer_later): the future gets a task of its own,
+            // inside this execution's trace, and this worker takes its next
+            // event. The caller is answered, and the record is written, when
+            // the future ends - with the time until then.
+            (Some(answer), Ok(_)) => {
+                let (route, registry) = (route.clone(), registry.clone());
+                let Execution {
+                    reply_to,
+                    cid,
+                    from,
+                    ..
+                } = execution;
+                tokio::spawn(async move {
+                    let (result, finished_state) = trace::run_scoped(finished_state, answer).await;
+                    let execution = Execution {
+                        route: &route,
+                        instance,
+                        registry: &registry,
+                        interceptor: options.interceptor,
+                        reply_to,
+                        cid,
+                        from,
+                        served_rpc,
+                        started,
+                    };
+                    execution.conclude(result, finished_state).await;
+                });
+            }
+            // a function that fails is answered now, as any function is; a
+            // future that it handed over is dropped without being polled
+            (_, result) => execution.conclude(result, finished_state).await,
+        }
+    }
+}
+
+/// One call of a function, from the event that a worker took to the answer:
+/// what the answer and the trace record need once the function's result is
+/// known. The worker concludes a call when the function returns; a call whose
+/// function handed its answer over as a future is concluded by that future's
+/// task ([`PostOffice::answer_later`](crate::PostOffice::answer_later)).
+struct Execution<'a> {
+    route: &'a str,
+    instance: usize,
+    registry: &'a RouteRegistry,
+    interceptor: bool,
+    reply_to: Option<String>,
+    cid: Option<String>,
+    from: Option<String>,
+    /// the RPC marker of the request (Java `event.getTag(RPC)`)
+    served_rpc: bool,
+    started: Instant,
+}
+
+impl Execution<'_> {
+    /// Deliver the reply (if `reply_to`) with the request's correlation id,
+    /// and send the trace record (Java `WorkerHandler`'s response and
+    /// `sendTracingInfo`).
+    async fn conclude(
+        self,
+        result: Result<EventEnvelope, AppError>,
+        finished_state: Option<TraceState>,
+    ) {
+        let Execution {
+            route,
+            instance,
+            registry,
+            interceptor,
+            reply_to,
+            cid,
+            from: event_from,
+            served_rpc,
+            started,
+        } = self;
         // execution-time metric, standardized to 3 decimal points at the source
         // (Java `WorkerHandler.getExecTime` parity: clamp ≥ 0, round to 3 dp).
         // Rounding here means every consumer — the reply envelope, the telemetry
@@ -859,7 +955,7 @@ async fn worker_loop(
             // its successful return value is ignored and no auto-reply is sent
             // — but a FAILURE still routes to reply_to (Java WorkerHandler:
             // only the success reply is interceptor-guarded)
-            (Some(_), Ok(_)) if options.interceptor => {}
+            (Some(_), Ok(_)) if interceptor => {}
             (Some(reply_route), result) => {
                 let mut response = match result {
                     Ok(envelope) => envelope,
@@ -868,7 +964,7 @@ async fn worker_loop(
                         .set_raw_body(rmpv::Value::String(e.message().into())),
                 };
                 response.set_cid_internal(cid);
-                response.set_from_internal(&route);
+                response.set_from_internal(route);
                 response.set_to_internal(&reply_route);
                 response.set_exec_time_internal(elapsed_ms);
                 response.set_annotations_internal(reply_annotations.clone());
@@ -894,7 +990,7 @@ async fn worker_loop(
                 // like any other destination (Java parity) — no special path.
                 // A legacy '@origin' suffix is parsed away (never generated).
                 let reply_route = bare_route(&reply_route).to_string();
-                if let Some(function) = reserved_route_function(&registry, &reply_route) {
+                if let Some(function) = reserved_route_function(registry, &reply_route) {
                     // replies to the reserved engine routes (task callbacks)
                     // take the same direct path as sends
                     spawn_direct(function, response);
@@ -932,7 +1028,7 @@ async fn worker_loop(
         // `journaled || rpc == null || notDelivered`; journaling not ported)
         if let Some(state) = finished_state.filter(|s| !s.zero_traced) {
             if !served_rpc || not_delivered {
-                emit_telemetry(&registry, &route, event_from, &state, outcome, elapsed_ms).await;
+                emit_telemetry(registry, route, event_from, &state, outcome, elapsed_ms).await;
             }
         }
     }

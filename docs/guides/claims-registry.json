@@ -793,6 +793,26 @@
       "quote": "A filter that quietly filters nothing is worse than none",
       "test": "extensions/log-masking::install::install_refuses_rules_that_cannot_be_used_and_then_installs_once",
       "since": "4.12.33+"
+    },
+    {
+      "id": "kafka-notification-answers-on-delivery",
+      "claim": "simple.kafka.notification hands its record to the Kafka client and its worker takes the next event; a caller that gave a reply address is answered when the delivery of its record is known.",
+      "pages": [
+        "docs/guides/minimalist-kafka.md"
+      ],
+      "quote": "is answered when the delivery of its record is known",
+      "test": "crates/minimalist-kafka::notification_delivery::the_worker_is_free_at_hand_over_and_the_caller_is_answered_on_delivery",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "answer-later-frees-the-worker",
+      "claim": "A function that hands its answer to its worker with PostOffice::answer_later returns, its worker takes the next event, and the caller is answered when the future ends.",
+      "pages": [
+        "docs/guides/api-overview.md"
+      ],
+      "quote": "its worker takes the next event, and the caller is answered when the future ends",
+      "test": "crates/platform-core::answer_later::the_worker_takes_its_next_event_while_an_answer_is_pending",
+      "since": "4.12.33+"
     }
   ]
 }

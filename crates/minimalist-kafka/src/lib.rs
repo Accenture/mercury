@@ -60,6 +60,6 @@ pub use adapter::KafkaConsumerBinding;
 pub use consumer::{KafkaFlowConsumer, RetryPolicy};
 pub use health::{KafkaHealthProbe, KAFKA_HEALTH_ROUTE};
 pub use notification::{SimpleKafkaNotification, ROUTE as NOTIFICATION_ROUTE};
-pub use publisher::KafkaRequestPublisher;
+pub use publisher::{Delivery, KafkaRequestPublisher};
 pub use routing::{RoutingRuleSet, RoutingTarget};
 pub use schema::{ResolvedSchema, SchemaCodec, SchemaType};
