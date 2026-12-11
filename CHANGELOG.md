@@ -97,6 +97,38 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    the caller is answered* in the `minimalist-kafka` guide. **Upgrade note:** read - (1) a flow or a function that
    publishes through the route needs no change. (2) A sender that relied on five records in flight at a time is no
    longer paced by the workers: it bounds its own requests in flight, and the client's queue bounds the rest.
+3. **The shipped producer template asks for an idempotent producer that sends without a wait, and the library
+   replaces a producer that the Kafka client has stopped (Increment 243).** `kafka-producer.yml` sets
+   `enable.idempotence: '${KAFKA_ENABLE_IDEMPOTENCE:true}'` and `linger.ms: '${KAFKA_LINGER_MS:0}'`. With the
+   first, a request that the client sends again cannot write a
+   record twice or out of order within a partition, which is what the Java client does by default and this client
+   does not. An idempotent producer of this client keeps that promise by stopping when it can no longer keep it:
+   when the broker answers the request expected next with a sequence error, the client raises a fatal error and
+   refuses every later record, where the Java client takes a new producer id and continues. So the publisher that
+   the library builds replaces a stopped producer. The publish that finds it stopped builds a new one from the
+   template, puts it in its place and is sent through it. The record that met the error fails, and so does a
+   record that was still in the client's queue; a record in flight is waited for, for 30 seconds at most; the
+   next record is published under a new producer id; the log has one line at error level with the client's
+   reason. A producer that stops again within a minute of having been put in place is not replaced until the
+   minute has passed, so a cluster that refuses every idempotent producer costs one client a minute and not one
+   for each publish. `KafkaRequestPublisher` gains `replaceable(producer, rebuild)` and
+   `replace_at_most_every(interval)`, with the type `ProducerFactory` and the constant `REPLACE_INTERVAL`;
+   `new(producer)` is unchanged and keeps a stopped producer. Measured against one broker with the default
+   `linger.ms`, idempotence cost less than a tenth of the rate (64 awaited requests in flight: 8,680 records a
+   second against 9,424). With `linger.ms: 0` the idempotent producer was the faster one for senders that wait
+   for their answers (64 in flight: 98,710 against 16,920), because the client keeps at most five requests in
+   flight to a broker and sends what has arrived meanwhile together. The client's 5 ms wait then only delays
+   each round - 64 in flight published 8,680 with it - so the template sets `linger.ms: 0`, on the maintainer's
+   word, and the guide's table is measured with the shipped template. See *Tuning the producer* in the
+   `minimalist-kafka` guide. **Upgrade note:**
+   read - (1) an application on the bundled template gets an idempotent producer that sends without the
+   client's 5 ms wait: at most five requests in flight to a broker, and the cluster must allow the application
+   to produce idempotently. A cluster that refuses the producer its id (`ClusterAuthorizationFailed`) stops it
+   at the first record: set `KAFKA_ENABLE_IDEMPOTENCE=false` there, and `KAFKA_LINGER_MS=5` with it, which
+   together are the behaviour of 4.12.32. (2) An application with a
+   producer template of its own is unchanged, and not idempotent unless that template has the line; a template
+   that sets `acks` to `1` or `0` must not add it, since the client then refuses to build the producer. (3) An
+   application that builds its own `KafkaRequestPublisher` with `new` is unchanged.
 
 ### Fixed
 
@@ -259,15 +291,17 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    function's own task, inside its trace. On this engine `po.send` waits for a full mailbox, which paces a sender
    by the route's queue and not by the broker: a loop handed 400,000 events over in 3 seconds and they were
    published in 7. *Tuning the producer*: the settings are lines of `kafka-producer.yml` with librdkafka's keys and
-   defaults, and the defaults are the recommended values with one exception that a measurement shows. A sender of
-   one record at a time pays the client's 5 ms `linger.ms` for every record - 146 records a second against 6,408
-   with `linger.ms: 0` on a development machine - while 500 requests in flight are faster with the default (47,698
-   against 18,675). The section says where this client differs from the Java client: `enable.idempotence` is
-   `false` unless the template sets it, `batch.size` and `message.timeout.ms` have other defaults, and
-   `buffer.memory` and `max.block.ms` are no settings of this client, so a template that carries one stops the
-   library's start. It also says what `enable.idempotence: true` costs here: a sequence error from the broker
-   then stops the producer, and every later publish fails until a restart, where the Java client takes a new
-   producer id and continues. **Upgrade note:** none - documentation only.
+   defaults, and the shipped values and the defaults are the recommended values. A sender that waits for its
+   answers pays the client's 5 ms `linger.ms` in every round -
+   one record at a time, 135 records a second against 6,358 with `linger.ms: 0` on a development machine; 64
+   requests in flight, 8,680 against 98,710 - so the shipped template sets `0` (the figures are those of the
+   shipped, idempotent template, Changed 3; a producer that is not idempotent published 47,698 with 500
+   requests in flight and `5`, against 18,675 with `0`, and keeps `5`). The section says where this client
+   differs from the Java client: `batch.size` and
+   `message.timeout.ms` have other defaults, `buffer.memory` and `max.block.ms` are no settings of this client,
+   so a template that carries one stops the library's start, and an idempotent producer of this client can stop
+   where the Java client continues (Changed 3 says what the library does about it). **Upgrade note:** none -
+   documentation only.
 ---
 ## Version 4.12.32, 12/2/2026
 

@@ -418,6 +418,33 @@ mod tests {
         }
     }
 
+    /// The shipped producer template asks for an idempotent producer, with the
+    /// `acks` that it needs, that sends without a wait, and the client builds a
+    /// producer from it. The two values come from `KAFKA_ENABLE_IDEMPOTENCE`
+    /// and `KAFKA_LINGER_MS` when those are set.
+    #[test]
+    fn the_shipped_producer_template_is_idempotent() {
+        // a placeholder is resolved once the application's configuration is there
+        let _ = AppConfigReader::get_instance();
+        let reader = ConfigReader::from_yaml_text(EMBEDDED_PRODUCER).expect("template parses");
+        let mut config = ClientConfig::new();
+        for (key, value) in reader.get_composite_key_values() {
+            config.set(key, value.to_display_string());
+        }
+        let expected =
+            std::env::var("KAFKA_ENABLE_IDEMPOTENCE").unwrap_or_else(|_| "true".to_string());
+        assert_eq!(Some(expected.as_str()), config.get("enable.idempotence"));
+        let linger = std::env::var("KAFKA_LINGER_MS").unwrap_or_else(|_| "0".to_string());
+        assert_eq!(Some(linger.as_str()), config.get("linger.ms"));
+        assert_eq!(Some("all"), config.get("acks"));
+        let built: Result<rdkafka::producer::FutureProducer, _> = config.create();
+        assert!(
+            built.is_ok(),
+            "the client refused the shipped template: {:?}",
+            built.err()
+        );
+    }
+
     #[test]
     fn jvm_only_keys_are_dropped_and_partitioner_defaults() {
         let reader = ConfigReader::from_yaml_text(

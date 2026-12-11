@@ -27,6 +27,19 @@ bootstrap.servers: '${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}'
 # --- Durability (acks=all is safest; lower to 1/0 to trade durability for throughput) ---
 acks: all
 
+# --- Idempotence: a record is not written twice, or out of order within a partition, when the
+# client sends a request again - what the Java client does by default. It needs acks=all. The client
+# stops an idempotent producer when it can no longer keep that promise, and the library then puts a
+# new producer in its place (see "Tuning the producer" in the minimalist-kafka guide). Set
+# KAFKA_ENABLE_IDEMPOTENCE=false for a cluster that does not allow idempotent producers.
+enable.idempotence: '${KAFKA_ENABLE_IDEMPOTENCE:true}'
+
+# --- Batching: no wait before a batch is sent (the client's own default is 5 ms). An idempotent
+# producer keeps at most five requests in flight to a broker, so the records that arrive meanwhile
+# leave together, and a wait only delays each round for a caller that waits for its answer. For a
+# producer that is not idempotent and has many records in flight, set KAFKA_LINGER_MS=5.
+linger.ms: '${KAFKA_LINGER_MS:0}'
+
 # --- Enterprise security: uncomment and complete for your installation (librdkafka names) ---
 # security.protocol: '${KAFKA_SECURITY_PROTOCOL:SASL_SSL}'
 # sasl.mechanism: '${KAFKA_SASL_MECHANISM:OAUTHBEARER}'

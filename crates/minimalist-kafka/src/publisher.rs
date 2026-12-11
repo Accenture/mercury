@@ -24,8 +24,23 @@
 //! held for the first only (the Java publisher's delivery callback, carried by
 //! a future). A failure is logged at the step that finds it, so a failed
 //! publish is visible whoever the caller is.
+//!
+//! **A producer that the client has stopped is replaced.** An idempotent
+//! producer keeps its promise - no record twice, none out of order on a retry -
+//! by stopping when it can no longer keep it: the client raises a fatal error,
+//! and every later record is refused. The Java client does not stop; it takes a
+//! new producer id and continues. A publisher that was given a way to build a
+//! producer ([`KafkaRequestPublisher::replaceable`]) does the same: the publish
+//! that finds the producer stopped puts a new one in its place and is sent
+//! through it. The records that the stopped producer had in its queue have
+//! failed, each caller answered with the error; the ones it had in flight are
+//! waited for. A producer that stops again soon after it was put in place is
+//! not replaced until [`REPLACE_INTERVAL`] has passed, so a cluster that
+//! refuses every producer costs one client a minute and not one for each
+//! publish.
 
 use std::collections::HashMap;
+use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use platform_core::AppError;
@@ -42,6 +57,27 @@ const ENQUEUE_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a send waits before it asks again for room in a full queue (the
 /// `rdkafka` crate's own interval).
 const ENQUEUE_RETRY: Duration = Duration::from_millis(100);
+
+/// The shortest time between two replacements of a producer that the client
+/// has stopped ([`KafkaRequestPublisher::replaceable`]).
+pub const REPLACE_INTERVAL: Duration = Duration::from_secs(60);
+
+/// How long a producer that was replaced is kept for the records it still has
+/// in flight, before it is dropped.
+const RETIRE_GRACE: Duration = Duration::from_secs(30);
+
+/// Builds the producer that takes the place of one the client has stopped.
+pub type ProducerFactory = Box<dyn Fn() -> Result<FutureProducer, AppError> + Send + Sync>;
+
+/// How a publisher replaces a producer that the client has stopped.
+struct Recovery {
+    rebuild: ProducerFactory,
+    /// The shortest time between two replacements.
+    interval: Duration,
+    /// When the producer in use was put in place, `None` for the first one.
+    /// The lock makes the replacement one caller's work at a time.
+    replaced: Mutex<Option<Instant>>,
+}
 
 /// One record that the client has accepted: the broker's acknowledgement is
 /// still to come ([`KafkaRequestPublisher::hand_over`]).
@@ -63,6 +99,31 @@ impl Delivery {
     }
 }
 
+/// What a caller is told when the producer has stopped: the client's own
+/// error, and the fatal error behind it by its name.
+fn stopped_text(producer: &FutureProducer) -> String {
+    let error = KafkaError::MessageProduction(RDKafkaErrorCode::Fatal);
+    match producer.client().fatal_error() {
+        Some((code, _)) => format!("{error}: {code:?}"),
+        None => error.to_string(),
+    }
+}
+
+/// Keep a producer that was replaced until the records it has in flight are
+/// answered for, then drop it. The client has purged its queue itself, and it
+/// leaves the records in flight to be acknowledged.
+fn retire(stopped: FutureProducer) {
+    tokio::task::spawn_blocking(move || {
+        if let Err(e) = stopped.flush(Timeout::After(RETIRE_GRACE)) {
+            log::warn!(
+                "Kafka producer that was replaced still had {} record(s) in flight after {} s - {e}",
+                stopped.in_flight_count(),
+                RETIRE_GRACE.as_secs()
+            );
+        }
+    });
+}
+
 fn failed(topic: &str, error: &str) -> AppError {
     log::error!("Failed to publish to topic {topic}: {error}");
     AppError::new(500, format!("Failed to publish to topic {topic} - {error}"))
@@ -71,7 +132,8 @@ fn failed(topic: &str, error: &str) -> AppError {
 /// The shared producer handle used by `simple.kafka.notification` (and, from
 /// K2, the dead-letter writer).
 pub struct KafkaRequestPublisher {
-    producer: FutureProducer,
+    producer: RwLock<FutureProducer>,
+    recovery: Option<Recovery>,
 }
 
 /// A [`KafkaRequestPublisher::flush`] that ran out of time: `undelivered`
@@ -95,8 +157,84 @@ impl std::fmt::Display for FlushIncomplete {
 impl std::error::Error for FlushIncomplete {}
 
 impl KafkaRequestPublisher {
+    /// A publisher for one producer. A producer that the client stops with a
+    /// fatal error stays stopped; see [`replaceable`](Self::replaceable).
     pub fn new(producer: FutureProducer) -> Self {
-        KafkaRequestPublisher { producer }
+        KafkaRequestPublisher {
+            producer: RwLock::new(producer),
+            recovery: None,
+        }
+    }
+
+    /// A publisher that replaces its producer when the client has stopped it
+    /// with a fatal error: `rebuild` builds the new one, as the first was
+    /// built. The publish that finds the producer stopped puts the new one in
+    /// place and is sent through it. A producer that stops within
+    /// [`REPLACE_INTERVAL`] of having been put in place is not replaced until
+    /// that time has passed, and its callers are answered with the error.
+    pub fn replaceable(producer: FutureProducer, rebuild: ProducerFactory) -> Self {
+        KafkaRequestPublisher {
+            producer: RwLock::new(producer),
+            recovery: Some(Recovery {
+                rebuild,
+                interval: REPLACE_INTERVAL,
+                replaced: Mutex::new(None),
+            }),
+        }
+    }
+
+    /// The shortest time between two replacements, in place of
+    /// [`REPLACE_INTERVAL`]. It changes nothing for a publisher that was not
+    /// built with [`replaceable`](Self::replaceable).
+    pub fn replace_at_most_every(mut self, interval: Duration) -> Self {
+        if let Some(recovery) = self.recovery.as_mut() {
+            recovery.interval = interval;
+        }
+        self
+    }
+
+    /// The producer in use. A clone is a handle on the same client.
+    fn current(&self) -> FutureProducer {
+        self.producer
+            .read()
+            .expect("kafka publisher poisoned")
+            .clone()
+    }
+
+    /// The producer in use has refused a record because the client stopped it:
+    /// put a new one in its place, or find the one that another caller has
+    /// put there. `None` when the publisher has no way to build one, when the
+    /// stopped producer was itself put in place too recently, or when the new
+    /// one cannot be built; the caller then fails with the client's error.
+    fn replace_stopped(&self) -> Option<FutureProducer> {
+        let recovery = self.recovery.as_ref()?;
+        let mut replaced = recovery.replaced.lock().expect("kafka publisher poisoned");
+        let stopped = self.current();
+        let Some((code, reason)) = stopped.client().fatal_error() else {
+            // another caller has replaced it while this one waited for the lock
+            return Some(stopped);
+        };
+        if replaced.is_some_and(|at| at.elapsed() < recovery.interval) {
+            return None;
+        }
+        match (recovery.rebuild)() {
+            Ok(fresh) => {
+                log::error!(
+                    "Kafka producer stopped by a fatal error ({code:?}: {reason}) - replaced by a new one"
+                );
+                *self.producer.write().expect("kafka publisher poisoned") = fresh.clone();
+                *replaced = Some(Instant::now());
+                retire(stopped);
+                Some(fresh)
+            }
+            Err(e) => {
+                log::error!(
+                    "Kafka producer stopped by a fatal error ({code:?}: {reason}) and cannot be replaced - {}",
+                    e.message()
+                );
+                None
+            }
+        }
     }
 
     /// Deliver every record accepted so far, waiting at most `timeout` for the
@@ -107,7 +245,7 @@ impl KafkaRequestPublisher {
     /// records were still undelivered, so the caller can decide whether a
     /// stopping process waits any longer.
     pub fn flush(&self, timeout: Duration) -> Result<(), FlushIncomplete> {
-        self.producer
+        self.current()
             .flush(Timeout::After(timeout))
             .map_err(|cause| FlushIncomplete {
                 undelivered: self.in_flight_count(),
@@ -118,7 +256,7 @@ impl KafkaRequestPublisher {
     /// Records accepted by [`publish`](Self::publish) whose delivery report has
     /// not arrived yet.
     pub fn in_flight_count(&self) -> usize {
-        usize::try_from(self.producer.in_flight_count()).unwrap_or(0)
+        usize::try_from(self.current().in_flight_count()).unwrap_or(0)
     }
 
     /// Publish one record and await the broker acknowledgement
@@ -188,8 +326,10 @@ impl KafkaRequestPublisher {
         }
         record = record.headers(kafka_headers);
         let started = Instant::now();
+        let mut producer = self.current();
+        let mut replaced = false;
         loop {
-            match self.producer.send_result(record) {
+            match producer.send_result(record) {
                 Ok(report) => {
                     return Ok(Delivery {
                         topic: topic.to_string(),
@@ -202,6 +342,17 @@ impl KafkaRequestPublisher {
                     record = refused;
                     tokio::time::sleep(ENQUEUE_RETRY).await;
                 }
+                // the client has stopped this producer: send through a new one, once
+                Err((KafkaError::MessageProduction(RDKafkaErrorCode::Fatal), refused))
+                    if !replaced =>
+                {
+                    let Some(fresh) = self.replace_stopped() else {
+                        return Err(failed(topic, &stopped_text(&producer)));
+                    };
+                    producer = fresh;
+                    record = refused;
+                    replaced = true;
+                }
                 Err((error, _)) => return Err(failed(topic, &error.to_string())),
             }
         }
@@ -213,7 +364,7 @@ impl KafkaRequestPublisher {
     /// count is conservative: partition counts only ever grow.
     pub fn partition_count(&self, topic: &str, timeout: Duration) -> Result<usize, AppError> {
         let metadata = self
-            .producer
+            .current()
             .client()
             .fetch_metadata(Some(topic), Timeout::After(timeout))
             .map_err(|e| {
