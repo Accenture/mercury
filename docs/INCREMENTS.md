@@ -7002,3 +7002,81 @@ Increment 241. Documentation only: no source file changed.
 Gates: `scripts/check-doc-claims.py`, `scripts/check-llms-links.py`, `mkdocs build --strict` and the
 `ai-contract-provider` tests. The benchmark was a test file in the scratch folder with a temporary
 dev-dependency, both removed after the runs; the broker was stopped.
+
+## Increment 243 — the shipped producer template is idempotent, and a producer that the client stops is replaced (2026-12-11)
+
+On the maintainer's word, in two steps: first that the shipped `kafka-producer.yml` set `enable.idempotence: true`,
+so that a producer of this engine has what a Java producer has by default; then, once the experiment of
+Increment 242 had shown that an idempotent producer of this client can stop for good, that it be built "with
+recovery". Stacked on Increment 242.
+
+- **Why a template line was not enough.** The client keeps the idempotent promise by stopping when it cannot
+  keep it. `OUT_OF_ORDER_SEQUENCE_NUMBER` for the request expected next raises its fatal error, and every later
+  record is refused. The Java producer, by this client's own documentation, fails the batch, resets its producer
+  id and continues. With the template line alone, one such answer would have left an application answering every
+  publish with a 500 until a restart, with `kafka.health` up, since the probe has a client of its own.
+- **The publisher replaces a stopped producer.** `KafkaRequestPublisher::replaceable(producer, rebuild)` holds the
+  way to build a producer. `hand_over` sends through the producer in use; when the client refuses the record with
+  its fatal error, `replace_stopped` takes a lock, looks again - another caller may have replaced it already -
+  builds a new producer, puts it in place, and the record is sent through it, once for each call. The producer
+  that was replaced is flushed on a blocking thread for 30 seconds at most, so the records it had in flight are
+  answered for, and then dropped; the client has purged its queue itself, and those records' callers are
+  answered with the error. One line at error level carries the client's reason. `new(producer)` is unchanged:
+  no way to build one, so a stopped producer stays stopped, and its error now names the fatal error.
+- **Not more often than once a minute.** A producer that stops within `REPLACE_INTERVAL` of having been put in
+  place is not replaced until that time has passed. The case was seen on the mock cluster: a cluster that
+  refuses the producer its id (`ClusterAuthorizationFailed` on `InitProducerId`) makes the client stop the
+  producer at the first record, and a new one would be stopped the same way, so without the interval every
+  publish would build a client, with its threads, its connections and its sign-in.
+  `replace_at_most_every(interval)` sets another interval; the tests use it.
+- **The bootstrap** builds the producer with `build_producer` and gives the publisher the same function. The
+  dead-letter writer holds the publisher that it was given at start, which is why the producer is replaced inside
+  the publisher and not in the runtime.
+- **The template.** `enable.idempotence: '${KAFKA_ENABLE_IDEMPOTENCE:true}'`, with the environment variable as the
+  way back for a cluster that does not allow idempotent producers, as the consumer template has for its offset
+  reset and its group protocol.
+- **The template sends without a wait.** `linger.ms: '${KAFKA_LINGER_MS:0}'`, on the maintainer's word after
+  the measurement below ("agree to set linger.ms=0 in the template"). The environment variable is for the
+  installation that switches idempotence off: a producer that is not idempotent and has many requests in
+  flight is the one case where the client's 5 ms is the faster setting.
+- **Tests.** `tests/producer_recovery.rs`, six cases on the mock cluster. A sequence error fails its record and
+  stops the producer, the next record is published through a new one and nothing after it fails; a producer that
+  stops again at once is not replaced until the interval has passed; fifty callers at once replace it once; the
+  records in flight when it stopped are delivered. Two controls pin the client: without a way to build one the
+  producer stays stopped, and a producer that is not idempotent does not stop on the same answer. With the
+  replacement switched off in the source, the four cases failed and the two controls passed. A unit test in
+  `client_config.rs` reads the shipped template as an application does and has the client build a producer from
+  it.
+- **Measured again, with the shipped template.** The same broker and method as Increment 242, records a second:
+
+  | Sender | `linger.ms: 5` | `linger.ms: 0` |
+  |---|---|---|
+  | One request at a time | 135 | 6,358 |
+  | 8 requests in flight | 1,084 | 19,248 |
+  | 64 requests in flight | 8,680 | 98,710 |
+  | 500 requests in flight | 46,895 | 85,876 |
+  | A burst of events with a reply address | 56,991 | 57,147 |
+
+  The sample's windows: 9,115, 39,998 and 56,394 with the default for 64, 500 and 2,000, and 57,625, 67,232 and
+  70,044 with `0`. `linger.ms: 1`, one at a time, 502; `linger.ms: 20`, a burst, 56,795. Against the producer
+  of Increment 242, which was not idempotent, the default `linger.ms` costs less than a tenth. With `0` the two
+  differ by a factor of five where the senders wait for their answers: the idempotent producer keeps at most
+  five requests in flight to a broker, and what arrives meanwhile leaves together.
+- **What that did to the guide.** Its table is the shipped template's. The page no longer has the Java page's
+  exception for `linger.ms`: the shipped `0` is the recommended value, since every sender that is paced waits
+  for its answers, and `5` is for a producer that is not idempotent and has many requests in flight. The
+  shutdown section's sentence on the flush names the shipped value. The subsection of
+  Increment 242 on what idempotence costs became *When the client stops an idempotent producer*: what the
+  callers see, the line in the log, the minute, the environment variable, and two notes - the client's rule on
+  mixing explicit partitions with the partitioner's, and `new` against `replaceable`.
+- **Also touched.** The differences table (the producer's settings, and a row for a producer that can no longer
+  keep its promise); two claims in the registry, on the replacement and on the interval; CHANGELOG Unreleased,
+  `Changed` item 3, and the wording of `Documentation` item 3.
+- **Not in this increment.** A record that was in the client's queue when the producer stopped is answered
+  with an error and not sent again through the new producer. `kafka.health` does not report a producer that is
+  stopped and not yet replaced.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
+`cargo test --workspace --locked --offline` (171 suites, 877 tests passed, none failed, 11 ignored), on the
+local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`. The benchmark and the
+experiments were scratch tests, removed after their runs.

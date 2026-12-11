@@ -813,6 +813,26 @@
       "quote": "its worker takes the next event, and the caller is answered when the future ends",
       "test": "crates/platform-core::answer_later::the_worker_takes_its_next_event_while_an_answer_is_pending",
       "since": "4.12.33+"
+    },
+    {
+      "id": "kafka-stopped-producer-is-replaced",
+      "claim": "When the Kafka client stops an idempotent producer with a fatal error, the publish that finds it stopped builds a new producer from the template, puts it in its place and is sent through it.",
+      "pages": [
+        "docs/guides/minimalist-kafka.md"
+      ],
+      "quote": "The publish that finds the producer stopped builds a new one from the producer template, puts it in its place and is sent through it",
+      "test": "crates/minimalist-kafka::producer_recovery::a_stopped_producer_is_replaced_and_the_next_record_is_published",
+      "since": "4.12.33+"
+    },
+    {
+      "id": "kafka-replacement-waits-for-the-interval",
+      "claim": "A producer that stops again within a minute of having been put in place is not replaced until the minute has passed; its callers are answered with the error.",
+      "pages": [
+        "docs/guides/minimalist-kafka.md"
+      ],
+      "quote": "A producer that stops again within a minute of having been put in place is not replaced until the minute has passed",
+      "test": "crates/minimalist-kafka::producer_recovery::a_producer_that_stops_again_at_once_waits_for_the_interval",
+      "since": "4.12.33+"
     }
   ]
 }

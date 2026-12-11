@@ -84,10 +84,12 @@ impl EntryPoint for KafkaAutoStart {
             producer_codec,
         )?;
         if producer_enabled {
-            let producer: FutureProducer = client_config::producer_client_config()?
-                .create()
-                .map_err(|e| AppError::new(500, format!("Unable to build Kafka producer - {e}")))?;
-            runtime::set_publisher(Arc::new(KafkaRequestPublisher::new(producer)));
+            // a producer that the client stops with a fatal error is replaced by
+            // one built the same way (an idempotent producer can stop)
+            runtime::set_publisher(Arc::new(KafkaRequestPublisher::replaceable(
+                build_producer()?,
+                Box::new(build_producer),
+            )));
             // released on Ctrl-C/SIGTERM: a bounded flush delivers what callers
             // enqueued, then the handle is forgotten. Registered here, before the
             // flow adapter registers its consumer stop, so - hooks running newest
@@ -115,6 +117,14 @@ impl EntryPoint for KafkaAutoStart {
         }
         Ok(())
     }
+}
+
+/// The shared producer, from the producer template. Called at start, and
+/// again when the publisher replaces a producer that the client has stopped.
+fn build_producer() -> Result<FutureProducer, AppError> {
+    client_config::producer_client_config()?
+        .create()
+        .map_err(|e| AppError::new(500, format!("Unable to build Kafka producer - {e}")))
 }
 
 /// Start one consumer per validated binding (the Java `KafkaFlowAdapter`

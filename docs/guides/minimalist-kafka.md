@@ -526,7 +526,7 @@ broker's own log shows the member leaving instead of being fenced. After the con
 is **flushed** — every record already accepted by `simple.kafka.notification` or a dead-letter write is
 delivered before the process exits — and then forgotten, so a late caller is told the producer is not
 started; the log line is `Kafka producer flushed and closed`. The flush waits through the client's linger
-(`linger.ms`, 5 ms by default) for the acknowledgements and is bounded by the same ten seconds:
+(`linger.ms`, none in the shipped template) for the acknowledgements and is bounded by the same ten seconds:
 a stopping pod must not wait on a dead broker past its termination grace, so when the broker cannot take
 the records in time the log names how many were left undelivered (`Kafka producer flush incomplete after
 10 s - N message(s) undelivered`). The Java engine shuts down in the same order and bounds its producer
@@ -662,83 +662,107 @@ the table of the next section.
 
 The producer's settings are lines of the producer template (`kafka-producer.yml`, see [client
 configuration](#client-config)), which the publisher shares with the dead-letter writer. The shipped template sets
-`acks: all` and leaves every other setting of this section at the Kafka client's own default (librdkafka 2.12).
-**The defaults are the recommended values**, with one exception for `linger.ms`, and with `enable.idempotence`
-to decide where the Java client's default differs. To change a setting, add its line to a producer template of
-your own and point `kafka.producer.properties` at it - a file that your deployment renders, or another location
-on the classpath. A value may come from the environment:
+`acks: all`, `enable.idempotence: true` and `linger.ms: 0`, and leaves every other setting of this section at
+the Kafka client's own default (librdkafka 2.12). **The shipped values and the defaults are the recommended
+values.** To change a setting, add its line to a producer template of your own and point
+`kafka.producer.properties` at it - a file that your deployment renders, or another location on the classpath. A
+value may come from the environment, as two of the shipped lines do:
 
 ```yaml
-acks: '${KAFKA_ACKS:all}'
-linger.ms: '${KAFKA_LINGER_MS:5}'
+enable.idempotence: '${KAFKA_ENABLE_IDEMPOTENCE:true}'
+linger.ms: '${KAFKA_LINGER_MS:0}'
 ```
 
 | Setting | Default | What it decides on this path | Recommended |
 |---|---|---|---|
 | `acks` | `all` | When the broker acknowledges a record, which is when the caller is answered: `all` when the in-sync replicas have the record, `1` when the partition's leader has written it, `0` without waiting. | Keep `all`. With `1` or `0` an acknowledged record can be lost when a broker fails. |
-| `enable.idempotence` | `false` | Whether a request that the client sends again can write a record twice, or out of order within a partition. With `true` it cannot; the client then needs `acks: all` and keeps at most five requests in flight to a broker. | Decide with [what it costs](#idempotence-cost) below: `true` is the Java client's default, and on this client one kind of broker error then stops the producer. |
-| `linger.ms` | `5` | How long the client waits for more records before it sends a batch. A sender that waits for each answer pays this wait for every record that it sends alone. | Keep `5` where records are published in bulk or by many callers at once. Set `0` where they are published one at a time and awaited: a pipeline of an inbound binding, or a request that publishes one record and then answers. |
+| `enable.idempotence` | `true` in the shipped template, from `${KAFKA_ENABLE_IDEMPOTENCE:true}`; the client's own default is `false` | Whether a request that the client sends again can write a record twice, or out of order within a partition. With `true` it cannot; the client then needs `acks: all` and keeps at most five requests in flight to a broker. It is what the Java client does by default. | Keep `true`. The client stops an idempotent producer that can no longer keep that promise, and the library [replaces it](#producer-replaced). Set `KAFKA_ENABLE_IDEMPOTENCE=false` for a cluster that does not allow idempotent producers, and `KAFKA_LINGER_MS=5` with it where many requests are in flight. |
+| `linger.ms` | `0` in the shipped template, from `${KAFKA_LINGER_MS:0}`; the client's own default is `5` | How long the client waits for more records before it sends a batch. A sender that waits for its answers pays this wait in every round. | Keep `0` with an idempotent producer: a flow, a pipeline of an inbound binding, a request that publishes and then answers and a window of requests all wait for their answers, and for a sender that does not wait `0` and `5` measured the same. Set `5` for a producer that is not idempotent and has many requests in flight. |
 | `batch.size`, `batch.num.messages` | `1000000`, `10000` | The largest batch, in bytes and in records. | Keep. |
 | `queue.buffering.max.messages`, `queue.buffering.max.kbytes` | `100000`, `1048576` (1 GB) | The bound on the records in flight: what the client holds until the broker has answered for it, whichever of the two is reached first. When the queue is full a worker asks again for room every 100 ms, for ten seconds at most, and the call then fails. | Keep the count. Lower the size where the process may not hold 1 GB of records. |
 | `message.timeout.ms` | `300000` | The latest moment at which a caller is answered with a failed delivery. A flow whose `ttl` is shorter ends by its own timeout first. `delivery.timeout.ms` is the same setting under the Java client's name. | Keep. |
 
 > *Rust port:* the keys and the defaults are librdkafka's, not the Java client's. `batch.size` is 16384 there and
-> `delivery.timeout.ms` 120000, and the Java client is idempotent by default. Two of its settings are no settings
+> `delivery.timeout.ms` 120000, and the Java client is idempotent by default, where this client is idempotent
+> because the shipped template says so: a template of your own that leaves the line out is not. Two of the Java
+> client's settings are no settings
 > of this client: `buffer.memory` and `max.block.ms`. They are not among the Java-only keys that the library drops
 > with a log line ([client configuration](#client-config)): the client refuses a key that it does not know, and
 > the library's start then fails with `Unable to build Kafka producer`. Their counterparts are the two
 > `queue.buffering.max.*` settings and the ten seconds of the table, a constant of the library.
 
-Measured on a development machine against one broker - records of 1 KB, six partitions, `acks: all`, five
-workers, two or three runs each - in records a second. Take the figures as the shape of the trade-off, not as
-the rate of your cluster:
+Measured on a development machine against one broker - records of 1 KB, six partitions, the shipped template
+(`acks: all`, `enable.idempotence: true`), five workers, two or three runs each - in records a second. Take the
+figures as the shape of the trade-off, not as the rate of your cluster:
 
-| Sender | `linger.ms: 5` | `linger.ms: 0` |
+| Sender | `linger.ms: 5`, the client's default | `linger.ms: 0`, as shipped |
 |---|---|---|
-| One request at a time, each answer awaited | 146 | 6,408 |
-| 8 requests in flight, each answer awaited | 1,164 | 16,710 |
-| 64 requests in flight, each answer awaited | 9,424 | 16,920 |
-| 500 requests in flight, each answer awaited | 47,698 | 18,675 |
-| A burst of events with a reply address, none awaited before the next is sent | 57,398 | 56,859 |
+| One request at a time, each answer awaited | 135 | 6,358 |
+| 8 requests in flight, each answer awaited | 1,084 | 19,248 |
+| 64 requests in flight, each answer awaited | 8,680 | 98,710 |
+| 500 requests in flight, each answer awaited | 46,895 | 85,876 |
+| A burst of events with a reply address, none awaited before the next is sent | 56,991 | 57,147 |
 
 The rows "in flight" are that many senders, each waiting for its own answer before its next request. The sample
-of the section above sends a window and waits for the whole of it, which is a little slower because every window
-waits for its slowest record: with the default it measured 9,151 with windows of 64, 39,241 with 500 and 59,405
-with 2,000.
+of the section above sends a window and waits for the whole of it, so every window waits for its slowest record:
+it measured 57,625 with windows of 64, 67,232 with 500 and 70,044 with 2,000 as shipped, and 9,115, 39,998 and
+56,394 with `5`.
 
-With the default, a record that is sent alone waits out the 5 ms before it leaves, so a sender of one record at a
-time publishes about 145 records a second whatever the broker can take; with `0` it is limited by the round trip
-alone, and `1` measured 501. With many records in flight the default is the faster one, because the wait fills the
-batches: with `0`, 500 requests in flight published little more than 64 did. A longer wait bought nothing here:
-the burst measured 57,110 with `linger.ms: 20`.
+With `5`, a record waits out the 5 ms before it leaves, in every round: a sender of one record at a time
+publishes about 135 records a second whatever the broker can take, and 64 senders about 8,700. With `0` a round
+is the round trip alone, and `1` measured 502 for one record at a time. The wait is not what fills the batches
+of an idempotent producer. The client keeps at most five requests in flight to a broker, so the records that
+arrive while those are out leave together in the next request, and `0` was the faster setting for every sender
+that waits for its answers. For a burst the two were the same, and a longer wait bought nothing: 56,795 with
+`linger.ms: 20`.
 
-`enable.idempotence: true` measured the same for a burst (56,683) and for one request at a time (141), and about
-a twelfth less with 64 requests in flight (8,664). Its price is not a rate; see [below](#idempotence-cost). The
-Java client's `batch.size`, 16384, measured the same as the
-default for a burst (58,905), so a template that carries it needs no change. A client queue of 1,000 records
-slowed the burst to 11,436 records a second without failing a call: the workers waited for room, and the events
-waited in the route's queue.
+A producer that is not idempotent has no such limit, and with `0` it showed the Java client's picture instead:
+64 requests in flight published 16,920 and 500 published 18,675, against 9,424 and 47,698 with `5`. Its
+other figures with `5` were within a tenth of the table's (146, 1,164 and 57,398 for one request at a
+time, 8 in flight and a burst). The Java client's `batch.size`, 16384, measured the same as the default for a
+burst, so a template that carries it needs no change. A client queue of 1,000 records slowed the burst to a
+fifth without failing a call: the workers waited for room, and the events waited in the route's queue.
 
-`acks` cannot be measured against one broker, which has no replica to wait for: 64 requests in flight measured
-9,423 with `acks: 1` and 9,424 with `all`. On a cluster, `acks: all` adds the time the in-sync replicas take.
+`acks` cannot be measured against one broker, which has no replica to wait for: with a producer that is not
+idempotent, since an idempotent one needs `all`, 64 requests in flight measured 9,423 with `acks: 1` and 9,424
+with `all`. On a cluster, `acks: all` adds the time the in-sync replicas take.
 
-#### What `enable.idempotence: true` costs {#idempotence-cost}
+#### When the client stops an idempotent producer {#producer-replaced}
 
-With `true`, a request that the client sends again cannot write a record twice or out of order. To keep that
-promise the client stops when it can no longer keep it. When the broker answers the request that the client
-expected to be acknowledged next with `OUT_OF_ORDER_SEQUENCE_NUMBER`, the client and the broker disagree on
-what was written, and the client raises a **fatal error**: that record fails, and every later publish fails
-too, at once, with a 500 whose text ends in `Fatal (Local: Fatal error)`, until the application is restarted.
-`kafka.health` does not show it, because it probes the cluster with a client of its own.
+With `enable.idempotence: true`, a request that the client sends again cannot write a record twice or out of
+order. To keep that promise the client stops when it can no longer keep it. When the broker answers the request
+that the client expected to be acknowledged next with `OUT_OF_ORDER_SEQUENCE_NUMBER`, the two disagree on what
+was written, and the client raises a **fatal error**: that record fails, and the client refuses every later
+record.
 
-With the default, `false`, the same answer fails that one record and the next record is published. The Java
-client is idempotent by default and does not stop either: as this client's own documentation describes it, it
-fails the batch, takes a new producer id and continues. So `true` on this engine is not what a Java application
-has: it trades duplicates and reordering on a retry for a producer that can stop.
+The library then replaces the producer. The publish that finds the producer stopped builds a new one from the
+producer template, puts it in its place and is sent through it, so the callers see this:
 
-Seen on the client's mock cluster, with the error injected into one produce request. The other answers of this
-kind did not stop the producer: an unknown producer id with nothing else in flight and a duplicate sequence
-number were both delivered, a retriable error was retried, and a permanent error failed its own record only.
+- The record that met the error fails: a 500 that names the error. So does a record that was still in the
+  client's queue at that moment (`PurgeQueue`). Each caller is answered, and a flow's exception handler, or the
+  retry of an [inbound binding](#reliability), takes it from there.
+- A record that was in flight is waited for, for 30 seconds at most, and answered as usual.
+- The next record, and every one after it, is published through the new producer, under a new producer id.
+- The log has one line at error level, `Kafka producer stopped by a fatal error (...) - replaced by a new one`,
+  with the client's reason.
+
+That is what the Java client does itself: it fails the batch, takes a new producer id and continues.
+
+A producer that stops again within a minute of having been put in place is not replaced until the minute has
+passed, and its callers are answered with a 500 that ends in `Fatal (Local: Fatal error)` and the name of the
+fatal error. The case is a cluster that does not allow idempotent producers: it refuses the producer its id
+(`ClusterAuthorizationFailed`), the client stops the producer at the first record, and a new producer would be
+stopped the same way. Without the minute, every publish would build a client. Set `KAFKA_ENABLE_IDEMPOTENCE=false`
+for such a cluster.
+
+With `enable.idempotence: false` the client does not stop: the same answer of the broker fails that one record
+and the next is published, and a request that is sent again can write a record twice or out of order.
+
+Two notes. A record with an explicit `partition` header and one that the partitioner places are queued apart
+until the topic's partition count is known, so at the start of a topic their order relative to each other is not
+kept (the client's own rule for an idempotent producer). And an application that builds its own publisher keeps
+a stopped producer with `KafkaRequestPublisher::new`; `KafkaRequestPublisher::replaceable` takes the way to build
+the next one.
 
 ### Partitioning strategies {#partitioning}
 
@@ -1127,7 +1151,8 @@ spec (`draft-design-specs/minimalist-kafka-port.md`, §7):
 | `topic-pattern` | `subscribe(Pattern)` | the anchored `^(<pattern>)$` handed to the client's regex subscription; a new matching topic joins at the next metadata refresh |
 | Threading | Kafka-driving functions on kernel threads; Confluent serdes owner-confined | native client threads + async tasks; one shared, thread-safe codec |
 | [Answer on delivery](#answer-on-delivery) | the notification function is an event interceptor that answers from the client's delivery callback | the function hands its answer to its worker as a future (`PostOffice::answer_later`); the caller receives the same answer |
-| [Producer settings](#producer-tuning) | the Java client's keys and defaults: idempotent, `batch.size` 16384, `delivery.timeout.ms` 120000 | librdkafka's: `enable.idempotence` is `false` unless the template sets it, `batch.size` 1000000, `message.timeout.ms` 300000; `buffer.memory` and `max.block.ms` are refused when the producer is built |
+| [Producer settings](#producer-tuning) | the Java client's keys and defaults: idempotent, `batch.size` 16384, `delivery.timeout.ms` 120000 | librdkafka's: idempotent because the shipped template sets `enable.idempotence: true`, and without a wait because it sets `linger.ms: 0`; `batch.size` 1000000, `message.timeout.ms` 300000; `buffer.memory` and `max.block.ms` are refused when the producer is built |
+| [A producer that can no longer keep its promise](#producer-replaced) | the client takes a new producer id itself and continues | the client stops the producer with a fatal error, and the library replaces it at the next publish |
 | Records in flight | bounded by `buffer.memory`; a worker waits for room up to `max.block.ms` | bounded by `queue.buffering.max.messages` and `queue.buffering.max.kbytes`; a worker asks again for room for ten seconds at most |
 | Headless app | the JVM stays up on non-daemon consumer threads | the adapter declares that it keeps the process running; `SIGTERM`/Ctrl-C stop the consumers gracefully ([shutdown](#shutdown)) |
 | Shutdown | closes every consumer, then closes the producer within the same 10 s grace, logging how many records were left undelivered | stops every consumer (each leaves its group on close), then flushes the producer within the 10 s grace and forgets it; records the grace could not deliver are counted in the log |
