@@ -1036,7 +1036,7 @@ pub async fn get_graph_openapi(event: EventEnvelope) -> Result<EventEnvelope, Ap
         .set_header("Content-Type", "application/yaml; charset=utf-8")
         .set_header(
             "Content-Disposition",
-            &format!("attachment; filename=\"{id}.yaml\""),
+            &format!("attachment; filename=\"{}.yaml\"", file_name_of(&id)),
         )
         .set_raw_body(Value::from(yaml.as_str())))
 }
@@ -1068,6 +1068,34 @@ fn server_url(event: &EventEnvelope) -> Option<String> {
     Some(format!("{scheme}://{}", host.trim()))
 }
 
+/// The file name that a document is offered under: the graph's name by the rule for a graph id.
+/// Letters, digits, `_` and `-` are kept and every other run of characters becomes one hyphen. A
+/// deployed graph's id is unchanged. A draft's name is free text that a member of the session
+/// typed, so it cannot end the header's quoted file name early, choose the file's extension or
+/// carry a path. Java parity: `GetGraphOpenApi.fileNameOf`.
+fn file_name_of(name: &str) -> String {
+    let mut kept = String::with_capacity(name.len());
+    let mut in_run = false;
+    for c in name.trim().chars() {
+        if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+            kept.push(c);
+            in_run = false;
+        } else if !in_run {
+            kept.push('-');
+            in_run = true;
+        }
+    }
+    let trimmed = kept.trim_matches('-');
+    if trimmed.is_empty() {
+        DRAFT.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// The name of a draft without one, and of a draft whose name holds nothing the rule keeps.
+const DRAFT: &str = "draft";
+
 /// A draft is named after its root node's name, as the download and the export are; else "draft".
 fn draft_name(model: &serde_json::Value) -> String {
     model
@@ -1084,7 +1112,7 @@ fn draft_name(model: &serde_json::Value) -> String {
         .map(str::trim)
         .filter(|n| !n.is_empty())
         .map(str::to_string)
-        .unwrap_or_else(|| "draft".to_string())
+        .unwrap_or_else(|| DRAFT.to_string())
 }
 
 /// Java `DescribeGraph` (`show.graph.model`): read a draft graph from the

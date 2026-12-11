@@ -540,6 +540,16 @@
       "since": "4.12.21+"
     },
     {
+      "id": "graph-openapi-draft-file-name",
+      "claim": "GET /api/openapi/session/{sessionId} names its YAML attachment by the rule for a graph id: the letters, digits, hyphen and underscore of the draft's root node name are kept, every other run of characters becomes one hyphen, and a name that keeps nothing is named draft; the document's title keeps the name as it was typed.",
+      "pages": [
+        "docs/guides/knowledge-graph/graph-contract.md"
+      ],
+      "quote": "A draft's attachment is named by the rule for a graph id",
+      "test": "crates/knowledge-graph::graph_runtime::openapi_draft_file_name_follows_the_graph_id_rule",
+      "since": "4.12.34+"
+    },
+    {
       "id": "graph-contract-declaration-wins",
       "claim": "The graph contract (contract.rs) merges the declared schema over the surface discovered in the model (the path scan, direct evidence, one hop through a typed variable or an extension target's declared output): the declaration wins, a discovered path the declaration lacks is appended untyped and flagged, and a declared path the model never references is kept and flagged; the shared fixture graph-contract-vectors.json pins the contract view, the document and the describe lines in both engines.",
       "pages": [

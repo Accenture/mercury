@@ -13,7 +13,22 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 ---
 ## Unreleased
 
-Nothing yet. Each change merged to `main` after v4.12.33 is listed here; it moves under its release heading when the version is cut.
+Each change merged to `main` after v4.12.33 is listed here; it moves under its release heading when the version is cut.
+
+### Security
+
+1. **A draft's OpenAPI document is saved under a file name that follows the rule for a graph id (Increment 244;
+   the twin of mercury-composable #735).** For a session's draft, `GET /api/openapi/session/{sessionId}` wrote
+   the root node's `name` into the `Content-Disposition` header as it was typed, and the Playground's Schema
+   panel saved the document under whatever the header held up to a `"` or `;`. A member of a session could
+   therefore choose the name and the extension of the file that another member saved: a draft named
+   `notes.html";` was offered as `notes.html`. The engine now writes the name by the rule for a graph id -
+   letters, digits, `-` and `_` are kept and every other run of characters becomes one hyphen - and the panel,
+   in the bundle deployed with this change, applies the same rule to the header's name and writes the `.yaml`
+   extension itself. A deployed graph's document is unchanged: its id already follows the rule. This is a
+   dev-mode route. **Upgrade note:** a draft whose name holds a space or another character outside the rule is
+   saved under a different file name than before - `My Draft` as `My-Draft.yaml` - and the document's title
+   keeps the name as it was typed.
 
 ---
 ## Version 4.12.33, 12/10/2026
