@@ -45,7 +45,7 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    texts, 6 structured messages and 15 refused rule files, byte for byte the same in the Java engine's module. See
    [Log Masking](docs/guides/log-masking.md). **Upgrade note:** none - nothing is masked until an application calls
    `install()`, and `logging::init()` behaves as it did.
-3. **`PostOffice::answer_later` hands a function's answer to its worker as a future (Increment 241).** A worker runs
+3. **`PostOffice::answer_later` hands a function's answer to its worker as a future (Increment 241, ADR-0020).** A worker runs
    one function at a time and answers the caller when the function returns, so a function that waits for something
    outside the engine - a broker's acknowledgement - held its worker for the wait. Such a function now hands the rest
    of its work to its worker as a future and returns: the worker gives the future a task of its own and takes its next
@@ -57,7 +57,8 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    future comes back as the `Err` value where no worker can take it - outside a function's call, and for a second
    future in one call. What is pending is then bounded by the function and no longer by its workers. The Java engine
    has no such call: there a function of this kind is an event interceptor that answers from a callback.
-   `simple.kafka.notification` uses it (Changed 2). See `answer_later` in the API overview. **Upgrade note:** none.
+   `simple.kafka.notification` uses it (Changed 2). See `answer_later` in the API overview; the decision is ADR-0020,
+   which amends ADR-0019. **Upgrade note:** none.
 
 ### Changed
 

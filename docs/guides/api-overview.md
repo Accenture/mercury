@@ -337,7 +337,7 @@ match po.answer_later(answer) {
 
 *Rust port:* the Java engine has no such call. There a function of this kind is an event interceptor
 that answers its caller from a callback and stamps the answer itself (`simple.kafka.notification`,
-`async.http.request`).
+`async.http.request`). The decision is ADR-0020 in this repository's ADR ledger.
 
 ## Deterministic packaging: `canonical_packager`
 

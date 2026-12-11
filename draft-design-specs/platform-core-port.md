@@ -254,6 +254,11 @@ dispatch, on tokio's own channels:
 - **Workers pull.** Each worker has its own capacity-1 `mpsc` channel from the manager. It
   announces `Ready`, takes one event, runs the function, delivers the reply when the event names
   a `reply_to`, and announces again - at most one event in flight per worker.
+- **An answer handed over (ADR-0020).** A function that waits for something outside the engine may
+  leave a future for its worker, `PostOffice::answer_later`. The worker gives the future a task of
+  its own and announces `Ready` when the function returns; the reply is delivered when the future
+  ends, by the code that concludes every call. `simple.kafka.notification` answers on delivery
+  this way.
 - **The manager dispatches.** It hands each event to the next ready worker, first ready first
   served, so an event reaches exactly one worker (point-to-point). With no worker free it buffers
   through the route's `ElasticQueue` and drains one event per ready signal until the queue is

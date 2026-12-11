@@ -6919,10 +6919,16 @@ word after the question whether this engine needs the same treatment.
   this engine's mechanism; the shared-codec note with the worker figures; two rows of the differences table;
   `answer_later` in the API overview; `exec_time` in the observability guide. Two claims in the registry.
   CHANGELOG Unreleased, `Added` item 3 and `Changed` item 2.
+- **The decision: ADR-0020.** Written on the maintainer's word, as the second commit of the pull request: a
+  function may hand its answer to its worker as a future. It amends ADR-0019, whose abstract says that a worker
+  delivers the reply before it announces that it is ready; ADR-0019 is marked as amended and stands otherwise.
+  The entry holds the alternative that was measured and why the engine call was chosen, and declares what it
+  does not decide: the HTTP client stays on its 500 workers, and what a release of the route or a shutdown
+  does with a pending answer has no test. The design spec's description of the dispatch
+  (`draft-design-specs/platform-core-port.md`, *Current design*) and the API overview name the entry.
 - **Not in this increment.** The Java guide's *Bulk publishing and flow control* and *Tuning the producer*
   (mercury-composable #728): the settings and their defaults are librdkafka's here, and need figures of their
-  own. ADR-0019 states that a worker delivers the reply before it announces that it is ready; whether
-  `answer_later` is recorded as a decision of its own is the maintainer's to say.
+  own.
 
 Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
 `cargo test --workspace --locked --offline` (170 suites, 870 tests passed, none failed, 11 ignored), on the
