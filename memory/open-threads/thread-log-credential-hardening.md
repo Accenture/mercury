@@ -8,4 +8,4 @@
   **Lesson:** a clean run proves nothing until the same run has shown the value on the version that had it.
   - origin: 2026-12-01-025328
   → serves: vision-mercury
-  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-06 | uses: 11 | tier: active | origin: 2026-12-01-025328 -->
+  <!-- id: log-credential-hardening | created: 2026-12-01 | last_used: 2026-12-06 | uses: 11 | tier: archive-candidate | origin: 2026-12-01-025328 -->
