@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { archive_facts } from "./archive-fact.mjs";
+import { archive_facts, with_adr } from "./archive-fact.mjs";
 
 const CONT = `# Continuity
 
@@ -264,4 +264,17 @@ test("no ledger adds nothing", () => {
     assert.ok(!msg.includes("ADR handover"));
     assert.ok(!indexLine(root, "wrapped-decision").includes("ADR-"));
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("ADR number is compared as text", () => {
+  // v4.42.6: the number read from the ledger is matched as text against a fixed pattern —
+  // it is never compiled into a regular expression (a field static-analysis finding).
+  assert.equal(with_adr("a note", undefined), "a note");
+  assert.equal(with_adr("a note", "ADR-0003"), "a note (ADR-0003)");
+  assert.equal(with_adr("kept (ADR-0003)", "ADR-0003"), "kept (ADR-0003)");                      // named: not doubled
+  assert.equal(with_adr("see ADR-00031, ADR-003", "ADR-0003"), "see ADR-00031, ADR-003 (ADR-0003)"); // other numbers
+  assert.equal(with_adr("xADR-0003", "ADR-0003"), "xADR-0003 (ADR-0003)");                       // not a whole token
+  assert.equal(with_adr("決定ADR-0003", "ADR-0003"), "決定ADR-0003");                              // ASCII boundary, as in python
+  assert.equal(with_adr("a note (", "ADR-1("), "a note ( (ADR-1()");                             // text, not a pattern
+  assert.equal(with_adr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!", "(a+)+$"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa! ((a+)+$)");
 });

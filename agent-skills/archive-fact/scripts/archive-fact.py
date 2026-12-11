@@ -106,8 +106,10 @@ def adr_links(root):
 
 
 def with_adr(note, adr):
-    """The INDEX one-liner, guaranteed to carry the number of the ADR that formalizes the fact."""
-    if not adr or re.search(r"\b" + re.escape(adr) + r"\b", note):
+    """The INDEX one-liner, guaranteed to carry the number of the ADR that formalizes the fact.
+    `adr` comes from the ledger file, so it is compared as text with the ADR numbers the note
+    already names: the pattern is fixed, and nothing read from a file is compiled into one (v4.42.6)."""
+    if not adr or adr in re.findall(r"\bADR-\d+\b", note, re.ASCII):
         return note
     return f"{note} ({adr})"
 
