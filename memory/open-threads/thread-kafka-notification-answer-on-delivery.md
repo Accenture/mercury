@@ -31,13 +31,28 @@
     maintainer's word ("Yes, update it").
   - **The guide's twin of mercury-composable #728 (Increment 242, 2026-12-11).** On the maintainer's word
     ("Yes, start it"): *Bulk publishing and flow control* and *Tuning the producer* in the guide, with this
-    client's keys, defaults and figures. One commit on the local branch
-    `docs/kafka-bulk-publishing-and-producer-tuning`, written on top of #454's head and rebased onto `main`
-    after the merge. NOT pushed: the push and the pull request wait for the maintainer's word. Log:
-    2026-12-11-021031.
-  - **Open, the maintainer's to decide.** Whether the shipped `kafka-producer.yml` sets
-    `enable.idempotence: true`: the Java client is idempotent by default and this client is not. The guide
-    states the difference; the template is unchanged.
+    client's keys, defaults and figures. One commit, `c7564a6f`, pushed and opened as mercury #455 on the
+    maintainer's word ("Yes, open it"); MERGED 2026-12-11 (merge `e19af8b3`). Log: 2026-12-11-021031.
+  - **The shipped producer template and `enable.idempotence` (2026-12-11).** To the question whether the
+    template sets `true`, as a change of its own, the maintainer answered "Yes, build it". An experiment on
+    the client's mock cluster, done first as promised, argued against a bare flip: with `true`, an
+    `OUT_OF_ORDER_SEQUENCE_NUMBER` for the request expected next raises the client's fatal error and every
+    later publish fails until a restart, with `kafka.health` still up; with `false` that record fails and
+    the next is published; the Java producer resets its producer id and continues. NOT built. The guide on
+    the local docs branch states the cost. Log: 2026-12-11-022434.
+  - **Built with recovery (Increment 243, 2026-12-11).** The two ways were put to the maintainer: "Yes, with
+    recovery". The template sets `enable.idempotence` (`KAFKA_ENABLE_IDEMPOTENCE`, default `true`), and the
+    publisher that the library builds replaces a producer that the client has stopped
+    (`KafkaRequestPublisher::replaceable`), not more often than once a minute. Six cases on the mock cluster,
+    two of them controls. One commit on the local branch `feat/kafka-producer-idempotent-by-default`, on top
+    of #455's head. NOT pushed. Log: 2026-12-11-024712.
+  - **The template sends without a wait (2026-12-11).** Measured with the shipped, idempotent template,
+    `linger.ms: 0` is the faster setting for every sender that waits for its answers (64 in flight: 98,710
+    records a second against 8,680) and the same for a burst. The maintainer: "agree to set linger.ms=0 in
+    the template". Built into the same commit of the feature branch (`013deaa8`), with
+    `KAFKA_LINGER_MS` for an installation that switches idempotence off.
+  - **Open.** The feature branch is local, on top of #455's head: it needs a rebase onto `main`, and its
+    push and pull request wait for the maintainer's word.
   - origin: 2026-12-11-014042
   → serves: vision-mercury
   <!-- id: kafka-notification-answer-on-delivery | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-014042 -->

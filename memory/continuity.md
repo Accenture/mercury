@@ -435,7 +435,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-11 | uses: 10 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-11 | uses: 12 | tier: active | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -453,7 +453,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-11 | uses: 15 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-11 | uses: 17 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -469,7 +469,7 @@ layers shipped; the two above have held through every re-verify.)*
   does it" is a reason only where a Java guide or a shipped file states the behaviour. The reader departs from the
   core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
   text.
-  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-12-06 | uses: 2 | tier: active | origin: 2026-11-30-065731 -->
+  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-12-06 | uses: 2 | tier: archive-candidate | origin: 2026-11-30-065731 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
@@ -499,7 +499,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-11 | uses: 5 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-11 | uses: 6 | tier: active | origin: 2026-12-02-223744 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
