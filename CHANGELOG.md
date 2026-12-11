@@ -13,7 +13,46 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 ---
 ## Unreleased
 
-Each change merged to `main` after v4.12.32 is listed here; it moves under its release heading when the version is cut.
+Nothing yet. Each change merged to `main` after v4.12.33 is listed here; it moves under its release heading when the version is cut.
+
+---
+## Version 4.12.33, 12/10/2026
+
+The lock-step twin of Java 4.12.33, in three themes. **Credentials and personal data in the application log
+(ADR-0040 in the Java repository's ledger, raised as RFC-0019):** the engine masks what its own lines write, as a
+best effort, by the rules that the Java engine and the two language packs share. The trace path of an inbound
+request holds no query string (Security 2); a URL written to a log line or a trace annotation passes through
+`util::mask_url` (Added 1, Security 3); the API fetcher's header logs mask four credential headers (Security 4); a
+refusal names the key and not the value, and three lines write no payload (Security 5 and 6); the trace record is
+written whatever the log level says (Changed 1); the new crate `mercury-log-masking` is an elective filter for an
+application's own lines, on a public `PlatformLogger` (Added 2); and the observability guide says what the log
+holds, what the engine masks and what it leaves as it is (Documentation 1 and 2). **Publishing to Kafka:**
+`simple.kafka.notification` answers on delivery and holds no worker for a broker's acknowledgement, through
+`PostOffice::answer_later` (Changed 2, Added 3); the shipped producer template asks for an idempotent producer that
+sends without a wait, and the library replaces a producer that the Kafka client has stopped (Changed 3); and the
+`minimalist-kafka` guide says how a bulk sender is paced and how the producer is tuned (Documentation 3). **The
+HTTP client's trace:** the answer of `async.http.request` carries the client's annotations and says how long the
+call took (Fixed 1 and 2). Two lockfile bumps: `pin-project-lite` 0.2.19 and `serde_json` 1.0.157 (Security 1 and
+7). Three parts of the Java release have no counterpart here: the dispatch mailbox that no longer holds the event
+loop - in this engine a full mailbox makes the sender await - the live invocation observers, and a SonarQube round
+on Java code. The workspace publishes fourteen crates from this release on: `mercury-log-masking` is the new one,
+and the getting-started guide counts it (Documentation 4). The Python and Node.js language packs release 4.12.33
+too, from 4.12.31, with their half of ADR-0040.
+
+**Upgrade notes - ACTION:** an Event-over-HTTP target, or a `server.url`, that holds a user id and a password is
+refused: take them out of the URL, and send an access token or an API key in the entry's `headers` or in
+`server.header[]` (Security 5). **READ:** an application on the bundled producer template gets an idempotent
+producer that sends without the client's 5 ms wait, and a cluster that refuses the producer its id stops it at the
+first record: set `KAFKA_ENABLE_IDEMPOTENCE=false` there, and `KAFKA_LINGER_MS=5` with it (Changed 3); a sender that
+relied on five records in flight bounds its own requests (Changed 2); a trace path holds no query string, and a URL
+in a line or an annotation holds neither a query string nor a user id, so a dashboard query, an alert or a test
+that matched one is to be read again (Security 2 and 3), as is a log search that matched the reason of
+`Graph traversal aborted:` (Security 6); a graph that read the value of a `Cookie`, `Set-Cookie` or
+`Proxy-Authorization` header from the fetcher's header logs gets `***` (Security 4); an installation that runs at
+`warn` or above gets one record for each function of a traced request (Changed 1); the record of
+`async.http.request` gains `annotations.destination` and `exec_time` (Fixed 1 and 2); Cargo moves `serde_json` in
+an application's lockfile to 1.0.157 or later, and an application that pins an older one lifts the pin (Security
+7). Each entry carries its own note.
 
 ### Added
 
@@ -302,6 +341,9 @@ Each change merged to `main` after v4.12.32 is listed here; it moves under its r
    so a template that carries one stops the library's start, and an idempotent producer of this client can stop
    where the Java client continues (Changed 3 says what the library does about it). **Upgrade note:** none -
    documentation only.
+4. **The getting-started guide counts the fourteen published crates.** *Use from crates.io* said that thirteen
+   library crates publish under `mercury-`prefixed package names. `mercury-log-masking` (Added 2) is the
+   fourteenth, published for the first time with this release. **Upgrade note:** none - documentation only.
 ---
 ## Version 4.12.32, 12/2/2026
 

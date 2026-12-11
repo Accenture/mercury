@@ -13,7 +13,7 @@ categories = ["development-tools::debugging"]
 name = "log_masking"
 
 [dependencies]
-mercury-platform-core = { version = "4.12.32", path = "../../crates/platform-core" }
+mercury-platform-core = { version = "4.12.33", path = "../../crates/platform-core" }
 log = { version = "0.4", features = ["std"] }
 regex = "1"
 serde_json = "1.0.157"
