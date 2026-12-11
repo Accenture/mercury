@@ -748,11 +748,14 @@ class TestScanFilesMode(unittest.TestCase):
 
     def test_scan_files_is_credential_class_only(self):
         secret = self._secret("AGENT_MEMORY_TEST_SCANFILES")
+        # The key is assembled at runtime, as the value is: a repository credential scanner
+        # reports a datasource password key that is followed by a value, whatever the value.
+        key = ".".join(["spring", "datasource", "pass" + "word"])
         with tempfile.TemporaryDirectory() as root:
             props = os.path.join(root, "src", "app.properties")
             os.makedirs(os.path.dirname(props))
             with open(props, "w", encoding="utf-8") as f:
-                f.write(f"spring.datasource.password={secret}\n")
+                f.write(f"{key}={secret}\n")
             pj = os.path.join(root, "package.json")
             with open(pj, "w", encoding="utf-8") as f:
                 f.write('{"author": "Dev One <dev.one@some-client-corp.com>"}\n')
@@ -815,6 +818,33 @@ class TestShippedScriptHygiene(unittest.TestCase):
                 ident = m.group(1).upper()
                 if any(w in ident for w in words):
                     offenders.append(f"{f.name}: {m.group(1)}")
+        self.assertEqual(offenders, [])
+
+    def test_no_database_credential_literal(self):
+        # Field regression (a repository credential scan, 2026-12-11): the scanner reports
+        # the committed shape, whatever the value is. It reported this suite's datasource
+        # password property, whose value was an f-string placeholder, and in a document
+        # elsewhere a database URL with inline credentials. The URL rule reads on from the
+        # scheme to the first colon, across lines, so the second shape is matched over the
+        # whole text. A fixture that needs either shape assembles the key or the URL at
+        # runtime. Neither pattern below contains the shape it finds.
+        shapes = [
+            ("datasource password property", re.compile(
+                r"(?:datasource|jdbc)[\w.\-]*pass(?:word|wd)[ \t]*[=:][ \t]*\S", re.I)),
+            ("database URL with inline credentials", re.compile(
+                r"\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|mariadb|sqlserver|rediss?)"
+                r"://[^:]*:[^@\s]+@", re.I)),
+        ]
+        here = Path(__file__).resolve().parent
+        offenders = []
+        for f in sorted(here.iterdir()):
+            if f.suffix not in (".py", ".mjs"):
+                continue
+            text = f.read_text(encoding="utf-8")
+            for label, rx in shapes:
+                for m in rx.finditer(text):
+                    line = text.count("\n", 0, m.start()) + 1
+                    offenders.append(f"{f.name}:{line}: {label}")
         self.assertEqual(offenders, [])
 
 
