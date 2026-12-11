@@ -315,6 +315,27 @@ layers shipped; the two above have held through every re-verify.)*
   the count that `tests/compiler.rs` pins. Not changed: the asynchronous path and the API fetcher's `x-ttl`.
   <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-02 | uses: 2 | tier: archive-candidate | origin: 2026-12-01-025328 -->
 
+- **A function may hand its answer to its worker as a future: `PostOffice::answer_later` (ADR-0020) (the
+  maintainer, 2026-12-11; Increment 241, #454, merge `16ba5ff2`, MERGED the same day; the twin of
+  mercury-composable #727).** `simple.kafka.notification` awaited the delivery of its record inside its call, and
+  a worker has one call at a time, so its five workers published five records for each round of
+  acknowledgements, for every caller: 702 records a second where the Kafka client reaches some 56,000. It now
+  hands the record to the client (`KafkaRequestPublisher::hand_over`) and the wait for the delivery to its worker
+  as a future. The worker gives the future a task of its own, inside the execution's trace, and announces that it
+  is ready; the call is concluded when the future ends, by the code that concludes every call
+  (`Execution::conclude`), so the answer and the trace record are what they were. It is not the Java shape, an
+  event interceptor that stamps its own answer: here the execution time and the annotations of a reply have no
+  public setter, and the answer stays the worker's to build. ADR-0020 amends ADR-0019, which stands otherwise.
+  **The alternative was measured after the build, and should have been measured first:** the unchanged function
+  with 1,000 workers reached the same rate on a local broker, as the engine's HTTP client runs on 500. Both were
+  put to the maintainer, who chose the engine call. **How to apply:** a function that waits for something outside
+  the engine hands the wait over with `answer_later` and needs a bound of its own on what it leaves pending (the
+  notification's is the client's queue); the reply's setters stay closed to functions; before a port copies a
+  Java shape, check what that shape needs from this engine, and measure the cheap alternative before building a
+  seam; a throughput figure names the caller's shape. Not decided by the ADR: the HTTP client stays on its 500
+  workers, and what a release of the route or a shutdown does with a pending answer has no test.
+  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-014042 -->
+
 ## Conventions
 
 > Established with the first code (increment 1, 2026-07-15); enforced from the first commit.
@@ -403,7 +424,7 @@ layers shipped; the two above have held through every re-verify.)*
   packages compiled into it (MIT, ISC, BSD 3-Clause), written by the webapp build (Vite's `build.license`) and deployed beside the chunks. It is generated, never edited here;
   `the_bundle_ships_its_license_notices` in `tests/home_page.rs` fails when a deploy leaves it out, and `cargo package --list` carries it. The check that every package has its entry is the Java
   repository's (`BundleNoticesTest`), since the source maps are tracked only there. A deploy-only twin of a webapp change that is not merged yet runs `npm run release:rust` from that change's branch.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-05 | uses: 33 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-05 | uses: 33 | tier: archive-candidate | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -414,7 +435,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-11-30 | uses: 9 | tier: archive-candidate | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-11 | uses: 10 | tier: active | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -432,7 +453,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-06 | uses: 13 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-11 | uses: 15 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -478,7 +499,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-06 | uses: 3 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-11 | uses: 5 | tier: active | origin: 2026-12-02-223744 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
