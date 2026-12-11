@@ -55,4 +55,4 @@
     push and pull request wait for the maintainer's word.
   - origin: 2026-12-11-014042
   → serves: vision-mercury
-  <!-- id: kafka-notification-answer-on-delivery | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-014042 -->
+  <!-- id: kafka-notification-answer-on-delivery | created: 2026-12-11 | last_used: 2026-12-11 | uses: 3 | tier: working | origin: 2026-12-11-014042 -->
