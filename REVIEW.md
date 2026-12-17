@@ -100,10 +100,12 @@ stalled thread as `[thread-stale]`, so the condition cannot hide.
    left in `continuity.md` — from then on the accepted ADR is the authoritative source
    (`DECAY.md` §12). Its `INDEX.md` line must carry the number, so a search of the index
    lands on the ledger. `archive-fact` guarantees it: it reads the `formalizes:` links in
-   `docs/arch-decisions/ADR.md`, adds `(ADR-NNNN)` when the line lacks it (a derived line
-   is cut at 90 characters and a tag may sit on the title's second line; a `--note` is
-   covered too), and lists each handover in its output. By hand, write the number into the
-   line. Name each handover in the summary (step 10).
+   `docs/arch-decisions/ADR.md` and in its `ARCHIVE.md`, adds `(ADR-NNNN)` when the line
+   lacks it (a derived line is cut at 90 characters and a tag may sit on the title's second
+   line; a `--note` is covered too), and lists each handover in its output. By hand, write
+   the number into the line. Name each handover in the summary (step 10). A fact whose ADR
+   has moved to `ARCHIVE.md` keeps the number in the same way but is **not a handover**
+   (v4.43.0): that decision is no longer in force, and the helper lists it apart.
 5. **Sweep completed threads.** `- [x]` Open Threads whose completion is older than
    `archive_window` sessions move to the archive the same way (usually the biggest
    lean-up) — for a thread file the sweep moves its block to the quarter file +
@@ -219,9 +221,9 @@ stalled thread as `[thread-stale]`, so the condition cannot hide.
    is stalled, skip this step.
 9. **Stamp.** Set `last_review` to today + the latest session file name.
 10. **Summarise.** Write a `## Memory Review` block into *this* session's log — list the archived /
-   swept / reactivated ids **there**, in that block. For each archived fact that an ADR formalizes,
-   add an `ADR handover` line naming the fact and its ADR (step 4), so the human sees which decisions
-   now live in the ledger alone.
+   swept / reactivated ids **there**, in that block. For each archived fact that an ADR in the
+   ledger formalizes, add an `ADR handover` line naming the fact and its ADR (step 4), so the human
+   sees which decisions now live in the ledger alone.
    **⚠️ Do not list archived ids under `## Memory References`.** Archiving a fact is **not** a "use."
    `memory-lint` (and the by-hand check) count any id under `## Memory References` as referenced
    *this* session — so naming an archived id there sets its `sessions_since_last_used` to 0,

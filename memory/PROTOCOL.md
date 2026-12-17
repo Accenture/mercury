@@ -64,11 +64,13 @@ a new or changed Key Decision or Architectural Invariant, the design of a featur
 change the architecture, or anything else that would warrant an ADR. Routine work such as a bug
 fix is not a trigger. Read headings and status first, then the entries in the area, and the
 register's open proposals. A Key Decision that an ADR formalizes fades and is archived like any
-other fact, keeping its `(ADR-NNNN)` number in the archive; the accepted ADR is then the
+other fact, keeping its `(ADR-NNNN)` number in the memory archive; the accepted ADR is then the
 authoritative source. Propose a durable architecture decision, or a supersession when a change
 conflicts with an accepted ADR or invalidates a tagged fact, and on human approval write the
-ADR; mark any superseded ADR `Superseded`/`Deprecated`, never delete it, and keep `formalizes:`
-↔ `(ADR-NNNN)` aligned (`DECAY.md` §9, §10, §12).
+ADR; mark any superseded ADR `Superseded`/`Deprecated` and move it, whole, to the sibling
+`ARCHIVE.md` (create it if absent) — the ledger lists only the decisions in force and the
+archive keeps the history; never delete an ADR — and keep `formalizes:` ↔ `(ADR-NNNN)` aligned
+(`DECAY.md` §9, §10, §12).
 
 ## Use skills correctly
 
