@@ -10,9 +10,7 @@ part of any per-session read path.
 
 Entries are listed **newest first**. Numbering is monotonic and entries are **never
 deleted**: a decision that no longer holds is marked *Superseded* (replaced by a newer ADR)
-or *Deprecated* (no longer relevant) and moves, whole, to [`ARCHIVE.md`](ARCHIVE.md). This
-ledger lists only the decisions in force; a gap in its numbering is an entry in the archive
-(agent-memory v4.43.0).
+or *Deprecated* (no longer relevant), with its text left in place.
 
 **Only decisions are entered here.** This ledger is an immutable journey of what the
 project decided, so an entry is written when a decision is *accepted* — never before. Work
@@ -117,7 +115,7 @@ has the figures and the tests).
 ---
 
 ## ADR-0019 — Async event engine: sequential-reading RPC on tokio, dispatched by a per-route manager and its workers {#adr-0019}
-**Status:** Accepted (amended by [ADR-0020](#adr-0020): a function may hand its answer to its worker as a future, and the worker then announces that it is ready before that answer is delivered; the dispatch, the mailbox and the elastic queue stand) · **Date:** 2026-11-22T06:25:13.000Z · **Serves:** vision-mercury · **Supersedes:** [ADR-0002](ARCHIVE.md#adr-0002)
+**Status:** Accepted (amended by [ADR-0020](#adr-0020): a function may hand its answer to its worker as a future, and the worker then announces that it is ready before that answer is delivered; the dispatch, the mailbox and the elastic queue stand) · **Date:** 2026-11-22T06:25:13.000Z · **Serves:** vision-mercury · **Supersedes:** [ADR-0002](#adr-0002)
 <!-- id: adr-0019 | status: accepted | supersedes: adr-0002 | amended-by: adr-0020 | formalizes: inv-async-tokio-rpc -->
 
 **Abstract.** Functions execute as **tokio tasks** over an in-memory event bus built from
@@ -825,6 +823,35 @@ pin a type with a struct (`body_as::<T>()`) when the exact width matters, and re
 typed accessors rather than assuming a Rust integer type; Map keys are strings. Field-by-field mapping
 over the state machine is the primary tool; JSON-Path (`$.…`) is the escape for complex queries
 (layer 2/3).
+
+---
+
+## ADR-0002 — Async event engine: sequential-reading RPC at reactive performance {#adr-0002}
+**Status:** Superseded by [ADR-0019](#adr-0019) (2026-11-22: the abstract's `async-channel` event bus, one MPMC queue per route, was never built; the goal, tokio `async`/`await` as the realization, the lineage and the consequences stand there unchanged) · **Date:** 2026-06-22T22:47:23.000Z · **Serves:** vision-mercury
+<!-- id: adr-0002 | status: superseded | superseded-by: adr-0019 -->
+
+**Abstract.** Functions execute as **tokio tasks** over an **`async-channel`** in-memory event bus
+(one MPMC queue per route, with FIFO back-pressure). A PostOffice RPC call (`po.request(...).await`)
+reads as a straight-line request→reply to the caller, while the tokio runtime multiplexes many
+in-flight requests over a small pool of OS threads — so sequential-style code performs at async
+throughput.
+
+**Rationale — this is the one entry whose *realization* the port changes.** The **goal is identical**
+to the Java framework's: keep the **clarity of sequential code** (the code reads as the intent of the
+application) without paying the throughput cost of blocking an OS thread per in-flight request. Java
+achieves this with **Java 21 virtual threads over an Eclipse Vert.x event bus** — a virtual thread is
+suspended and its carrier kernel thread released across an RPC. The Rust port achieves the same
+property natively with **`async`/`await` on tokio**: an `.await` suspends the task and frees the worker
+thread, no virtual-thread machinery required. The lineage is preserved and extended: Scala/Akka actor
+model (Mercury v1) → Vert.x event bus (v2) → non-blocking engine (v3) → Java 21 virtual threads
+(v3.1+) → **tokio async (this Rust port)**. Alternatives considered for the port were the same in
+spirit: a hand-rolled thread-per-request pool (caps concurrency) or a fully callback-style API (harder
+to read) — both rejected for the same reasons Java rejected them. Consequences specific to the port:
+the framework requires the tokio runtime; the actor-model discipline is enforced by the borrow checker
+plus the route-only coupling rule (ADR-0001) — notably **never hold a `MutexGuard` across an
+`.await`**; and the port's platform-core benchmark measured this design **outperforming** the Java
+virtual-thread baseline on the same RPC workloads (see `docs/INCREMENTS.md`, the platform-core
+milestone).
 
 ---
 
