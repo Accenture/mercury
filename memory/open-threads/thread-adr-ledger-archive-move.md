@@ -1,5 +1,5 @@
 - [x] **Move the superseded ADR to `docs/arch-decisions/ARCHIVE.md` — done 2026-12-17, on the maintainer's word
-  (Increment 245, PR PRNUM; the twin of mercury-composable #742).** ADR-0002 moved, whole; the link between the two
+  (Increment 245, PR #462; the twin of mercury-composable #742).** ADR-0002 moved, whole; the link between the two
   files is repaired in both directions; the ledger lists 19 decisions in force (the two accepted entries that a
   later ADR amends stay). The archive is carried in the AI contract snapshot — `files.list` and
   `snapshot_test.rs`'s fixed list — and is in the site navigation. Lesson: the agent-memory upgrade could not do
