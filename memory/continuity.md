@@ -439,7 +439,10 @@ layers shipped; the two above have held through every re-verify.)*
   the Java red main (#421/#424), applied before the change this time:** the AI-contract snapshot
   link-checks every relative link inside itself, so a doc page the ledger links to must be enumerated
   in TWO places here — `system/ai-contract-provider/resources/skill/files.list` (which `build.rs`
-  embeds from) and `snapshot_test.rs`'s fixed extras — a Rust change, not docs-only. Twin of
+  embeds from) and `snapshot_test.rs`'s fixed extras — a Rust change, not docs-only. **Since 2026-12-17
+  (Increment 245) a superseded or deprecated entry is marked and moves, whole, to
+  `docs/arch-decisions/ARCHIVE.md`,** and the ledger lists only the decisions in force (agent-memory v4.43.0's
+  ledger rule); the archive is packaged in the same two places, because the ledger links to it. Twin of
   `conv-proposals-not-in-adr-ledger` in mercury-composable; relates [[eric-release-rhythm-rust]].
   <!-- id: conv-proposals-not-in-adr-ledger-rust | created: 2026-09-19 | last_used: 2026-09-19 | uses: 1 | tier: core | origin: 2026-09-19-022252 -->
 

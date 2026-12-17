@@ -7117,3 +7117,22 @@ Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --lock
 `cargo test --workspace --locked --offline` (171 suites, 877 tests passed, none failed, 11 ignored), on the
 local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`. `cargo audit` was not run: the
 tool is not on this machine, and `Cargo.lock` is unchanged.
+
+## Increment 245 — the ADR ledger lists only decisions in force; ADR-0002 moves to ARCHIVE.md, carried in the skill snapshot (2026-12-17)
+
+The twin of mercury-composable #742, on the maintainer's word. It is the ledger rule of agent-memory v4.43.0,
+which that upgrade (#461) left open here as the thread `adr-ledger-archive-move`. Documentation and the
+snapshot's file lists only: no engine source changed.
+
+- **The move.** ADR-0002, superseded by ADR-0019, moves from `docs/arch-decisions/ADR.md` to a new `ARCHIVE.md`
+  beside it, whole. Its `Superseded by` link now points into `ADR.md`, and the `Supersedes:` link of ADR-0019
+  points into `ARCHIVE.md`. The two accepted entries that a later ADR amends stay. The ledger holds 19 entries,
+  all in force, and its header sentence names the archive.
+- **The snapshot.** The ledger is packaged into the AI contract snapshot, whose build fails on a relative link to
+  a page it does not carry. `ARCHIVE.md` is added in the two places that enumerate the snapshot's files outside
+  the guides and test-reports trees: `system/ai-contract-provider/resources/skill/files.list` and
+  `snapshot_test.rs`'s fixed list. It is also in the site navigation. The snapshot holds one more file.
+- **Checked.** `cargo test -p ai-contract-provider` passes. With the two entries taken out, the build of the
+  snapshot fails with "Broken relative link in references/arch-decisions/ADR.md -> ARCHIVE.md". `cargo fmt` and
+  `cargo clippy --all-targets -- -D warnings` are clean for the crate; `scripts/check-llms-links.py` and
+  `scripts/check-doc-claims.py` are OK.

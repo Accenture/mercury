@@ -30,6 +30,19 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    saved under a different file name than before - `My Draft` as `My-Draft.yaml` - and the document's title
    keeps the name as it was typed.
 
+### Documentation
+
+1. **The ADR ledger lists only the decisions in force; the superseded entry moves to
+   `docs/arch-decisions/ARCHIVE.md` (Increment 245; the twin of mercury-composable #742).** ADR-0002, superseded
+   by ADR-0019, moved from `ADR.md` to a new `ARCHIVE.md` beside it, whole. The ledger now holds 19 entries, all
+   in force. The link between the two files is repaired in both directions: ADR-0002's `Superseded by` link
+   points into the ledger, and the `Supersedes:` link of ADR-0019 points into the archive. The two accepted
+   entries that a later ADR amends stay. This is the ledger rule of agent-memory v4.43.0, which that upgrade left
+   open here. **The AI contract snapshot carries the archive.** The ledger is packaged into the snapshot, whose
+   build fails on a relative link to a page it does not carry, so `ARCHIVE.md` is added to
+   `resources/skill/files.list` and to `snapshot_test.rs`'s fixed list, and to the site navigation. The snapshot
+   holds one more file. No decision text changed, and no behaviour changed.
+
 ---
 ## Version 4.12.33, 12/10/2026
 

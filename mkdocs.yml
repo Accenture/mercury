@@ -165,6 +165,7 @@ nav:
       - "Test Report — The agent graphs from both engines through both packs (4.12.31)": test-reports/release-4-12-31-live-drive.md
       - Port Scope & Fidelity: background/port-scope.md
       - Architecture Decisions: arch-decisions/ADR.md
+      - ADR Archive: arch-decisions/ARCHIVE.md
       - Requests for Comments (RFC): arch-decisions/RFC.md
       - Release Notes: https://github.com/Accenture/mercury/blob/main/CHANGELOG.md
       - Contributing: https://github.com/Accenture/mercury/blob/main/CONTRIBUTING.md
