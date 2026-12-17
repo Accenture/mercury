@@ -51,6 +51,12 @@ the `--note` lacks it — and the output ends with an `ADR handover` list to cop
 (`REVIEW.md` steps 4 and 10). The fact fades; the accepted ADR is then the authoritative source, and a
 search of the index lands on it. No ledger, no change in behavior.
 
+**The ledger's archive is read too** (v4.43.0). A superseded or deprecated ADR moves from the ledger to
+the sibling `docs/arch-decisions/ARCHIVE.md`, and the fact it formalizes is usually archived afterwards.
+The helper reads the `formalizes:` links of both files (an id named by several entries maps to the newest),
+so that fact's `INDEX.md` line carries the number as well. It is listed apart, under `ADR in the archive`,
+and is not a handover: that decision is no longer in force.
+
 **Always run `memory-lint` afterward** (it confirms no id ended up in both places and no link dangles). The
 helper is safe by construction; the lint is the deterministic proof.
 

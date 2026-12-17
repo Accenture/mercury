@@ -316,7 +316,9 @@ memory layer enforces:
   `memory/open-threads/`) = the Vision↔Current-State gap. *Design* = Key Decisions /
   Architectural Invariants (and, **optionally**, a human-facing `docs/arch-decisions/ADR.md` decision log
   — Architecture Decision Records, read on demand, never in the per-session path; its
-  supersede/deprecate-never-delete lifecycle mirrors §9, and — once the log exists — is **kept in
+  supersede/deprecate-never-delete lifecycle mirrors §9 — a superseded or deprecated entry
+  moves, whole, to the sibling `ARCHIVE.md`, so the ledger lists only the decisions in force
+  (v4.43.0); once the log exists it is **kept in
   sync** with fact supersession: superseding an `(ADR-NNNN)`-tagged fact, or making a new durable
   decision, prompts a human-gated *proposal*, and the ledger is written on acceptance — the ledger
   records decisions only; work under consideration lives in the repo's proposal register, e.g.

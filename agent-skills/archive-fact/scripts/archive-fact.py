@@ -87,22 +87,30 @@ def derive_note(block_lines):
 
 
 ADR_LEDGER = os.path.join("docs", "arch-decisions", "ADR.md")
+ADR_ARCHIVE = os.path.join("docs", "arch-decisions", "ARCHIVE.md")
 
 
 def adr_links(root):
-    """fid -> 'ADR-NNNN', read from the optional ledger's entry comments
-    (`<!-- id: adr-NNNN | ... | formalizes: <fid> ... -->`). A fact that an ADR formalizes fades
-    like any other, and the ADR is then the authoritative source (v4.42.5) — so its INDEX line
-    must carry the number. No ledger, no links; an id named by several entries maps to the newest."""
-    path = os.path.join(root, ADR_LEDGER)
-    if not os.path.isfile(path):
-        return {}
+    """(links, retired). links: fid -> 'ADR-NNNN', read from the entry comments
+    (`<!-- id: adr-NNNN | ... | formalizes: <fid> ... -->`) of the optional ledger and of its
+    archive. A fact that an ADR formalizes fades like any other, and the ADR is then the
+    authoritative source (v4.42.5) — so its INDEX line must carry the number. A superseded or
+    deprecated ADR moves from the ledger to the archive (v4.43.0), and the fact it formalizes
+    keeps the number in the same way. retired: the ids whose ADR sits in the archive — that
+    decision is no longer in force, so archiving its fact is no handover. Neither file, no
+    links; an id named by several entries maps to the newest."""
     best = {}
-    for m in re.finditer(r"<!--\s*id:\s*adr-(\d+)\s*\|(.*?)-->", read_text(path)):
-        f = re.search(r"\bformalizes:\s*([a-z0-9-]+)", m.group(2))
-        if f and (f.group(1) not in best or int(m.group(1)) > int(best[f.group(1)])):
-            best[f.group(1)] = m.group(1)
-    return {fid: "ADR-" + num for fid, num in best.items()}
+    for rel, in_force in ((ADR_LEDGER, True), (ADR_ARCHIVE, False)):
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
+            continue
+        for m in re.finditer(r"<!--\s*id:\s*adr-(\d+)\s*\|(.*?)-->", read_text(path)):
+            f = re.search(r"\bformalizes:\s*([a-z0-9-]+)", m.group(2))
+            if f and (f.group(1) not in best or int(m.group(1)) > int(best[f.group(1)][0])):
+                best[f.group(1)] = (m.group(1), in_force)
+    links = {fid: "ADR-" + num for fid, (num, _in_force) in best.items()}
+    retired = {fid for fid, (_num, in_force) in best.items() if not in_force}
+    return links, retired
 
 
 def with_adr(note, adr):
@@ -142,7 +150,7 @@ def archive_facts(root, ids, reason, quarter, note, dry_run):
     cont = read_text(cont_path)
     lines = cont.split("\n")
     threads = thread_files(mem)
-    adrs = adr_links(root)
+    adrs, retired = adr_links(root)
 
     # Archived-already guard: scan existing archive footers (any *.md but INDEX).
     archived_ids = set()
@@ -219,9 +227,13 @@ def archive_facts(root, ids, reason, quarter, note, dry_run):
         return 1, "refused: removing those blocks would empty continuity.md — nothing moved"
 
     summary = "\n".join(f"  {fid} → {quarter}.md  ({n})" for fid, n in moved)
-    handed = [f"  {fid} → {adrs[fid]}" for fid, _ in moved if fid in adrs]
+    handed = [f"  {fid} → {adrs[fid]}" for fid, _ in moved if fid in adrs and fid not in retired]
     if handed:
         summary += "\nADR handover — name each in the review summary:\n" + "\n".join(handed)
+    shelved = [f"  {fid} → {adrs[fid]}" for fid, _ in moved if fid in retired]
+    if shelved:
+        summary += ("\nADR in the archive — number kept, no handover (that decision is no longer in force):\n"
+                    + "\n".join(shelved))
     if dry_run:
         return 0, f"DRY-RUN — would move {len(moved)} fact(s):\n{summary}\n(no files changed)"
 

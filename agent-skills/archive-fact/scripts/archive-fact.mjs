@@ -70,22 +70,33 @@ function derive_note(block_lines) {
 }
 
 const ADR_LEDGER = join("docs", "arch-decisions", "ADR.md");
+const ADR_ARCHIVE = join("docs", "arch-decisions", "ARCHIVE.md");
 
 function adr_links(root) {
-  // fid -> 'ADR-NNNN', read from the optional ledger's entry comments
-  // (`<!-- id: adr-NNNN | ... | formalizes: <fid> ... -->`). A fact that an ADR formalizes fades
-  // like any other, and the ADR is then the authoritative source (v4.42.5) — so its INDEX line
-  // must carry the number. No ledger, no links; an id named by several entries maps to the newest.
-  const out = new Map();
-  const path = join(root, ADR_LEDGER);
-  if (!existsSync(path) || !statSync(path).isFile()) return out;
+  // { links, retired }. links: fid -> 'ADR-NNNN', read from the entry comments
+  // (`<!-- id: adr-NNNN | ... | formalizes: <fid> ... -->`) of the optional ledger and of its
+  // archive. A fact that an ADR formalizes fades like any other, and the ADR is then the
+  // authoritative source (v4.42.5) — so its INDEX line must carry the number. A superseded or
+  // deprecated ADR moves from the ledger to the archive (v4.43.0), and the fact it formalizes
+  // keeps the number in the same way. retired: the ids whose ADR sits in the archive — that
+  // decision is no longer in force, so archiving its fact is no handover. Neither file, no
+  // links; an id named by several entries maps to the newest.
   const best = new Map();
-  for (const m of read_text(path).matchAll(/<!--\s*id:\s*adr-(\d+)\s*\|(.*?)-->/g)) {
-    const f = m[2].match(/\bformalizes:\s*([a-z0-9-]+)/);
-    if (f && (!best.has(f[1]) || parseInt(m[1], 10) > parseInt(best.get(f[1]), 10))) best.set(f[1], m[1]);
+  for (const [rel, in_force] of [[ADR_LEDGER, true], [ADR_ARCHIVE, false]]) {
+    const path = join(root, rel);
+    if (!existsSync(path) || !statSync(path).isFile()) continue;
+    for (const m of read_text(path).matchAll(/<!--\s*id:\s*adr-(\d+)\s*\|(.*?)-->/g)) {
+      const f = m[2].match(/\bformalizes:\s*([a-z0-9-]+)/);
+      if (f && (!best.has(f[1]) || parseInt(m[1], 10) > parseInt(best.get(f[1])[0], 10))) best.set(f[1], [m[1], in_force]);
+    }
   }
-  for (const [fid, num] of best) out.set(fid, "ADR-" + num);
-  return out;
+  const links = new Map();
+  const retired = new Set();
+  for (const [fid, [num, in_force]] of best) {
+    links.set(fid, "ADR-" + num);
+    if (!in_force) retired.add(fid);
+  }
+  return { links, retired };
 }
 
 export function with_adr(note, adr) {
@@ -121,7 +132,7 @@ export function archive_facts(root, ids, reason, quarter, note, dry_run) {
   const cont_path = join(mem, "continuity.md");
   const lines = read_text(cont_path).split("\n");
   const threads = thread_files(mem);
-  const adrs = adr_links(root);
+  const { links: adrs, retired } = adr_links(root);
 
   const archived_ids = new Set();
   const arch_dir = join(mem, "archive");
@@ -191,8 +202,10 @@ export function archive_facts(root, ids, reason, quarter, note, dry_run) {
   if (cont_plans.length && new_cont.trim() === "") return { code: 1, msg: "refused: removing those blocks would empty continuity.md — nothing moved" };
 
   let summary = moved.map(([fid, n]) => `  ${fid} → ${quarter}.md  (${n})`).join("\n");
-  const handed = moved.filter(([fid]) => adrs.has(fid)).map(([fid]) => `  ${fid} → ${adrs.get(fid)}`);
+  const handed = moved.filter(([fid]) => adrs.has(fid) && !retired.has(fid)).map(([fid]) => `  ${fid} → ${adrs.get(fid)}`);
   if (handed.length) summary += "\nADR handover — name each in the review summary:\n" + handed.join("\n");
+  const shelved = moved.filter(([fid]) => retired.has(fid)).map(([fid]) => `  ${fid} → ${adrs.get(fid)}`);
+  if (shelved.length) summary += "\nADR in the archive — number kept, no handover (that decision is no longer in force):\n" + shelved.join("\n");
   if (dry_run) return { code: 0, msg: `DRY-RUN — would move ${moved.length} fact(s):\n${summary}\n(no files changed)` };
 
   // Thread files delete LAST, after their content is safely in the archive.

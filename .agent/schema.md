@@ -316,10 +316,11 @@ durable architecture decisions, one per entry, at the VBDI **Design** altitude. 
 under `docs/` so a human (IT governance, a newcomer, an auditor) can find it, and is read
 **on demand** — it is **never added to the per-session read path** (zero default token cost,
 like `docs/DESIGN-*.md`). **Not installed by default — an `optional` seed** (v4.42.0): the enable
-offers the governance pair (this ledger + the `RFC.md` register below) **once**, in `ENABLE.md`
-Step 10, and copies the two skeletons only on yes; an upgrade lists an unadopted pair for reference
-and never asks again. Adopt later at any time — `reconcile --apply --adopt docs/arch-decisions/`,
-or copy `templates/docs/arch-decisions/` by hand. Governance is offered, never imposed.
+offers the governance pair (this ledger, with its `ARCHIVE.md`, + the `RFC.md` register below)
+**once**, in `ENABLE.md` Step 10, and copies the skeletons only on yes; an upgrade lists an
+unadopted pair for reference and never asks again. Adopt later at any time —
+`reconcile --apply --adopt docs/arch-decisions/`, or copy `templates/docs/arch-decisions/` by
+hand. Governance is offered, never imposed.
 
 **Map, don't duplicate.** Live constraints stay in `continuity.md`
 (`## Architectural Invariants` / `## Key Decisions`) — the *what* that holds *now*, with an
@@ -337,8 +338,9 @@ then on the accepted ADR states the decision. So an entry's **Abstract stands on
 it gives the overall context: what was decided and its scope, complete without the fact. And
 **a fact that fades after an ADR recorded its decision carries the `(ADR-NNNN)` number**: in
 its title while live, and in its `memory/archive/INDEX.md` line once archived, so a search of
-the index lands on the ledger. `archive-fact` reads the ledger's `formalizes:` link and adds
-the number when the line lacks it; by hand, write it. `formalizes:` keeps naming the id.
+the index lands on the ledger. `archive-fact` reads the `formalizes:` links in the ledger and
+in its archive, and adds the number when the line lacks it; by hand, write it. `formalizes:`
+keeps naming the id.
 
 **When to read it.** Never at session start. The agent scans the ledger **before proposing an
 architectural change** (the Design altitude) — a new or changed Key Decision or Architectural
@@ -364,17 +366,49 @@ the repo's proposal register — for example a sibling `docs/arch-decisions/RFC.
 and a promoted one is recorded in the register as a pointer to its ADR, a withdrawn one with the
 reason). A `Proposed` ADR has no honest terminal state — `Superseded` implies a successor,
 `Deprecated` implies it was once in force — so it never enters the ledger. **Never deleted** —
-a decision that no longer holds is superseded (replaced by a newer ADR) or deprecated (no longer
-relevant), its entry left in place with `Status` updated (mirrors `DECAY.md` §9). Numbering is
-monotonic; entries are listed **newest first**.
+a decision that no longer holds is superseded (replaced by a newer ADR) or deprecated (expired
+or invalidated: no longer relevant, not replaced). Its `Status` is updated and the entry
+**moves, whole, to the sibling `ARCHIVE.md`** (next section) in the same change, so the ledger
+lists only the decisions in force (v4.43.0; mirrors `DECAY.md` §9). Numbering is monotonic and
+a number is never reused; entries are listed **newest first**.
 
 **When to maintain it.** Adopting the log is on-demand, but once it exists it is **kept in
 sync**: when a new durable architecture decision is made, or a decision an ADR records is
 superseded/invalidated — whether its continuity fact is live or already archived — the agent
 **proposes** the matching ledger edit (a new ADR, and/or the old one's `Status` →
-`Superseded`/`Deprecated`), keeping `formalizes:` ↔ `(ADR-NNNN)` consistent. Like every
+`Superseded`/`Deprecated` and its move to `ARCHIVE.md`), keeping `formalizes:` ↔ `(ADR-NNNN)`
+consistent. Like every
 Design-altitude change it is a **human gate** — the agent proposes (in the register, or in the
 conversation), the human approves, and only then is the ADR written.
+
+---
+
+## docs/arch-decisions/ARCHIVE.md  (optional — the ledger's archive, sibling of ADR.md)
+
+The history of the ledger (v4.43.0): every ADR whose decision is **no longer in force**. In a
+project of any size decisions are replaced regularly, and a ledger that kept every replaced
+entry in place would grow without bound and bury the decisions that hold. So `ADR.md` lists
+only the decisions in force, and an entry that is superseded or deprecated moves here. Read
+**on demand**, never in the per-session path, and **not part of the scan before an
+architectural change** — that scan reads the ledger and the register's open proposals. Open the
+archive to follow a `Supersedes:` link, to learn why an earlier decision was dropped before
+proposing something like it again, or for an audit. Skeleton:
+`templates/docs/arch-decisions/ARCHIVE.md`, adopted with the pair; where the ledger exists and
+this file does not, create it at the first move.
+
+- **Moved, never deleted.** An entry leaves the ledger only by moving here, in the same change
+  that sets its `Status` (`Superseded by ADR-NNNN` or `Deprecated`). The move is part of the
+  ledger edit the agent proposes and the human approves.
+- **Whole.** Number, title, date, Abstract and Rationale stay as accepted. Only the `Status`
+  line and the entry comment (`status: superseded | superseded-by: ADR-NNNN`, or
+  `status: deprecated`) change; the Rationale may gain a closing sentence saying when and why
+  the decision stopped holding. `formalizes:` keeps naming the fact id, so `archive-fact` still
+  finds the number when that fact is archived.
+- **Links that now cross the two files are repaired**, in either direction: a same-file link
+  such as `#adr-NNNN` becomes `ADR.md#adr-NNNN` in a moved entry, and `ARCHIVE.md#adr-NNNN`
+  where the ledger points at one.
+- **A number is never reused** — a gap in the ledger's numbering is an entry in this file.
+  Entries are listed **newest first**, in the ledger's format.
 
 ---
 

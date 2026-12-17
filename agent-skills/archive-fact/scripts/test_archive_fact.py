@@ -197,12 +197,25 @@ ADR_LEDGER = """# Architecture Decision Records (ADR)
 <!-- id: adr-0002 | status: accepted | formalizes: tagged-decision -->
 """
 
+# v4.43.0: a superseded or deprecated ADR moves from the ledger to the sibling ARCHIVE.md.
+ADR_ARCHIVE = """# Architecture Decision Records — Archive
+
+## ADR-0004 — Plain, since dropped
+<!-- id: adr-0004 | status: deprecated | formalizes: plain-decision -->
+
+## ADR-0002 — Tagged (a copy left by a half-done move: the ledger's entry counts)
+<!-- id: adr-0002 | status: accepted | formalizes: tagged-decision -->
+
+## ADR-0001 — Wrapped, its first form
+<!-- id: adr-0001 | status: superseded | formalizes: wrapped-decision | superseded-by: ADR-0003 -->
+"""
+
 
 class TestArchiveAdrHandover(unittest.TestCase):
     # v4.42.5: a fact that an ADR formalizes fades like any other, and the ADR is then the
     # authoritative source — so its INDEX line always carries the ADR's number, read from the
     # ledger's `formalizes:` link (the tag may sit on the title's second line, past the derived cut).
-    def _setup(self, ledger=True):
+    def _setup(self, ledger=True, archive=False):
         root = tempfile.mkdtemp()
         os.makedirs(os.path.join(root, "memory", "archive"))
         with open(os.path.join(root, "memory", "continuity.md"), "w") as f:
@@ -211,10 +224,14 @@ class TestArchiveAdrHandover(unittest.TestCase):
             f.write("# Archive INDEX\n")
         with open(os.path.join(root, "memory", "archive", "2026-Q1.md"), "w") as f:
             f.write("# 2026-Q1\n")
-        if ledger:
+        if ledger or archive:
             os.makedirs(os.path.join(root, "docs", "arch-decisions"))
+        if ledger:
             with open(os.path.join(root, "docs", "arch-decisions", "ADR.md"), "w") as f:
                 f.write(ADR_LEDGER)
+        if archive:
+            with open(os.path.join(root, "docs", "arch-decisions", "ARCHIVE.md"), "w") as f:
+                f.write(ADR_ARCHIVE)
         return root
 
     def _index_line(self, root, fid):
@@ -246,6 +263,32 @@ class TestArchiveAdrHandover(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("ADR handover", msg)
         self.assertNotIn("ADR-", self._index_line(root, "wrapped-decision"))
+
+    def test_archived_adr_keeps_the_number_without_a_handover(self):
+        # v4.43.0: the ledger lists only decisions in force; a superseded or deprecated ADR sits in
+        # ARCHIVE.md. Its fact still carries the number into the index, but that is no handover.
+        root = self._setup(archive=True)
+        ids = ["wrapped-decision", "tagged-decision", "plain-decision"]
+        code, msg = archive_fact.archive_facts(root, ids, "faded", "2026-Q1", None, False)
+        self.assertEqual(code, 0)
+        self.assertIn("(ADR-0004) — faded", self._index_line(root, "plain-decision"))     # read from the archive
+        self.assertIn("(ADR-0003) — faded", self._index_line(root, "wrapped-decision"))   # the newest entry wins
+        self.assertNotIn("ADR-0001", self._index_line(root, "wrapped-decision"))
+        handover, shelved = msg.split("ADR handover")[1].split("ADR in the archive")
+        self.assertIn("  wrapped-decision → ADR-0003", handover)
+        self.assertIn("  tagged-decision → ADR-0002", handover)                           # same number twice: the ledger's
+        self.assertNotIn("plain-decision", handover)
+        self.assertIn("number kept, no handover", shelved)
+        self.assertIn("  plain-decision → ADR-0004", shelved)
+        self.assertNotIn("tagged-decision", shelved)
+
+    def test_archive_is_read_without_a_ledger(self):
+        root = self._setup(ledger=False, archive=True)
+        code, msg = archive_fact.archive_facts(root, ["plain-decision"], "faded", "2026-Q1", None, False)
+        self.assertEqual(code, 0)
+        self.assertIn("(ADR-0004) — faded", self._index_line(root, "plain-decision"))
+        self.assertNotIn("ADR handover", msg)
+        self.assertIn("  plain-decision → ADR-0004", msg.split("ADR in the archive")[1])
 
     def test_adr_number_is_compared_as_text(self):
         # v4.42.6: the number read from the ledger is matched as text against a fixed pattern —

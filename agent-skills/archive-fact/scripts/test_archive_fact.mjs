@@ -216,16 +216,28 @@ const ADR_LEDGER = `# Architecture Decision Records (ADR)
 <!-- id: adr-0002 | status: accepted | formalizes: tagged-decision -->
 `;
 
-function adrSetup(ledger = true) {
+// v4.43.0: a superseded or deprecated ADR moves from the ledger to the sibling ARCHIVE.md.
+const ADR_ARCHIVE = `# Architecture Decision Records — Archive
+
+## ADR-0004 — Plain, since dropped
+<!-- id: adr-0004 | status: deprecated | formalizes: plain-decision -->
+
+## ADR-0002 — Tagged (a copy left by a half-done move: the ledger's entry counts)
+<!-- id: adr-0002 | status: accepted | formalizes: tagged-decision -->
+
+## ADR-0001 — Wrapped, its first form
+<!-- id: adr-0001 | status: superseded | formalizes: wrapped-decision | superseded-by: ADR-0003 -->
+`;
+
+function adrSetup(ledger = true, archive = false) {
   const root = mkdtempSync(join(tmpdir(), "aftest-adr-"));
   mkdirSync(join(root, "memory", "archive"), { recursive: true });
   writeFileSync(join(root, "memory", "continuity.md"), ADR_CONT);
   writeFileSync(join(root, "memory", "archive", "INDEX.md"), "# Archive INDEX\n");
   writeFileSync(join(root, "memory", "archive", "2026-Q1.md"), "# 2026-Q1\n");
-  if (ledger) {
-    mkdirSync(join(root, "docs", "arch-decisions"), { recursive: true });
-    writeFileSync(join(root, "docs", "arch-decisions", "ADR.md"), ADR_LEDGER);
-  }
+  if (ledger || archive) mkdirSync(join(root, "docs", "arch-decisions"), { recursive: true });
+  if (ledger) writeFileSync(join(root, "docs", "arch-decisions", "ADR.md"), ADR_LEDGER);
+  if (archive) writeFileSync(join(root, "docs", "arch-decisions", "ARCHIVE.md"), ADR_ARCHIVE);
   return root;
 }
 const indexLine = (root, fid) =>
@@ -263,6 +275,38 @@ test("no ledger adds nothing", () => {
     assert.equal(code, 0);
     assert.ok(!msg.includes("ADR handover"));
     assert.ok(!indexLine(root, "wrapped-decision").includes("ADR-"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("archived ADR keeps the number without a handover", () => {
+  // v4.43.0: the ledger lists only decisions in force; a superseded or deprecated ADR sits in
+  // ARCHIVE.md. Its fact still carries the number into the index, but that is no handover.
+  const root = adrSetup(true, true);
+  try {
+    const ids = ["wrapped-decision", "tagged-decision", "plain-decision"];
+    const { code, msg } = archive_facts(root, ids, "faded", "2026-Q1", null, false);
+    assert.equal(code, 0);
+    assert.ok(indexLine(root, "plain-decision").includes("(ADR-0004) — faded"));     // read from the archive
+    assert.ok(indexLine(root, "wrapped-decision").includes("(ADR-0003) — faded"));   // the newest entry wins
+    assert.ok(!indexLine(root, "wrapped-decision").includes("ADR-0001"));
+    const [handover, shelved] = msg.split("ADR handover")[1].split("ADR in the archive");
+    assert.ok(handover.includes("  wrapped-decision → ADR-0003"));
+    assert.ok(handover.includes("  tagged-decision → ADR-0002"));                    // same number twice: the ledger's
+    assert.ok(!handover.includes("plain-decision"));
+    assert.ok(shelved.includes("number kept, no handover"));
+    assert.ok(shelved.includes("  plain-decision → ADR-0004"));
+    assert.ok(!shelved.includes("tagged-decision"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("archive is read without a ledger", () => {
+  const root = adrSetup(false, true);
+  try {
+    const { code, msg } = archive_facts(root, ["plain-decision"], "faded", "2026-Q1", null, false);
+    assert.equal(code, 0);
+    assert.ok(indexLine(root, "plain-decision").includes("(ADR-0004) — faded"));
+    assert.ok(!msg.includes("ADR handover"));
+    assert.ok(msg.split("ADR in the archive")[1].includes("  plain-decision → ADR-0004"));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
