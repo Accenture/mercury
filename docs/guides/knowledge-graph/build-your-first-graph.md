@@ -233,8 +233,8 @@ a hosted Playground, is in the [AI agent guide](ai-agent-guide.md#deploy-without
 Playground's Deploy view in dev mode, or with the starter template's `scripts/deploy-graph-set.mjs`. The set registers
 through the same gate, all or none, and `POST /api/graph-set/undeploy/{graph-id}` removes it by name. The rules and the
 entries are in the [AI agent guide](ai-agent-guide.md#hot-deploy) and the [configuration reference](../configuration-reference.md).
-An application of several instances can hold the deployed sets in Redis in place of a folder that every instance
-mounts ([the deployment store](ai-agent-guide.md#deployment-store)).
+The folder is for local development and for tests. In production the recommendation is to hold the deployed sets
+in Redis, so that no instance mounts a shared volume ([the deployment store](ai-agent-guide.md#deployment-store)).
 
 **Packaged sets.** Graphs that belong together can travel as one file: the graph packager, or the
 Playground's **Graph set packaging** panel, packs them into `<set>.pack` — checked by the same gate as

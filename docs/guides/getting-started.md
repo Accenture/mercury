@@ -187,7 +187,8 @@ still links. The macro crates (`mercury-platform-macros`, `mercury-event-script-
 `mercury-minigraph-state-redis` for the Redis suspend/resume state store,
 `mercury-distributed-cache` for the opt-in Redis L2 cache
 ([Distributed Cache](distributed-cache.md)), or `mercury-minigraph-deploy-redis` to hold the hot-deployed
-graph sets in Redis in place of a shared folder
+graph sets in Redis in place of a shared folder - the recommended mode of hot deployment for production, where
+the folder is for local development and tests
 ([the deployment store](knowledge-graph/ai-agent-guide.md#deployment-store); on crates.io from the release
 after 4.12.33).
 

@@ -937,6 +937,10 @@ its set's record and reconciles the set when the record changed or is gone, and 
 a record of that name exists — a set is registered, replaced or removed as a unit, in one swap, so a run never sees half
 of it. Real time is the volume's: a network volume with attribute caching shows a change after its cache window.
 
+A folder that every instance mounts is the folder mode, which suits local development and tests. For production the
+recommendation is a deployment store (`graph.hot.store=redis`, below): this folder is then an instance's own working
+copy, and no volume is mounted for it.
+
 #### `graph.hot.deploy`
 
 | Type | Default |
@@ -1000,6 +1004,12 @@ the application (*Rust port*: the crate `mercury-minigraph-deploy-redis`, where 
 on its classpath), or with any other value, the engine turns hot deployment off for the run with an ERROR that says
 which, and a deploy, an undeploy and the list answer 503 with the same reason. The value is read without regard to
 case.
+
+**Which value to use.** `folder` is for local development and for tests: one engine and one folder, with nothing
+else to run, which is why it is the default. **`redis` is the recommendation for production.** It follows the
+cloud-native principle that a pod's local storage is ephemeral: the folder of `location.graph.deploy` is then an
+instance's own working copy, which it may lose, and the installation needs no network file system and no shared
+persistent volume.
 
 **With `redis`** (the `mercury-minigraph-deploy-redis` crate, which builds on `mercury-redis-connection`):
 

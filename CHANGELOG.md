@@ -190,6 +190,17 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    build fails on a relative link to a page it does not carry, so `ARCHIVE.md` is added to
    `resources/skill/files.list` and to `snapshot_test.rs`'s fixed list, and to the site navigation. The snapshot
    holds one more file. No decision text changed, and no behaviour changed.
+2. **The guides recommend the deployment store for production and the folder for local development and tests
+   (Increment 250; the twin of the guide texts of mercury-composable #755).** The folder mode, the default,
+   needs one engine and one folder and nothing else. The deployment store follows the cloud-native principle
+   that a pod's local storage is ephemeral: an instance's folder is a working copy that it may lose, and the
+   installation needs no network file system and no shared persistent volume. The recommendation is the
+   maintainer's, stated in the Java repository with the promotion of RFC-0021 to its ADR-0042. It is in the AI
+   agent guide's sections on hot deployment and on the deployment store, with a row in the comparison of the
+   two modes; in the configuration reference under `graph.hot.store` and `location.graph.deploy`; in the
+   first-graph guide; in the crate's README, which names the ADR; in the root README and the getting-started
+   guide, where the crate is listed; and in the starter scripts' README, which is the Java repository's file.
+   The default stays `folder`, and no behaviour changes.
 
 ---
 ## Version 4.12.33, 12/10/2026

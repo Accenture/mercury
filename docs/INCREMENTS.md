@@ -7347,3 +7347,38 @@ list saying that the store holds no record of the set, and `--sync` removes it o
 dependency answers 503 and names the cause while `/health` stays 200, a deployed graph still runs, a deployment and
 the list answer 503 with the reason; about five seconds after Redis is back both instances are subscribed and
 reconciled, and a set deployed through one is served by the other.
+
+## Increment 250 — the guides recommend the deployment store for production and the folder for local development and tests (2026-12-18)
+
+The twin of the guide texts of mercury-composable #755, on the maintainer's word ("Do the Rust twin"). In the Java
+repository RFC-0021 was promoted to ADR-0042, and with the promotion the maintainer stated which mode of hot
+deployment is for what: "Folder mode is good for local dev and tests. Redis mode where the graph sets are hot
+deployed is for production as it adheres to cloud native principle. i.e. ephemeral local storage for POD and there
+is no need for NFS and shared persistent storage." Until then the guides described the two modes side by side and
+gave no advice.
+
+- **The AI agent guide.** The section on hot deployment says, where it tells the reader to mount the folder as a
+  persistent volume, that this is the folder mode and that the deployment store is the recommendation for
+  production. The section on the deployment store gains the paragraph *Which mode to use* and the row
+  *Recommended for* in the comparison of the two modes.
+- **The configuration reference.** `graph.hot.store` gains the paragraph *Which value to use*, and
+  `location.graph.deploy` a paragraph that names the folder mode and the recommendation.
+- **The first-graph guide.** Its sentence on the deployment store states the recommendation.
+- **The crate's README.** It names the Java ledger's ADR-0042 beside RFC-0021 and states the recommendation.
+- **The root README and the getting-started guide.** Where they list the crate they say that it is the
+  recommended mode of hot deployment for production. The Java repository's twin of this is its index of
+  extensions, which this repository does not have.
+- **The starter scripts' README** is the Java repository's file, byte for byte, taken from the commit of #755,
+  which was open when this increment was written.
+- The texts are the Java texts. No claim joins the registry, as none did in the Java repository. The help page
+  `help deploy` and the comments of the shipped configuration files name both modes without advice and are
+  unchanged, as in the Java repository.
+- **Also touched.** CHANGELOG Unreleased, `Documentation` item 2.
+- **Not in this increment.** The ledger: the decision is the Java ledger's ADR-0042, and this repository's ledger
+  holds no entry for hot deployment.
+
+Gates: `cargo fmt --all --check` (no source changed); `scripts/check-doc-claims.py` (94 claims pinned on both sides);
+`scripts/check-llms-links.py` (40 references); `mkdocs build --strict`, with the new row and the new paragraphs read
+in the built pages; the contract provider's tests, whose snapshot embeds the guides. The workspace tests were not run
+for a change to prose alone and are left to the pull request's checks. The starter scripts' README equals the file of
+the Java repository's commit for #755; it is compared with the Java `main` again once that pull request is merged.

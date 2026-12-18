@@ -370,7 +370,7 @@ layers shipped; the two above have held through every re-verify.)*
   **Increment 247 (2026-12-18; #464, merge `d6252db2`, MERGED the same day; the twin of mercury-composable #746, squash `3425349d3`):** the bundle is rebuilt from the lock file, Vite 8.4.4 with Rolldown 1.5.1, and is `index-DXQ5RduE`; every chunk, the application's stylesheet and the
   entry page changed, and the two vendor stylesheets and the notices did not. A bundler update in the Java repository that rebuilds no bundle leaves both engines' copies behind the lock: read its merge for bundle files.
   **Increment 248 (2026-12-18; #465, merge `b43901f2`, MERGED the same day; the twin of the bundle of mercury-composable #748 and #750):** the bundle is `index-CRxbUkyR`, deployed from the Java repository's `main` with this engine's half of RFC-0021 in one pull request: the Deploy view names one switch, names the store and has a Sync action, and of the 45 help pages `help deploy.md` changed. The starter template's scripts and their README are the Java repository's, byte for byte, and are copied with a bundle that reads the same answers ([[hot-deploy-store-twin]]).
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 38 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 39 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -399,7 +399,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 21 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 22 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
