@@ -269,8 +269,8 @@ layers shipped; the two above have held through every re-verify.)*
 - **Every Redis client of the family supports a regular Redis with replicas for failover and a Redis Cluster
   for sharding (the maintainer, 2026-12-18, in the Java repository: "for consistency and deployment to
   different cloud operators, all redis client in the mercury repos (Java, Rust, Python and Node) should
-  support both regular Redis with replicas for failover and Redis cluster for sharding"; Increment 252, the
-  twin of mercury-composable #757, #758 and #759).** `mercury-redis-connection` is the one place that opens
+  support both regular Redis with replicas for failover and Redis cluster for sharding"; Increment 252, #469,
+  the twin of mercury-composable #757, #758 and #759).** `mercury-redis-connection` is the one place that opens
   a Redis client: `RedisBackend::connect` chooses the managed connection or the cluster connection from
   `<prefix>cluster.detect` and `<prefix>cluster.mode`, and the cache, the deployment store and - since this
   increment - the graph state store and the store of sync-over-async connect through it. The backend follows
