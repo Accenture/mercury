@@ -2,7 +2,7 @@
   maintainer, 2026-12-18: "Start the Rust twin").** The Java side was built and driven first, in his order
   ("please complete the Java implementation to validate correctness of the features before doing the Rust
   twin"): mercury-composable #747 to #753. Here it is two increments.
-  - **Increment 248, the engine's half (#465, open):** the `DeploymentStore` trait, one switch
+  - **Increment 248, the engine's half (#465, merge `b43901f2`, MERGED 2026-12-18):** the `DeploymentStore` trait, one switch
     (`graph.hot.deploy`; the retired `graph.hot.undeploy` is reported), `graph.hot.store`, a deployment
     committed before it is served, the reconcile that never removes and the sync that does, `POST
     /api/graph-set/sync`, the list's 503 and its `store`, 503 for an unknown graph id until the store is read,
@@ -18,4 +18,4 @@
     runtime's blocking pool; the message for `graph.hot.store=redis` without a store names the crate, where the
     Java message names the extension on the classpath.
   → serves: vision-mercury
-  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-062407 -->
+  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: working | origin: 2026-12-18-062407 -->
