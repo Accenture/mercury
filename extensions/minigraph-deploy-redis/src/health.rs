@@ -80,10 +80,9 @@ fn health(store: Option<String>) -> Result<EventEnvelope, AppError> {
         };
         return Ok(answer(vec![(STATUS, status.to_string())]));
     };
-    if !subscriber.is_subscribed() || !subscriber.is_reconciled() {
-        let problem = subscriber
-            .problem()
-            .unwrap_or_else(|| "the reconcile is not finished".to_string());
+    // one read: the subscriber holds what it knows as one value, and the problem is there exactly
+    // while the instance is not subscribed or not reconciled
+    if let Some(problem) = subscriber.problem() {
         return Err(AppError::new(503, problem));
     }
     let store = store.unwrap_or_default();

@@ -75,7 +75,13 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
      established. A Redis that is not there at the start does not stop the application.
    - **`graph.deployment.health`** answers from the subscription's state and makes no call to Redis: 503 with
      the reason for an instance that is not subscribed, one whose reconcile has not finished and one that
-     differs from the store. Name it in `optional.health.dependencies`.
+     differs from the store. Name it in `optional.health.dependencies`. The subscription's state is one value
+     that the function reads once, so a 503 always carries its reason (Increment 253, the twin of
+     mercury-composable #760): with the state in three fields, 1,405 of 1.38 million reads that found the
+     instance unhealthy while its connection was dropped 200 times found no reason, and the function then
+     answered `the reconcile is not finished` whatever the cause. A reconcile that ends after its subscription
+     was lost, or after a later one was established, changes nothing: it had marked the instance reconciled
+     before the reconcile of the live subscription had finished.
    - **Configuration.** `graph.hot.namespace`, the scope of the keys and the channel, the application's name
      unless set; `graph.hot.redis.*`, the connection, each key falling back to its `redis.*` form and read when
      a connection is opened.
@@ -88,7 +94,7 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
      each pinned by a test of this repository: the one switch and its 503, the eight of the deployment store
      and the health function's. The getting-started guide and the README name the crate: the workspace
      publishes fifteen crates from the next release on.
-   - **Tests.** The store's contract, the subscriber and an end-to-end suite with the engine, 11 tests. The test
+   - **Tests.** The store's contract, the subscriber and an end-to-end suite with the engine, 12 tests. The test
      double runs no Lua, so it answers the two scripts through a twin that the suites register; with
      `MERCURY_TEST_REDIS=host:port` the same suites run against that server, where the scripts themselves
      answer, and they pass on Redis 7.4. The double gained hashes, the hook for a script twin, and a relay
