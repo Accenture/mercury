@@ -38,7 +38,7 @@
 //!   the normal case, not an error). The record is CONSUMED atomically on
 //!   retrieval, so a duplicate resume request cannot execute the
 //!   continuation twice (at-most-once resume) — via native GETDEL on Redis
-//!   6.2+, or a MULTI/EXEC GET+DEL transaction on older servers (the
+//!   6.2+, or one script that pairs GET with DEL on older servers (the
 //!   strategy is detected from `INFO server` and stated in the startup log,
 //!   since enterprise deployments rarely control their managed Redis
 //!   version and the redis-standalone Windows binary is 5.0.14).
@@ -47,14 +47,19 @@
 //! NEVER by the knowledge-graph engine — the store behind a checkpoint is an
 //! application deployment choice; engine tests use a temp-file mock instead.
 //! Connection management and the `redis.*` configuration keys live in
-//! [`connection`].
+//! [`connection`]: the store connects through the shared
+//! `mercury-redis-connection` backend, so it runs on a regular Redis and on a
+//! Redis Cluster.
 
 mod connection;
+
+pub use connection::{cluster, force_consume_strategy};
 
 use std::collections::HashMap;
 
 use async_trait::async_trait;
 use platform_core::{preload, AppError, ComposableFunction, EventEnvelope};
+use redis_connection::{CommandError, Replay};
 use rmpv::Value;
 
 use connection::store_key;
@@ -105,15 +110,19 @@ impl ComposableFunction for PersistModel {
             return Err(AppError::new(400, "Invalid ttl"));
         }
         let bytes = pack(input.body());
-        let mut redis = connection::manager().await?;
-        with_deadline(
-            redis::cmd("SETEX")
-                .arg(store_key(&graph_id, &cid, index.as_deref()))
-                .arg(ttl_seconds)
-                .arg(bytes)
-                .query_async::<()>(&mut redis),
-        )
-        .await?;
+        let backend = connection::backend().await?;
+        let key = store_key(&graph_id, &cid, index.as_deref());
+        // writing the same record under the same key again changes nothing, so a SETEX that a
+        // lost connection interrupted is sent once more (the Java store's Lettuce requeues it)
+        backend
+            .attempt(Replay::Idempotent, || {
+                let mut redis = backend.connection();
+                let mut command = redis::cmd("SETEX");
+                command.arg(&key).arg(ttl_seconds).arg(&bytes);
+                async move { command.query_async::<()>(&mut redis).await }
+            })
+            .await
+            .map_err(store_failure)?;
         log::info!("Persisted workflow state for graph {graph_id}, cid {cid}, ttl={ttl_seconds}s");
         Ok(EventEnvelope::new()
             .set_raw_body(Value::Map(vec![(Value::from("stored"), Value::from(true))])))
@@ -145,28 +154,31 @@ impl ComposableFunction for RetrieveModel {
         let graph_id = required_field(input.body(), GRAPH)?;
         // optional - present only when the caller is one iteration of a for_each fan-out
         let index = optional_field(input.body(), INDEX);
-        let mut redis = connection::manager().await?;
+        let backend = connection::backend().await?;
         let key = store_key(&graph_id, &cid, index.as_deref());
-        let data: Option<Vec<u8>> = if connection::native_getdel() {
-            with_deadline(redis::cmd("GETDEL").arg(&key).query_async(&mut redis)).await?
+        // GETDEL on Redis 6.2+. Servers older than that get one script that pairs GET with
+        // DEL - the at-most-once resume guarantee holds on both paths (a plain sequential GET
+        // then DEL would open a double-resume race). Either is one command on one key, sent
+        // to the node that owns the key, so it is atomic on a regular Redis and on a Redis
+        // Cluster alike (the Java store sends the same script).
+        let mut consume = if connection::native_getdel() {
+            redis::cmd("GETDEL")
         } else {
-            // servers older than 6.2: an equally atomic MULTI/EXEC GET+DEL -
-            // the at-most-once resume guarantee holds on both paths (a plain
-            // sequential GET then DEL would open a double-resume race). The
-            // atomic pipeline is written as ONE contiguous batch on the
-            // multiplexed connection, so another request cannot interleave
-            // between MULTI and EXEC (the Java port serializes explicitly
-            // for the same guarantee).
-            let (value, _deleted): (Option<Vec<u8>>, i64) = with_deadline(
-                redis::pipe()
-                    .atomic()
-                    .get(&key)
-                    .del(&key)
-                    .query_async(&mut redis),
-            )
-            .await?;
-            value
+            let mut script = redis::cmd("EVAL");
+            script.arg(connection::CONSUME_SCRIPT).arg(1);
+            script
         };
+        consume.arg(&key);
+        // never sent again after a lost connection: a consume whose reply was lost has
+        // removed the record, and a second one would answer that there is none
+        let data: Option<Vec<u8>> = backend
+            .attempt(Replay::NotIdempotent, || {
+                let mut redis = backend.connection();
+                let consume = consume.clone();
+                async move { consume.query_async(&mut redis).await }
+            })
+            .await
+            .map_err(store_failure)?;
         match data {
             None => Ok(EventEnvelope::new().set_raw_body(Value::Map(vec![]))),
             Some(bytes) => {
@@ -232,26 +244,14 @@ fn unpack(bytes: &[u8]) -> Value {
     rmpv::decode::read_value(&mut &bytes[..]).unwrap_or(Value::Map(vec![]))
 }
 
-/// Bound a Redis round-trip by `redis.timeout.ms` and normalize failures to
-/// AppError, so a broken store surfaces as the suspend/resume skill's loud
-/// failure instead of an indefinite hang. A round trip without an answer in
-/// time reads `Redis request timed out after N ms`, N being that timeout in
-/// milliseconds - the text of the shared Redis foundation.
-async fn with_deadline<T>(
-    fut: impl std::future::Future<Output = Result<T, redis::RedisError>>,
-) -> Result<T, AppError> {
-    let timeout = connection::request_timeout();
-    let timed_out = || {
-        AppError::new(
-            500,
-            format!("Redis request timed out after {} ms", timeout.as_millis()),
-        )
-    };
-    match tokio::time::timeout(timeout, fut).await {
-        Ok(Ok(value)) => Ok(value),
-        // the crate's own response timeout is the same deadline: one failure, one text
-        Ok(Err(e)) if e.is_timeout() => Err(timed_out()),
-        Ok(Err(e)) => Err(AppError::new(500, format!("Redis error - {e}"))),
-        Err(_) => Err(timed_out()),
+/// A failed round trip as the store reports it, so a broken store surfaces as the
+/// suspend/resume skill's loud failure. The backend bounds a round trip by
+/// `redis.timeout.ms`; one without an answer in time reads `Redis request timed out after
+/// N ms`, N being that timeout in milliseconds - the text of the shared Redis foundation.
+/// The store keeps its own status (500), as the Java store does.
+fn store_failure(failure: CommandError) -> AppError {
+    match failure {
+        CommandError::TimedOut(_) => AppError::new(500, failure.to_string()),
+        CommandError::Redis(error) => AppError::new(500, format!("Redis error - {error}")),
     }
 }

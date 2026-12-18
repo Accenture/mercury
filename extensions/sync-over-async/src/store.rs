@@ -75,10 +75,15 @@ pub struct ReturnRouteStore {
 }
 
 impl ReturnRouteStore {
-    /// Connect the store's own standalone backend — the managed connection plus
-    /// the heartbeat monitor — from the `soa.redis.*` settings.
+    /// Connect the store's own backend from the `soa.redis.*` settings: on a
+    /// regular Redis the managed connection plus the heartbeat monitor, on a Redis
+    /// Cluster the cluster connection - chosen by the two cluster keys, as the Java
+    /// store's is. Every command of the store is on one key, but the cleanup's
+    /// `DEL` of the route and the queue, which the cluster client sends to the
+    /// node of each key; the wake-up `PUBLISH` reaches a subscriber on any node
+    /// through the cluster bus.
     pub async fn connect(settings: &RedisSettings) -> Result<Self, AppError> {
-        Ok(Self::new(RedisBackend::connect_standalone(settings).await?))
+        Ok(Self::new(RedisBackend::connect(settings).await?))
     }
 
     pub fn new(backend: RedisBackend) -> Self {

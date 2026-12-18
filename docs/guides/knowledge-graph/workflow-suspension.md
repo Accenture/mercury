@@ -375,7 +375,7 @@ curl -s -X POST http://127.0.0.1:8085/api/graph/tutorial-14 \
   nesting levels carries too many side effects to reason about, and nested `for_each` is
   discouraged on its own terms as a formula for slow performance. Flatten the model.
 - **One resume per transaction.** The shipped stores consume the record atomically on
-  retrieval (Redis `GETDEL` on 6.2+, or a `MULTI/EXEC` `GET`+`DEL` transaction on older
+  retrieval (Redis `GETDEL` on 6.2+, or one script that pairs `GET` with `DEL` on older
   servers — detected automatically), so a duplicate resume — a double click, a retried
   message — finds nothing and behaves as a fresh run instead of double-executing the
   continuation.
@@ -501,16 +501,21 @@ and `v1.redis.retrieve.model` (atomic consume-on-retrieve). Records are keyed
 independently under a shared business correlation ID — plus a third `:{index}` segment
 when the graph runs as one iteration of a parent's `for_each` fan-out, so concurrent
 iterations do not collide (see [the `for_each` rule](#design-rules)). The consume strategy is
-**version-aware**: native `GETDEL` on Redis 6.2+, or an equally atomic `MULTI/EXEC`
-`GET`+`DEL` transaction on older servers — detected once per connection from
+**version-aware**: native `GETDEL` on Redis 6.2+, or one equally atomic script that pairs
+`GET` with `DEL` on older servers — detected once per connection from
 `INFO server` and stated in the startup log, since enterprise deployments rarely control
 their managed Redis version (and the community Windows binary used by `redis-standalone`
 is 5.0.14). Add the crate (`mercury-minigraph-state-redis = "4.12"` — the two functions
 register automatically at link time); the connection
 is lazy, so the application boots normally without Redis until a workflow actually
-suspends. Configuration uses the same
-`redis.*` keys as the sync-over-async extension (`redis.host`, `redis.port`,
-`redis.password`, `redis.ssl`, `redis.database`, `redis.timeout.ms`), and the worker
+suspends. **The store runs on a regular Redis - one primary, with or without replicas - and
+on a Redis Cluster:** it connects through the shared `mercury-redis-connection` crate, which
+asks the server which one it is (`redis.cluster.detect=auto`, the default), and every
+operation is one command on one key, so on a cluster the records are spread over the shards.
+Configuration uses the plain `redis.*` keys that the [distributed cache](../distributed-cache.md)
+reads (`redis.host`, `redis.port`, `redis.username`, `redis.password`, `redis.ssl`,
+`redis.database`, `redis.timeout.ms`, `redis.cluster.detect`, `redis.cluster.mode`,
+`redis.cluster.nodes`), and the worker
 counts are ops-tunable via `worker.instances.v1.redis.persist.model` /
 `worker.instances.v1.redis.retrieve.model`. See the module README for details.
 

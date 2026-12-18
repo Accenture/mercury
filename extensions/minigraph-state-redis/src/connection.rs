@@ -15,33 +15,40 @@
 //
 
 //! Lazily initialized, shared Redis connection for the graph state-store
-//! functions — Rust port of the Java `RedisStateConnection` (Lettuce there,
-//! the `redis` crate's `ConnectionManager` here: one shared multiplexed
-//! connection with automatic reconnection after an outage).
+//! functions — Rust port of the Java `RedisStateConnection`.
+//!
+//! The connection is the shared `mercury-redis-connection` backend, as in the
+//! Java module, so the store runs on a regular Redis (one primary, with or
+//! without replicas) and on a Redis Cluster alike: `redis.cluster.detect=auto`,
+//! the default, asks the server which one it is, and otherwise
+//! `redis.cluster.mode` decides. Every operation of the store is one command on
+//! one key, so on a cluster the client sends it to the node that owns the key's
+//! slot and no command spans two slots.
 //!
 //! The connection is created on first use, so an application that includes
 //! this extension boots normally even when Redis is unreachable — the first
 //! suspend or resume then fails loudly instead. A failed first connection is
-//! not cached: the next call retries.
+//! not cached: the next call retries, with the configuration and the topology
+//! read afresh.
 //!
-//! Configuration keys (shared with the sync-over-async family, so an
-//! application configures Redis once): `redis.host`, `redis.port`,
-//! `redis.password`, `redis.ssl`, `redis.database`, `redis.timeout.ms` — all
-//! resolvable through the usual `${ENV_VAR:default}` substitution, e.g.
+//! Configuration keys (shared with the cache, the sync-over-async family and
+//! the deployment store, so an application configures Redis once):
+//! `redis.host`, `redis.port`, `redis.username`, `redis.password`, `redis.ssl`,
+//! `redis.database`, `redis.timeout.ms`, `redis.cluster.detect`,
+//! `redis.cluster.mode` and `redis.cluster.nodes` — all resolvable through the
+//! usual `${ENV_VAR:default}` substitution, e.g.
 //! `redis.password=${REDIS_PASSWORD:}`.
 //!
 //! `redis.timeout.ms` is the one deadline of a round trip, as the Java store
-//! gives it to Lettuce (`RedisURI.withTimeout`). The `redis` crate has timeouts
-//! of its own - 500 ms for a response, one second for a connection attempt -
-//! so the manager is built with the configured value for both; left at the
-//! crate's defaults they answered first.
+//! gives it to Lettuce. The `redis` crate has timeouts of its own - 500 ms for
+//! a response, one second for a connection attempt - so the backend builds its
+//! connection with the configured value for both; left at the crate's defaults
+//! they answered first.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
-use platform_core::{AppConfigReader, AppError};
-use redis::aio::{ConnectionManager, ConnectionManagerConfig};
-use redis::{ConnectionAddr, IntoConnectionInfo, RedisConnectionInfo};
+use platform_core::AppError;
+use redis_connection::{ConnectError, RedisBackend, RedisConfig, BASE_PREFIX};
 use tokio::sync::OnceCell;
 
 /// One shared namespace so a workflow suspended by one application instance
@@ -73,117 +80,110 @@ pub(crate) fn store_key(graph_id: &str, cid: &str, index: Option<&str>) -> Strin
 const REDIS_VERSION: &str = "redis_version:";
 const UNKNOWN: &str = "unknown";
 
-static MANAGER: OnceCell<ConnectionManager> = OnceCell::const_new();
+/// GET and DEL as one script on one key, for a server without GETDEL (the Java
+/// `RedisStateConnection.CONSUME_SCRIPT`, the same text). A script runs as a
+/// whole, so the pair is atomic on a regular Redis and on a Redis Cluster,
+/// where the client sends the script to the node that owns the key. A
+/// MULTI/EXEC transaction is tied to one connection to one node.
+pub(crate) const CONSUME_SCRIPT: &str =
+    "local v = redis.call('GET', KEYS[1]) if v then redis.call('DEL', KEYS[1]) end return v";
+
+static BACKEND: OnceCell<RedisBackend> = OnceCell::const_new();
 
 /// Whether the connected server supports GETDEL (Redis 6.2+). Enterprise
 /// deployments rarely control their managed Redis version (AWS/Azure/GCP),
 /// and the redis-standalone Windows binary is 5.0.14 — detected once from
-/// `INFO server` when the shared manager is first built. Because the manager
+/// `INFO server` when the shared backend is first built. Because the backend
 /// reconnects internally, a mid-run failover to a DIFFERENT-version server
-/// keeps the detected strategy (the Java port has the same exposure until
-/// its connection closes).
+/// keeps the detected strategy (the Java port has the same exposure).
 static NATIVE_GETDEL: AtomicBool = AtomicBool::new(true);
 
 /// True when the consume strategy is native GETDEL (Redis 6.2+); false
-/// selects the equally atomic MULTI/EXEC GET+DEL transaction.
+/// selects the equally atomic script that pairs GET with DEL.
 pub(crate) fn native_getdel() -> bool {
     NATIVE_GETDEL.load(Ordering::Relaxed)
 }
 
-/// The shared connection manager, connecting on first use (Java
-/// `RedisStateConnection.commands()`). `ConnectionManager` is a cheap clone
-/// over one multiplexed connection and reconnects automatically.
-pub(crate) async fn manager() -> Result<ConnectionManager, AppError> {
-    MANAGER
+/// The store's shared backend, connecting on first use (Java
+/// `RedisStateConnection.commands()`). The backend is a cheap clone over one
+/// multiplexed connection - the managed, reconnecting one on a regular Redis,
+/// the cluster connection on a Redis Cluster - and a command is issued through
+/// it the same way for both.
+pub(crate) async fn backend() -> Result<RedisBackend, AppError> {
+    BACKEND
         .get_or_try_init(connect)
         .await
         .cloned()
         .map_err(|e| AppError::new(500, format!("Redis unavailable - {e}")))
 }
 
-/// The per-request deadline (`redis.timeout.ms`, default 5000).
-pub(crate) fn request_timeout() -> Duration {
-    let config = AppConfigReader::get_instance();
-    let ms: u64 = config
-        .get_property_or("redis.timeout.ms", "5000")
-        .trim()
-        .parse()
-        .unwrap_or(5000);
-    Duration::from_millis(ms.max(1))
+/// True when the store's backend is open and talks to a Redis Cluster.
+pub fn cluster() -> bool {
+    BACKEND.get().is_some_and(RedisBackend::cluster)
 }
 
-async fn connect() -> Result<ConnectionManager, redis::RedisError> {
-    let config = AppConfigReader::get_instance();
-    let host = config.get_property_or("redis.host", "127.0.0.1");
-    let port: u16 = config
-        .get_property_or("redis.port", "6379")
-        .trim()
-        .parse()
-        .unwrap_or(6379);
-    let password = config.get_property_or("redis.password", "");
-    let ssl = config
-        .get_property_or("redis.ssl", "false")
-        .eq_ignore_ascii_case("true");
-    let database: i64 = config
-        .get_property_or("redis.database", "0")
-        .trim()
-        .parse()
-        .unwrap_or(0);
-    let addr = if ssl {
-        ConnectionAddr::TcpTls {
-            host: host.clone(),
-            port,
-            insecure: false,
-            tls_params: None,
-        }
-    } else {
-        ConnectionAddr::Tcp(host.clone(), port)
-    };
-    let mut redis_settings = RedisConnectionInfo::default().set_db(database);
-    if !password.trim().is_empty() {
-        redis_settings = redis_settings.set_password(&password);
-    }
-    let info = addr
-        .into_connection_info()?
-        .set_redis_settings(redis_settings);
-    let client = redis::Client::open(info)?;
-    // the configured timeout is the crate's own too, on this connection and on every one
-    // the manager rebuilds (module docs)
-    let settings = ConnectionManagerConfig::new()
-        .set_response_timeout(Some(request_timeout()))
-        .set_connection_timeout(Some(request_timeout()));
+/// Force the consume strategy (true = native GETDEL, false = the script), for a
+/// suite that runs both on one server (Java `overrideConsumeStrategy`). The
+/// first connection detects the strategy, so a suite forces it after that.
+#[doc(hidden)]
+pub fn force_consume_strategy(native: bool) {
+    NATIVE_GETDEL.store(native, Ordering::Relaxed);
+}
+
+async fn connect() -> Result<RedisBackend, ConnectError> {
+    let config = RedisConfig::from_prefix(BASE_PREFIX);
     // establishes the first connection now, so an unreachable Redis fails
     // loudly on the first suspend/resume instead of hanging silently
-    let connecting = client.get_connection_manager_with_config(settings);
-    let manager = tokio::time::timeout(request_timeout(), connecting)
-        .await
-        .map_err(|_| {
-            redis::RedisError::from(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                "connection timed out",
-            ))
-        })??;
+    let backend = RedisBackend::connect(&config).await?;
     // detect the consume strategy from the server version - an undetectable
-    // version selects the transactional fallback, which works everywhere
-    let mut probe = manager.clone();
+    // version selects the scripted fallback, which works everywhere
+    let mut probe = backend.connection();
     let version = match tokio::time::timeout(
-        request_timeout(),
+        config.timeout(),
         redis::cmd("INFO")
             .arg("server")
-            .query_async::<String>(&mut probe),
+            .query_async::<redis::Value>(&mut probe),
     )
     .await
     {
-        Ok(Ok(info)) => redis_version(&info),
+        Ok(Ok(info)) => redis_version_in(&info),
         _ => UNKNOWN.to_string(),
     };
     let getdel = supports_getdel(&version);
     NATIVE_GETDEL.store(getdel, Ordering::Relaxed);
+    let topology = if backend.cluster() {
+        "a Redis Cluster".to_string()
+    } else {
+        format!("database {}", config.database())
+    };
     log::info!(
-        "Graph state store connected to redis://{host}:{port}/{database} (Redis {version}, consume via {})",
-        if getdel { "GETDEL" } else { "transactional GET+DEL" }
+        "Graph state store connected to Redis at {} ({topology}, Redis {version}, consume via {})",
+        backend.endpoint(),
+        if getdel { "GETDEL" } else { "scripted GET+DEL" }
     );
-    Ok(manager)
+    Ok(backend)
+}
+
+/// The server version in the reply to `INFO server`. A regular Redis answers
+/// one text; a cluster connection asks every primary and answers one text per
+/// node, so the reply is searched wherever its texts are - the first version
+/// found is the cluster's, or "unknown".
+fn redis_version_in(reply: &redis::Value) -> String {
+    match reply {
+        redis::Value::BulkString(bytes) => redis_version(&String::from_utf8_lossy(bytes)),
+        redis::Value::SimpleString(text) => redis_version(text),
+        redis::Value::VerbatimString { text, .. } => redis_version(text),
+        redis::Value::Array(items) | redis::Value::Set(items) => first_version(items.iter()),
+        redis::Value::Map(entries) => first_version(entries.iter().map(|(_, value)| value)),
+        _ => UNKNOWN.to_string(),
+    }
+}
+
+fn first_version<'a>(values: impl Iterator<Item = &'a redis::Value>) -> String {
+    values
+        .map(redis_version_in)
+        .find(|version| version != UNKNOWN)
+        .unwrap_or_else(|| UNKNOWN.to_string())
 }
 
 /// Extract the server version from `INFO server` output, or "unknown" when
@@ -198,7 +198,7 @@ fn redis_version(server_info: &str) -> String {
 }
 
 /// GETDEL needs Redis 6.2 or later; an unparseable version selects the
-/// transactional fallback, which works on every server (Java
+/// scripted fallback, which works on every server (Java
 /// `RedisStateConnection.supportsGetdel`).
 fn supports_getdel(version: &str) -> bool {
     let mut parts = version.split('.');

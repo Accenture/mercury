@@ -36,6 +36,7 @@
 //! | pub/sub | `SUBSCRIBE`, `UNSUBSCRIBE`, `PUBLISH` (out-of-band `message` push frames) |
 //! | transactions | `MULTI`, `EXEC`, `DISCARD` with per-connection queueing |
 //! | housekeeping | `PING`, `INFO server`, `FLUSHALL`, and tolerant handshake chatter |
+//! | roles | `REPLICAOF host port` makes the server a read-only replica that refuses a write with `READONLY`, as a demoted primary does; `REPLICAOF NO ONE` makes it a primary again (nothing is replicated) |
 //! | auth | `AUTH` — see [`start_resp_double_with_password`] for the `requirepass` mode |
 //!
 //! Parameterized by the `redis_version` its `INFO server` reply reports, so
@@ -46,7 +47,7 @@
 //! went over the wire.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -123,7 +124,7 @@ pub struct ScriptCall<'a> {
     pub args: &'a [Vec<u8>],
 }
 
-/// The server as a script sees it: the hashes of the key space and the channels. A twin runs
+/// The server as a script sees it: the strings and hashes of the key space and the channels. A twin runs
 /// under the lock of the key space, as a script runs alone on a real server.
 pub struct ScriptServer<'a> {
     map: &'a mut HashMap<Vec<u8>, StoredValue>,
@@ -131,6 +132,18 @@ pub struct ScriptServer<'a> {
 }
 
 impl ScriptServer<'_> {
+    /// `GET`: the string under the key, or `None` when it is absent, expired or of another type.
+    pub fn get(&mut self, key: &[u8]) -> Option<Vec<u8>> {
+        live_entry(self.map, key)?.text().map(<[u8]>::to_vec)
+    }
+
+    /// `DEL` of one key: whether a live key was removed.
+    pub fn del(&mut self, key: &[u8]) -> bool {
+        let live = live_entry(self.map, key).is_some();
+        self.map.remove(key);
+        live
+    }
+
     /// `HGET`: the field's value, or `None`.
     pub fn hget(&mut self, key: &[u8], field: &[u8]) -> Option<Vec<u8>> {
         match &live_entry(self.map, key)?.data {
@@ -201,6 +214,8 @@ async fn start_with(
     let store: SharedStore = Arc::new(Mutex::new(HashMap::new()));
     let journal: CommandJournal = Arc::new(Mutex::new(Vec::new()));
     let subscribers: Subscribers = Arc::new(Mutex::new(HashMap::new()));
+    // the server's role, shared by its connections: a replica refuses a write (`REPLICAOF`)
+    let read_only = Arc::new(AtomicBool::new(false));
     let shared = store.clone();
     let shared_journal = journal.clone();
     let version = version.to_string();
@@ -215,6 +230,7 @@ async fn start_with(
             let version = version.clone();
             let required_password = required_password.clone();
             let scripts = scripts.clone();
+            let read_only = read_only.clone();
             tokio::spawn(async move {
                 serve_connection(
                     socket,
@@ -224,6 +240,7 @@ async fn start_with(
                     version,
                     required_password,
                     scripts,
+                    read_only,
                 )
                 .await
             });
@@ -249,8 +266,11 @@ struct Connection {
     authenticated: bool,
     /// The twin that answers `EVAL`, if the suite registered one.
     scripts: Option<ScriptTwin>,
+    /// The server's role: true while it is a replica, which refuses a write.
+    read_only: Arc<AtomicBool>,
 }
 
+#[allow(clippy::too_many_arguments)] // the shared state of one server, handed to each connection
 async fn serve_connection(
     socket: tokio::net::TcpStream,
     store: SharedStore,
@@ -259,6 +279,7 @@ async fn serve_connection(
     version: String,
     required_password: Option<String>,
     scripts: Option<ScriptTwin>,
+    read_only: Arc<AtomicBool>,
 ) {
     let (mut reader, mut writer) = socket.into_split();
     // every frame leaves through this lane, so a PUBLISH from another
@@ -282,12 +303,15 @@ async fn serve_connection(
         authenticated: required_password.is_none(),
         required_password,
         scripts,
+        read_only,
     };
     let mut buffer: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 4096];
     // per-connection MULTI state: Some(queue) while a transaction is open -
-    // queued commands reply +QUEUED and execute together on EXEC
+    // queued commands reply +QUEUED and execute together on EXEC; a command
+    // refused while it is queued discards the block at EXEC, as a server does
     let mut queued: Option<Vec<Vec<Vec<u8>>>> = None;
+    let mut discarded = false;
     loop {
         // parse as many complete commands as the buffer holds
         while let Some((args, consumed)) = parse_resp_array(&buffer) {
@@ -316,9 +340,19 @@ async fn serve_connection(
             let reply = match command.as_str() {
                 "MULTI" => {
                     queued = Some(Vec::new());
+                    discarded = false;
                     b"+OK\r\n".to_vec()
                 }
                 "EXEC" => match queued.take() {
+                    Some(_) if discarded => {
+                        discarded = false;
+                        b"-EXECABORT Transaction discarded because of previous errors.\r\n".to_vec()
+                    }
+                    // the role changed between the queueing and EXEC: the block is refused whole
+                    Some(commands) if commands.iter().any(|c| refused_by_role(c, &connection)) => {
+                        format!("-EXECABORT Transaction discarded because of: {READ_ONLY}\r\n")
+                            .into_bytes()
+                    }
                     Some(commands) => {
                         let mut out = format!("*{}\r\n", commands.len()).into_bytes();
                         for queued_args in &commands {
@@ -330,9 +364,15 @@ async fn serve_connection(
                 },
                 "DISCARD" => {
                     queued = None;
+                    discarded = false;
                     b"+OK\r\n".to_vec()
                 }
                 _ => match queued.as_mut() {
+                    // a read-only replica refuses a write when it is queued
+                    Some(_) if refused_by_role(&args, &connection) => {
+                        discarded = true;
+                        format!("-{READ_ONLY}\r\n").into_bytes()
+                    }
                     Some(queue) => {
                         queue.push(args.clone());
                         b"+QUEUED\r\n".to_vec()
@@ -408,8 +448,57 @@ fn parse_prefixed_int(buffer: &[u8], pos: usize, prefix: u8) -> Option<(i64, usi
     Some((text.parse().ok()?, line_end + 2))
 }
 
+/// The commands that a read-only replica refuses, among those the double serves.
+const WRITES: [&str; 12] = [
+    "SET", "SETEX", "DEL", "GETDEL", "EXPIRE", "RPUSH", "LPUSH", "LPOP", "HSET", "HDEL", "EVAL",
+    "FLUSHALL",
+];
+
+/// What a read-only replica answers to a write.
+const READ_ONLY: &str = "READONLY You can't write against a read only replica.";
+
+/// What a read-only replica answers to a script at its first write, which is how the double
+/// takes every `EVAL`. A server from Redis 7 on answers with the `READONLY` code and names the
+/// script; an older one wraps the refusal in the script's error, under the `ERR` code (asked
+/// of Redis 7.4.12 and of Redis 6.2.11 on 2026-12-18). The double computes no digest: the
+/// script is named by a placeholder.
+fn refused_script(version: &str) -> Vec<u8> {
+    const DIGEST: &str = "0000000000000000000000000000000000000000";
+    let major: u32 = version
+        .split('.')
+        .next()
+        .and_then(|major| major.parse().ok())
+        .unwrap_or(0);
+    if major >= 7 {
+        format!("-{READ_ONLY} script: {DIGEST}, on @user_script:1.\r\n").into_bytes()
+    } else {
+        format!(
+            "-ERR Error running script (call to f_{DIGEST}): @user_script:1: @user_script: 1: \
+             -{READ_ONLY}\r\n"
+        )
+        .into_bytes()
+    }
+}
+
+/// True for a write on a server whose role is a read-only replica.
+fn refused_by_role(args: &[Vec<u8>], connection: &Connection) -> bool {
+    connection.read_only.load(Ordering::SeqCst) && WRITES.contains(&command_name(args).as_str())
+}
+
 fn dispatch(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
     let command = command_name(args);
+    // the role of the server: a replica refuses a write as a demoted primary does
+    if command == "REPLICAOF" && args.len() == 3 {
+        let primary = args[1].eq_ignore_ascii_case(b"NO") && args[2].eq_ignore_ascii_case(b"ONE");
+        connection.read_only.store(!primary, Ordering::SeqCst);
+        return b"+OK\r\n".to_vec();
+    }
+    if refused_by_role(args, connection) {
+        if command == "EVAL" {
+            return refused_script(&connection.version);
+        }
+        return format!("-{READ_ONLY}\r\n").into_bytes();
+    }
     match command.as_str() {
         // pub/sub touches the subscriber registry, not the key space
         "SUBSCRIBE" => return subscribe(args, connection),
@@ -884,6 +973,7 @@ pub struct BounceProxy {
     acceptor: Mutex<Option<JoinHandle<()>>>,
     reply_delay_ms: Arc<AtomicU64>,
     outage: Arc<AtomicBool>,
+    target: Arc<AtomicU16>,
 }
 
 impl BounceProxy {
@@ -899,12 +989,15 @@ impl BounceProxy {
         let reply_delay = reply_delay_ms.clone();
         let outage = Arc::new(AtomicBool::new(false));
         let down = outage.clone();
+        let target = Arc::new(AtomicU16::new(target_port));
+        let aim = target.clone();
         let acceptor = tokio::spawn(async move {
             loop {
                 tokio::select! {
                     _ = stopped.changed() => return, // refuse(): drop the listener
                     accepted = listener.accept() => {
                         let Ok((inbound, _)) = accepted else { return };
+                        let target_port = aim.load(Ordering::SeqCst);
                         let Ok(outbound) = TcpStream::connect(("127.0.0.1", target_port)).await
                         else {
                             continue;
@@ -927,7 +1020,15 @@ impl BounceProxy {
             acceptor: Mutex::new(Some(acceptor)),
             reply_delay_ms,
             outage,
+            target,
         }
+    }
+
+    /// Lead every NEW connection to another server, and leave the open ones where they are:
+    /// a managed primary endpoint that has moved to the promoted replica, while a connection
+    /// to the old primary stays open.
+    pub fn retarget(&self, target_port: u16) {
+        self.target.store(target_port, Ordering::SeqCst);
     }
 
     /// The port a client connects to.

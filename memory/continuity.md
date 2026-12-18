@@ -266,6 +266,33 @@ layers shipped; the two above have held through every re-verify.)*
   enough"): there the client is idempotent by default and continues by itself.
   <!-- id: kafka-producer-idempotent-and-replaced-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: archive-candidate | origin: 2026-12-11-024712 -->
 
+- **Every Redis client of the family supports a regular Redis with replicas for failover and a Redis Cluster
+  for sharding (the maintainer, 2026-12-18, in the Java repository: "for consistency and deployment to
+  different cloud operators, all redis client in the mercury repos (Java, Rust, Python and Node) should
+  support both regular Redis with replicas for failover and Redis cluster for sharding"; Increment 252, the
+  twin of mercury-composable #757, #758 and #759).** `mercury-redis-connection` is the one place that opens
+  a Redis client: `RedisBackend::connect` chooses the managed connection or the cluster connection from
+  `<prefix>cluster.detect` and `<prefix>cluster.mode`, and the cache, the deployment store and - since this
+  increment - the graph state store and the store of sync-over-async connect through it. The backend follows
+  a failover that swaps the roles under an open connection: a `READONLY` reply opens the managed connection
+  again through the endpoint and the refused operation is sent once more, whatever its `Replay`.
+  **How to apply:** a crate that needs Redis builds its backend from a `RedisConfig` and sends through
+  `query` or `attempt`; it opens no client of its own, apart from a subscription. Every operation is one
+  command on one key, one script, or one atomic block whose keys share a slot. An operation that is not
+  idempotent is one that the server refuses or runs as a whole, never a plain batch of several commands.
+  **A rule about what a server answers is built on a server's answer, not on the test double's:** the
+  refusal of a read-only replica has four forms - a plain write, a script at its first write (inside
+  `ERR Error running script` on a server older than Redis 7), a write queued in `MULTI` (the crate reports
+  the discarded block as an aborted transaction), an `EXEC` that names the reason - and the first form of
+  this rule read one of them, because the double answered a queued write with `QUEUED`. A change to a Redis
+  client is run on a cluster and on a primary with a replica in containers, with a standalone client forced
+  onto the cluster node as the control, and a failover is probed in four forms: connections dropped, a role
+  swap with the connection left open, a manual failover of a cluster shard, a cluster master stopped. A
+  suite that takes `MERCURY_TEST_REDIS` detects the topology of the server it names. The Java fact is
+  `redis-clients-regular-and-cluster`, and the rollout's thread, `redis-clients-both-topologies`, is in the
+  Java repository's memory. Relates [[blocking-trait-over-async-client-rust]].
+  <!-- id: redis-clients-regular-and-cluster-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-201353 -->
+
 ## Conventions
 
 > Established with the first code (increment 1, 2026-07-15); enforced from the first commit.
@@ -445,7 +472,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 10 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 11 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
   Increment 251, #468, merge `813abc9d`, MERGED the same day, on the maintainer's word for both repositories;
@@ -494,7 +521,7 @@ layers shipped; the two above have held through every re-verify.)*
   registers a twin of its scripts (`start_resp_double_with_scripts`), pins each script's digest so that the
   twin and the text cannot part unseen, and runs the same steps against a server named by
   `MERCURY_TEST_REDIS=host:port`, where the scripts themselves run. Relates [[hot-deploy-store-twin]].
-  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-165009 -->
+  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-165009 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

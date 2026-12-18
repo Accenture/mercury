@@ -24,5 +24,8 @@
     it spawned the relay, so a `bounce` in between severed nothing, and the test would then fail on its count of
     drops, not on a timeout. Closed in Increment 249: the acceptor spawns the link and stores its handle under
     one lock. The failure above is not explained by it and stays open.
+  - **Increment 252 touched the two parts this test stands on, and does not explain the failure:** the
+    relay's target can be moved (`BounceProxy::retarget`), and the backend holds its managed connection in a
+    slot that a `READONLY` reply replaces. The test passes as before on macOS.
   → serves: vision-mercury
-  <!-- id: redis-bounce-test-unanswered-command | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: working | origin: 2026-12-18-161829 -->
+  <!-- id: redis-bounce-test-unanswered-command | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: working | origin: 2026-12-18-161829 -->

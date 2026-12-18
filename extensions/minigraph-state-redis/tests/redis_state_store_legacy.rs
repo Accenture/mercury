@@ -14,19 +14,22 @@
 // limitations under the License.
 //
 
-//! The MULTI/EXEC GET+DEL fallback for Redis servers older than 6.2 — the
+//! The scripted GET+DEL fallback for Redis servers older than 6.2 — the
 //! Rust twin of the Java `RedisStateStoreTest` legacy scenarios (field
 //! report: the redis-standalone Windows binary is 5.0.14, and enterprise
 //! managed Redis versions on AWS/Azure/GCP are outside our control).
 //!
 //! A separate test binary on purpose: the consume strategy is detected once
-//! per process when the shared connection manager is first built, so this
-//! suite gets a fresh detection against a double reporting Redis 5.0.14 —
-//! the FALLBACK path runs for real, not by forcing a flag. The command
-//! journal proves which strategy went over the wire.
+//! per process when the shared backend is first built, so this suite gets a
+//! fresh detection against a double reporting Redis 5.0.14 — the FALLBACK
+//! path runs for real, not by forcing a flag. The command journal proves
+//! which strategy went over the wire. The double runs no Lua, so the suite
+//! registers a twin of the store's one script: GET and DEL under the lock of
+//! the key space, as the script runs alone on a real server.
 
 use redis_test_double as common;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -84,9 +87,25 @@ fn is_empty_map(value: &Value) -> bool {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn transactional_consume_on_servers_older_than_6_2() {
+async fn scripted_consume_on_servers_older_than_6_2() {
     test_support::run_at_exit(platform_core::util::elastic_queue::shutdown_cleanup);
-    let (port, raw_store, journal) = common::start_resp_double("5.0.14").await;
+    // the twin of the store's consume script: the value under KEYS[1], removed with the read
+    let twin: common::ScriptTwin = Arc::new(|call, server| {
+        assert!(
+            call.script
+                .starts_with(b"local v = redis.call('GET', KEYS[1])"),
+            "the store sends one script, its consume script"
+        );
+        let key = call.keys.first().expect("one key");
+        match server.get(key) {
+            Some(value) => {
+                server.del(key);
+                common::ScriptReply::Bulk(value)
+            }
+            None => common::ScriptReply::Nil,
+        }
+    });
+    let (port, raw_store, journal) = common::start_resp_double_with_scripts("5.0.14", twin).await;
     platform_core::resources::prepend_resource_root("tests/resources");
     overrides::set("redis.host", "127.0.0.1");
     overrides::set("redis.port", &port.to_string());
@@ -94,7 +113,7 @@ async fn transactional_consume_on_servers_older_than_6_2() {
     let platform = Platform::get_instance();
     let po = PostOffice::new(&platform);
 
-    // persist -> retrieve round trip through the TRANSACTIONAL consume path
+    // persist -> retrieve round trip through the SCRIPTED consume path
     let cid = uuid::Uuid::new_v4().simple().to_string();
     let envelope = Value::Map(vec![
         (Value::from("cid"), Value::from(cid.as_str())),
@@ -112,7 +131,7 @@ async fn transactional_consume_on_servers_older_than_6_2() {
     let stored = request(&po, PERSIST_ROUTE, "put", envelope).await;
     assert_eq!(200, stored.status(), "persist ack: {:?}", stored.body());
 
-    // full fidelity through MULTI/EXEC GET+DEL, including binary values
+    // full fidelity through the scripted GET+DEL, including binary values
     let restored = request(
         &po,
         RETRIEVE_ROUTE,
@@ -160,7 +179,7 @@ async fn transactional_consume_on_servers_older_than_6_2() {
             .lock()
             .expect("raw store")
             .contains_key(&scoped_key(GRAPH_ID, &cid).into_bytes()),
-        "the transaction must delete the key"
+        "the script must delete the key"
     );
 
     // an absent correlation id is a normal empty result on this path too
@@ -180,19 +199,21 @@ async fn transactional_consume_on_servers_older_than_6_2() {
     assert_eq!(200, absent.status());
     assert!(is_empty_map(absent.body()));
 
-    // the journal PROVES the strategy: MULTI/GET/DEL/EXEC went over the
-    // wire and GETDEL never did - the detection, not a forced flag, chose it
+    // the journal PROVES the strategy: one EVAL per consume went over the wire,
+    // no transaction and no GETDEL - the detection, not a forced flag, chose it
     let commands = journal.lock().expect("journal").clone();
     assert!(
         commands.iter().any(|c| c == "INFO"),
         "strategy detection must probe INFO server: {commands:?}"
     );
-    let atomic_window = commands
-        .windows(4)
-        .any(|w| w == ["MULTI", "GET", "DEL", "EXEC"]);
+    assert_eq!(
+        3,
+        commands.iter().filter(|c| *c == "EVAL").count(),
+        "each of the three retrievals is ONE script: {commands:?}"
+    );
     assert!(
-        atomic_window,
-        "the consume must be ONE contiguous MULTI/GET/DEL/EXEC transaction: {commands:?}"
+        !commands.iter().any(|c| c == "MULTI" || c == "EXEC"),
+        "no transaction: a cluster connection offers none: {commands:?}"
     );
     assert!(
         !commands.iter().any(|c| c == "GETDEL"),

@@ -130,6 +130,30 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    deployed. The list now answers as the other entries do.
    **Upgrade note - READ:** a caller that reads the list of an engine in that state gets 503 where it got an
    empty list. An engine whose hot deployment works, and one whose switch is off (404), answer as before.
+3. **The graph state store runs on a Redis Cluster - `mercury-minigraph-state-redis` connects through
+   `mercury-redis-connection` (Increment 252; the twin of mercury-composable #757).** The suspend and resume
+   state store had a client of its own, for a regular Redis only: pointed at a node of a Redis Cluster, the
+   first record whose key belongs to another node was refused (`Moved: 9361 127.0.0.1:17001`, with a
+   standalone client forced onto a cluster node). It now connects through the shared crate, as the cache and
+   the deployment store do: `redis.cluster.detect=auto`, the default, asks the server which one it is, and
+   otherwise `redis.cluster.mode` decides. Every operation of the store is one command on one key, so on a
+   cluster the client sends it to the node that owns the key's slot and the records of a graph are spread
+   over the shards. The record's key and its bytes are unchanged, so a mixed fleet - Java and Rust, old and
+   new - and the records written before the upgrade are unaffected. The consume-once fallback for a server
+   older than Redis 6.2 is one script that pairs `GET` with `DEL`, the Java store's text, in place of a
+   `MULTI/EXEC` transaction; the guarantee is the same. The store's statuses and texts are unchanged. Run on
+   Redis 7.4.12 in containers: `redis_state_store_topology.rs`, forty records under both consume strategies,
+   on the test double, on the primary of a pair with a replica and on a cluster of three masters with a
+   replica each; a failover of the pair with the open connections dropped (no failed command, where the
+   store's own client failed one with `broken pipe`); a manual failover of a cluster shard (no failed
+   command); a cluster master stopped (one command timed out, every write accepted after 6.9 seconds); in
+   each, every record suspended before the failover resumed after it. **Upgrade note:** the store now reads
+   `redis.username` and the three `redis.cluster.*` keys, which it ignored, and `redis.heartbeat.ms` applies
+   to its connection: an application whose `redis.*` keys name a cluster for its cache now has its state
+   store on that cluster too, which is the purpose. With `redis.cluster.detect=auto` the store sends one
+   `INFO cluster` at its first connection. A Redis ACL user of the store on a server older than 6.2 must be
+   allowed `EVAL`, where it needed `MULTI` and `EXEC`. An application that depends on
+   `mercury-minigraph-state-redis` gets `mercury-redis-connection` with it.
 
 ### Fixed
 
@@ -162,6 +186,45 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    source maps apart. In a Chromium browser, served by the Java engine, the rebuilt and the previous bundle
    give the same page at every step of one scenario. No behaviour change. **Upgrade note:** none; an
    installation that copies the bundle's files out of the binary's resources copies the new file names.
+3. **The store of sync-over-async runs on a Redis Cluster (Increment 252).** The rendezvous store built a
+   standalone connection whatever the two `soa.redis.cluster.*` keys said, while the configuration reference
+   lists them among its keys and the Java store follows them. On a cluster of three masters 288 of 400 steps
+   of the store failed with `Moved`. It now builds its connection as the cache does, from the two keys. Every
+   command of the store is on one key, but the cleanup's `DEL` of the route and the queue, which the cluster
+   client sends to the node of each key; the wake-up `PUBLISH` reaches a subscriber on any node through the
+   cluster bus. On the same cluster: 400 of 400 steps, and 40 of 40 wake-ups received; on a regular Redis
+   the same. **Upgrade note:** an application whose `soa.redis.*` keys, or the plain `redis.*` keys they fall
+   back to, name a Redis Cluster now has its store there, which is the purpose. An application on a regular
+   Redis changes nothing.
+4. **A regular Redis that fails over by a role swap is followed - the shared connection is opened again on a
+   `READONLY` reply and the refused operation is sent once more (Increment 252; the twin of
+   mercury-composable #758 and #759).** A regular Redis with replicas fails over by promoting a replica, and
+   a managed service then moves its primary endpoint. Where the old primary stays up as a replica and the
+   connection to it stays open - a planned failover - every write on that connection was refused with
+   `READONLY You can't write against a read only replica`, for as long as the application ran: nothing drops
+   and nothing times out, and the client reconnects only after a lost connection. Found by a live probe on a
+   primary with a replica behind a relay that plays the endpoint: 30 of 30 writes of the state store refused
+   over 15 seconds, and a suspended workflow could not resume. `mercury-redis-connection` now opens the
+   managed connection again on that reply, through the endpoint, and sends the refused operation once more.
+   The server refused it before running it, so it is never applied twice, which is why the rule holds for an
+   operation that is not idempotent, where the retry after a lost connection does not. The refusal has four
+   forms, each asked of a server (Redis 7.4.12 and 6.2.11): the reply to a plain write; the reply to a
+   script at its first write, which a server older than Redis 7 wraps in the script's error; a write queued
+   in an atomic block, which the server then discards at `EXEC` and the `redis` crate reports as an aborted
+   transaction; and an `EXEC` that names the reason. A plain batch of several commands is refused command by
+   command, so it is sent again only when it is idempotent - the cache's `MPUT`; otherwise the connection is
+   opened again and the caller sees the refusal. A connection younger than one second is kept, so a server
+   that stays read-only costs one reconnect a second and not one per command. The refusal is classified 503
+   `Redis unavailable - READONLY ...`, where it was 500. With the rule, on the same pair: the state store's
+   writes 30 of 30 accepted and every suspended record resumed; the queue push of sync-over-async, an atomic
+   block, 36 of 36 accepted with the queue holding 36, where 28 of 28 after the swap answered 500 with the
+   block not recognised. A failover that drops the connection was followed before and is unchanged.
+   `read_only_failover.rs` pins the rule on two test doubles behind a relay that can be led to the other
+   one, eight tests; `cache.rs` pins the cache's 503. The test double now takes the role of a read-only
+   replica (`REPLICAOF`), refuses a queued write and discards its block as a server does, and answers a
+   refused script by its version. **Upgrade note - READ:** a write that a read-only replica refuses replies
+   503 where it replied 500 with the server's text, and is sent again once: an application that pointed a
+   writing client at a replica on purpose gets the 503 and one reconnect a second.
 
 ### Security
 

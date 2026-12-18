@@ -41,8 +41,8 @@ mod config;
 mod health;
 
 pub use backend::{
-    classify_command_error, command_timeout, is_connection_loss, CommandError, ConnectError,
-    ConnectionLifecycle, RedisBackend, RedisConnection, Replay,
+    classify_command_error, command_timeout, is_connection_loss, is_read_only, CommandError,
+    ConnectError, ConnectionLifecycle, RedisBackend, RedisConnection, Replay, READ_ONLY_RESET_HOLD,
 };
 pub use config::{RedisConfig, BASE_PREFIX, SOA_PREFIX};
 pub use health::{duration_seconds, resolve_duration, RedisHealthProbe};

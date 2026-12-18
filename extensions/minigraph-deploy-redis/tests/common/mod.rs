@@ -20,7 +20,9 @@
 //! The double runs no Lua, so it answers the two scripts through this twin, which does what each
 //! script does and refuses any other text. The scripts themselves run when a suite is pointed at
 //! a real server: `MERCURY_TEST_REDIS=host:port` in the environment. The same steps then hold
-//! against the server, so a twin that differed from its script would fail there.
+//! against the server, so a twin that differed from its script would fail there. The server may
+//! be a regular Redis or a node of a Redis Cluster: the settings detect the topology, as an
+//! application's default does.
 
 #![allow(dead_code)]
 
@@ -28,7 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use minigraph_deploy_redis::{COMMIT, REMOVE};
-use redis_connection::RedisConfig;
+use redis_connection::{RedisBackend, RedisConfig, RedisConnection};
 use redis_test_double::{
     start_resp_double_with_scripts, ScriptCall, ScriptReply, ScriptServer, ScriptTwin,
 };
@@ -127,6 +129,9 @@ pub struct Server {
     pub port: u16,
     /// True for a real server: the scripts themselves run, and other suites may share it.
     pub real: bool,
+    /// True for a node of a Redis Cluster: a client then reaches the nodes at their own
+    /// addresses, so a relay in front of this one address does not stand between them.
+    pub cluster: bool,
 }
 
 impl Server {
@@ -135,10 +140,13 @@ impl Server {
             let (host, port) = address
                 .rsplit_once(':')
                 .expect("MERCURY_TEST_REDIS is host:port");
+            let port: u16 = port.parse().expect("MERCURY_TEST_REDIS is host:port");
+            let cluster = RedisBackend::detect_cluster(&settings(host, port), false).await;
             return Server {
                 host: host.to_string(),
-                port: port.parse().expect("MERCURY_TEST_REDIS is host:port"),
+                port,
                 real: true,
+                cluster,
             };
         }
         let (port, _store, _journal) = start_resp_double_with_scripts("7.4.0", script_twin()).await;
@@ -146,6 +154,7 @@ impl Server {
             host: "127.0.0.1".to_string(),
             port,
             real: false,
+            cluster: false,
         }
     }
 
@@ -153,13 +162,14 @@ impl Server {
         settings(&self.host, self.port)
     }
 
-    /// A plain client, for what a suite reads and writes beside the store.
-    pub async fn client(&self) -> redis::aio::MultiplexedConnection {
-        redis::Client::open(format!("redis://{}:{}/", self.host, self.port))
-            .expect("a client")
-            .get_multiplexed_async_connection()
+    /// A client for what a suite reads and writes beside the store. It is the shared backend's
+    /// connection, so it follows the topology of the server as the store does: on a Redis
+    /// Cluster a key that another node holds is reached there.
+    pub async fn client(&self) -> RedisConnection {
+        RedisBackend::connect(&self.settings())
             .await
             .expect("a connection")
+            .connection()
     }
 
     /// A subscription to one channel.
@@ -177,7 +187,11 @@ impl Server {
 /// Connection settings without a heartbeat and with a short deadline, so that an unreachable
 /// Redis is reported soon.
 pub fn settings(host: &str, port: u16) -> RedisConfig {
-    RedisConfig::new(host, port, "", false, 0, 2000).with_heartbeat(0)
+    // the topology is detected, as an application's `redis.cluster.detect=auto` default has it,
+    // so a suite pointed at a node of a Redis Cluster runs there as a cluster client
+    RedisConfig::new(host, port, "", false, 0, 2000)
+        .with_heartbeat(0)
+        .with_cluster(true, false, "")
 }
 
 /// Wait until the condition holds, at most for the time given.

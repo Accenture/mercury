@@ -1204,8 +1204,8 @@ the Rust twin of the Java `redis-connection` module). It is read directly by the
 store (`extensions/minigraph-state-redis`, lazily on the first suspend/resume, so an application boots
 normally without Redis; its worker counts are ops-tunable via `worker.instances.v1.redis.persist.model` /
 `worker.instances.v1.redis.retrieve.model`), and it is the **per-key fallback** of sync-over-async's
-`soa.redis.*` namespace below. The username and cluster keys are read by the foundation's consumers (the
-cache, the health probes); the state store reads the host/port/password/ssl/database/timeout subset.
+`soa.redis.*` namespace below. The state store reads every key of the table, the username and the three
+`cluster.*` keys included, so it runs on a regular Redis and on a Redis Cluster as the cache does.
 Authentication is identical for standalone and cluster — a username selects RBAC (`AUTH user pass`), a bare
 password the legacy form. Key names and defaults are the Java engine's.
 
@@ -1220,7 +1220,9 @@ plus `soa.redis.health.timeout` (default `5s`) and `soa.redis.health.startup.gra
 namespace, and for applications running sync-over-async alone. When the distributed cache also runs, give
 each module its own Redis and set the **whole** `soa.redis.*` connection set: because the fallback is per
 key, a partial override inherits the cache's credentials. See
-[Separate Redis clients, by design](distributed-cache.md#separation). Read by `extensions/sync-over-async`.
+[Separate Redis clients, by design](distributed-cache.md#separation). The store runs on a regular Redis and
+on a Redis Cluster, chosen by the two `cluster.*` keys as the cache's is. Read by
+`extensions/sync-over-async`.
 
 #### `redis.cache.*` (the `distributed-cache` extension crate — crates.io: `mercury-distributed-cache`) {#redis-cache}
 
