@@ -2,11 +2,12 @@
   maintainer, 2026-12-18: "Start the Rust twin").** The Java side was built and driven first, in his order
   ("please complete the Java implementation to validate correctness of the features before doing the Rust
   twin"): mercury-composable #747 to #753. Here it is two increments.
-  - **Increment 248, the engine's half:** the `DeploymentStore` trait, one switch (`graph.hot.deploy`; the
-    retired `graph.hot.undeploy` is reported), `graph.hot.store`, a deployment committed before it is served,
-    the reconcile that never removes and the sync that does, `POST /api/graph-set/sync`, the list's 503 and its
-    `store`, 503 for an unknown graph id until the store is read, one wording for an ownership refusal; the
-    starter scripts, the bundle and the help pages from the Java repository's `main`.
+  - **Increment 248, the engine's half (#465, open):** the `DeploymentStore` trait, one switch
+    (`graph.hot.deploy`; the retired `graph.hot.undeploy` is reported), `graph.hot.store`, a deployment
+    committed before it is served, the reconcile that never removes and the sync that does, `POST
+    /api/graph-set/sync`, the list's 503 and its `store`, 503 for an unknown graph id until the store is read,
+    one wording for an ownership refusal; the starter scripts, the bundle and the help pages from the Java
+    repository's `main`.
   - **Left, in this order:** the Redis store, `extensions/minigraph-deploy-redis` (the crate
     `mercury-minigraph-deploy-redis`), with the keys and channel of the Java extension so that both engines can
     share one store, its subscriber and `graph.deployment.health`; the guide's section on the deployment store,
