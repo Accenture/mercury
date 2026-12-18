@@ -18,8 +18,15 @@
     of this engine on one Redis 7.4; each served, replaced and removed the other's sets and started from an
     empty folder with them; packages, records, announcements, refusals and the health function's report of a
     difference are the same from both. No defect of this engine. Recorded in the Java repository's test
-    report, mercury-composable #754, open.
-  - **Left:** the promotion of RFC-0021, which is the Java ledger's. For a ruling there: a record removed in
+    report, mercury-composable #754, squash `34eb56bda`, MERGED 2026-12-18.
+  - **The promotion, 2026-12-18:** RFC-0021 is ADR-0042 of the Java ledger, raised there as mercury-composable
+    #755, open, on the maintainer's word. With it his recommendation: the folder for local development and
+    tests, the deployment store for production, since a pod's local storage stays ephemeral and needs no
+    network file system and no shared persistent volume. The Java guides, the extension's README and the
+    scripts' README say so.
+  - **Left:** on the maintainer's word, the twin of those texts here - the AI agent guide, the configuration
+    reference, the first-graph guide, the crate's README, and the copy of the starter scripts' README, which
+    is the Java repository's byte for byte. For a ruling there: a record removed in
     the store by hand leaves the set's package and ownership entries, and a sync does not clear them; if the
     Java engine changes, this engine follows. Not run on this engine: a Redis Cluster, a credential or TLS,
     replicas and a failover.
