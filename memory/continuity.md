@@ -386,7 +386,11 @@ layers shipped; the two above have held through every re-verify.)*
   is updated at once. To say whether a build of this workspace held the affected code, read which feature compiles
   it, take the resolved features from `cargo tree --workspace --target all -f '{p} [{f}]' -i <crate>`, and run the
   advisory's reproduction in a scratch crate outside the repository with and without that feature; the run with it
-  is the control.
+  is the control. **The tool is on the development machine since 2026-12-18 (`cargo-audit` 0.23.0):** `cargo audit`
+  at the workspace root is a local gate before a pull request (at `c61cffa2`: 316 locked crates, no advisory, no
+  yanked version). A yank warning that ends "consider running without --locked" is `cargo install --locked`'s and
+  names the lock file inside the installed tool's package, not this workspace's; compare the versions it names
+  with this lock before acting on it.
 - **Apache-2.0 header** comment on every source file (ported from the Java originals'
   header style). EXCEPTION ruled by Eric 2026-09-11: `templates/*` starter sources carry a
   ONE-LINE scaffold attribution instead — templates seed field applications that are not
@@ -465,7 +469,7 @@ layers shipped; the two above have held through every re-verify.)*
   **Increment 244 (2026-12-11; #459, merge `cf0f70a2`, MERGED the same day; the twin of mercury-composable #735, squash `0af19129e`):** the bundle is `index-Do5xIvL9`, deployed from the Java repository's `main`. Its Schema panel saves a
   draft's OpenAPI document under a name by the rule for a graph id, and this engine's route writes the same name into `Content-Disposition` (`file_name_of` in `rest.rs`): a draft's name is free text that a
   member of a session typed, and it reached the file name as typed. A deploy that carries a fix with an engine half goes with that half in one pull request here.
-  **Increment 246 (2026-12-18; #463; the twin of mercury-composable #743, squash `8f600152b`):** the bundle is `index-BShdjTnS`, deployed from the Java fix branch before its merge and compared with the Java
+  **Increment 246 (2026-12-18; #463, merge `c61cffa2`, MERGED the same day; the twin of mercury-composable #743, squash `8f600152b`):** the bundle is `index-BShdjTnS`, deployed from the Java fix branch before its merge and compared with the Java
   `main` after it: identical. Its help page `help deploy.md` names `graph.hot.throttle` ([[conv-config-key-value-or-parent-rust]]). It was built with Vite 8.3.5, the committed bundle's version, while the
   Java lock file names 8.4.4 since a dependency update that rebuilt no bundle; the rebuild from the lock is the Java thread `bundle-rebuild-vite-8-4-4`, and its result is deployed here when it is done.
   <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 36 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
@@ -547,8 +551,8 @@ layers shipped; the two above have held through every re-verify.)*
 
 - **A configuration key holds a value or other keys, never both, and a key the engine reads is tested from a
   configuration file (the maintainer, 2026-12-17, in the Java repository: "parameter name in configuration
-  management is hierarchical", then "the parameter name fix also applies to the Rust twin"; Increment 246, #463,
-  the twin of mercury-composable #743).** `ConfigReader` sets the dotted names of a `.properties` file and the keys
+  management is hierarchical", then "the parameter name fix also applies to the Rust twin"; Increment 246, #463, merge
+  `c61cffa2`, MERGED 2026-12-18, the twin of mercury-composable #743).** `ConfigReader` sets the dotted names of a `.properties` file and the keys
   of a YAML file into one nested map, so a key set under a key that holds a value replaces the value with a
   map. The released `graph.hot.deploy.throttle` lay under the `graph.hot.deploy` switch: in a file beside it
   the switch read as off and no line said why, in 4.12.31 to 4.12.33. Every test had configured hot deployment
