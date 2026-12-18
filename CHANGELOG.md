@@ -201,6 +201,16 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    first-graph guide; in the crate's README, which names the ADR; in the root README and the getting-started
    guide, where the crate is listed; and in the starter scripts' README, which is the Java repository's file.
    The default stays `folder`, and no behaviour changes.
+3. **One Test Reports page in place of the reports' navigation entries (Increment 251).** The left panel of the
+   site's Reference tab listed the test reports one by one, twelve entries. It now has one entry, Test Reports:
+   a page that lists the 13 reports in three groups - interoperability between the runtimes, AI agents and the
+   AI companion, observability - each under a heading of its own with its date, what it covers and a link, so
+   the page's table of contents is the list of reports. The report on the canonical package, which the
+   navigation never listed, is on it, and the page points to the Java repository's page for the runs that are
+   recorded there. A report's own page keeps the Reference tab and the left panel, with Test Reports
+   highlighted and a link back to the list, through a build hook (`scripts/site_navigation.py`, the Java
+   repository's file) and one rule in the site's stylesheet. A new check, `scripts/check-test-reports.py`, runs
+   in the `docs` workflow and fails when a report has no entry on the page. No report's address changes.
 
 ---
 ## Version 4.12.33, 12/10/2026

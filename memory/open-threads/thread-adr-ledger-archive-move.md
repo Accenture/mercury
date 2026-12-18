@@ -7,4 +7,4 @@
   both ways and the build fails on the link without the two entries.
   → serves: vision-mercury
   raised in 2026-12-17-184248; closed in 2026-12-17-190900
-  <!-- id: adr-ledger-archive-move | created: 2026-12-17 | last_used: 2026-12-17 | uses: 2 | tier: active | origin: 2026-12-17-184248 -->
+  <!-- id: adr-ledger-archive-move | created: 2026-12-17 | last_used: 2026-12-17 | uses: 2 | tier: archive-candidate | origin: 2026-12-17-184248 -->

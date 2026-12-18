@@ -7382,3 +7382,44 @@ Gates: `cargo fmt --all --check` (no source changed); `scripts/check-doc-claims.
 in the built pages; the contract provider's tests, whose snapshot embeds the guides. The workspace tests were not run
 for a change to prose alone and are left to the pull request's checks. The starter scripts' README equals the file of
 the Java repository's commit for #755; it is compared with the Java `main` again once that pull request is merged.
+
+## Increment 251 — one Test Reports page in place of the reports' navigation entries (2026-12-18)
+
+The twin of mercury-composable #756, on the maintainer's word for both repositories: "As the number
+of test-reports increase, it is harder to navigate from the "Reference" tab's left navigation panel. I would
+suggest putting a "Test Reports" selection in the left navigation panel instead of all the individual reports.
+Selecting the "Test Reports" section, the "Table of contents" can see individual report names." The site's
+Reference tab listed twelve reports one by one, between the reference pages and the ledger.
+
+- **The page.** `docs/test-reports.md` lists the 13 reports in three groups - interoperability between the
+  runtimes, AI agents and the AI companion, observability - oldest first within a group. Each report has a
+  heading of its own, with its date, what it covers and a link, so the page's table of contents is the list of
+  reports. The report on the canonical package was never in the navigation and is on the page. The page points to
+  the Java repository's page, since a run that drove both engines is recorded once, in the repository that led it.
+- **The navigation.** `mkdocs.yml` has one entry, `Test Reports: test-reports.md`, in place of the twelve, and the
+  reports are named under `not_in_nav`. The page is not `docs/test-reports/index.md`: with the theme's
+  `navigation.indexes` a page of that name becomes the index of its section, and as a direct entry of the
+  Reference tab it took the place of the tab's label and left the list.
+- **A report's own page.** MkDocs builds a page that is outside the navigation with no active tab and an empty
+  left panel. The hook `scripts/site_navigation.py`, registered under `hooks:`, marks the Test Reports entry as
+  the active one while a report is rendered, and takes the mark off afterwards; one rule in `docs/css/extra.css`
+  gives an active entry whose page is not the one shown the colour of the active link. A report then shows the
+  Reference tab and the left panel, with Test Reports highlighted and a link back to the list. The hook is the
+  Java repository's file, byte for byte.
+- **The check.** `scripts/check-test-reports.py` fails when a report under `docs/test-reports/` has no entry on
+  the page, or the page links a report that does not exist. It is a step of the `docs` workflow. The Java
+  repository carries the same check inside its `check-doc-canon.py`, a script this repository does not have.
+- **Also touched.** CHANGELOG Unreleased, `Documentation` item 3.
+- **Not in this increment.** The reports themselves, and the snapshot's `files.list`: the page is outside
+  `docs/guides/` and `docs/test-reports/`, and no packaged page links to it.
+
+Gates: `cargo fmt --all --check` (no source changed); `scripts/check-doc-claims.py` (94 claims pinned on both sides);
+`scripts/check-llms-links.py` (40 references); `scripts/check-test-reports.py` (13 reports, each with an entry), with
+two controls - a report without an entry and an entry without a report each fail it; `mkdocs build --strict`; the
+contract provider's tests. The built site read page by page: the Test Reports entry is the active one on 14 of 59
+pages, the 13 reports and the page itself, each under the Reference tab, and no page is without an active tab; the
+same build without the hook, as the control, has the entry active on the page alone and 13 pages without an active
+tab. In a browser on the served site: the left panel of the Reference tab holds one entry for the reports, the
+page's table of contents lists the three groups and the 13 reports, and on a report's page the entry is the one
+highlighted and leads back. The workspace tests were not run for a change to the site alone and are left to the
+pull request's checks.

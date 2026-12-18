@@ -425,8 +425,8 @@ layers shipped; the two above have held through every re-verify.)*
   and with the build verification on (a minute and a half). The memory files are outside every package and do not
   count as uncommitted changes. The other gates: `cargo fmt --all --check`; `cargo clippy --workspace
   --all-targets --locked --offline -- -D warnings`; `cargo test --workspace --locked --offline` (17 minutes with
-  its build; its tests bind port 8090 as the Java reactor's do, so the two run one after the other); the two
-  documentation checks; the Playground bundle without its maps, the entry page and the help pages compared byte
+  its build; its tests bind port 8090 as the Java reactor's do, so the two run one after the other); the three
+  documentation checks (the claims, the links of `llms.txt`, and since Increment 251 the Test Reports page); the Playground bundle without its maps, the entry page and the help pages compared byte
   for byte with the Java repository's ([[webapp-single-source-java-repo]]); the CHANGELOG's placement against the
   newest tag. The sweep is the workspace's `version`, the three templates' own and every path dependency on a
   `mercury-*` crate, plus the lock's lines for the workspace's packages; `cargo tree --workspace --locked
@@ -445,7 +445,22 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 9 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 10 | tier: active | origin: 2026-12-02-223744 -->
+
+- **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
+  Increment 251, #468, on the maintainer's word for both repositories; the Java twin is `test-reports-on-one-page`,
+  mercury-composable #756).**
+  `docs/test-reports.md` lists every report under a heading of its own, in a group, with its date, what it
+  covers and a link, so the page's table of contents is the list. `mkdocs.yml` has one entry for it under
+  Reference and names the reports under `not_in_nav`. The hook `scripts/site_navigation.py` (the Java
+  repository's file, byte for byte) and one rule in `docs/css/extra.css` keep the Reference tab and the left
+  panel on a report's page. **How to apply:** a new report gets its entry on the page and no entry in
+  `mkdocs.yml`, beside its line in the snapshot's `files.list` ([[conventions-rust-baseline]]);
+  `scripts/check-test-reports.py`, a step of the `docs` workflow, fails otherwise; the page is never named
+  `index.md` inside `docs/test-reports/`, which the theme's `navigation.indexes` takes for a section's index;
+  a guide does not link to the page unless the page joins `files.list`, since the snapshot checks every
+  relative link of a packaged page; a change to the hook is made in both repositories.
+  <!-- id: test-reports-on-one-page-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-182544 -->
 
 - **A configuration key holds a value or other keys, never both, and a key the engine reads is tested from a
   configuration file (the maintainer, 2026-12-17, in the Java repository: "parameter name in configuration

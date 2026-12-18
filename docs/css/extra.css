@@ -18,3 +18,12 @@
   overflow-wrap: break-word;
   white-space: normal;
 }
+
+/* A test report is no navigation entry of its own: the build marks the Test
+ * Reports entry as the active one on a report's page (scripts/site_navigation.py).
+ * The theme colours the link of the page that is shown; this colours an active
+ * entry whose page is not the one shown, so the reader sees where the report
+ * belongs. */
+.md-nav--primary .md-nav__item--active > a.md-nav__link {
+  color: var(--md-typeset-a-color);
+}
