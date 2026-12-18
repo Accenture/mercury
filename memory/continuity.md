@@ -448,8 +448,8 @@ layers shipped; the two above have held through every re-verify.)*
   <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 10 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
-  Increment 251, #468, on the maintainer's word for both repositories; the Java twin is `test-reports-on-one-page`,
-  mercury-composable #756).**
+  Increment 251, #468, merge `813abc9d`, MERGED the same day, on the maintainer's word for both repositories;
+  the Java twin is `test-reports-on-one-page`, mercury-composable #756, squash `1163c2d6d`).**
   `docs/test-reports.md` lists every report under a heading of its own, in a group, with its date, what it
   covers and a link, so the page's table of contents is the list. `mkdocs.yml` has one entry for it under
   Reference and names the reports under `not_in_nav`. The hook `scripts/site_navigation.py` (the Java
