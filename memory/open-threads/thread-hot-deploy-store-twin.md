@@ -8,7 +8,7 @@
     /api/graph-set/sync`, the list's 503 and its `store`, 503 for an unknown graph id until the store is read,
     one wording for an ownership refusal; the starter scripts, the bundle and the help pages from the Java
     repository's `main`.
-  - **Increment 249, the Redis store (raised as one pull request, 2026-12-18):** the crate
+  - **Increment 249, the Redis store (#466, open, raised 2026-12-18):** the crate
     `mercury-minigraph-deploy-redis` in `extensions/minigraph-deploy-redis`, with the hashes, the channel and
     the two scripts of the Java extension, so both engines can share one store; its subscriber, which opens a
     new connection itself after a drop; `graph.deployment.health`; the guide's section, the actuator guide's
