@@ -522,7 +522,7 @@ layers shipped; the two above have held through every re-verify.)*
   twin and the text cannot part unseen, and runs the same steps against a server named by
   `MERCURY_TEST_REDIS=host:port`, where the scripts themselves run. What the task and the worker write and a
   third party reads - the subscriber's `Status` - is one value under one lock, read once, and it counts the
-  subscriptions so that a step that ends late changes nothing (Increment 253, #470): held in three places, a read
+  subscriptions so that a step that ends late changes nothing (Increment 253, #470, merge `f5e55398`, MERGED 2026-12-18): held in three places, a read
   between two writes found an unhealthy instance with no reason. Relates [[hot-deploy-store-twin]].
   <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: active | origin: 2026-12-18-165009 -->
 
