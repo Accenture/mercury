@@ -7183,3 +7183,31 @@ Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --lock
 `cargo test --workspace --locked --offline` (171 suites, 884 tests passed, none failed, 11 ignored), on the
 local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`. `cargo audit` was not run: the
 tool is not on this machine, and `Cargo.lock` is unchanged.
+
+## Increment 247 — the Playground bundle is rebuilt with Vite 8.4.4, the version the webapp's lock file names (2026-12-18)
+
+The twin of mercury-composable #746, on the maintainer's word: "please rebuild bundle for Vite 8.4.4 after the
+security bot patch". A deploy only: no engine source changed.
+
+- **What was open.** A security update of the bundler in the Java repository (its #740) moved the webapp's lock
+  file from Vite 8.3.5 to 8.4.4 and rebuilt no bundle file. The copy here, like the Java engine's, stayed a Vite
+  8.3.5 build; Increment 246 deployed a help page with that version, after a control build, and left the rebuild
+  open. The advisory, GHSA-p4f5-76q4-ffq7, is in Vite's development server, of which nothing is compiled into
+  the bundle.
+- **The bundle.** Built in the Java repository from its lock file (`npm ci`, Vite 8.4.4 with Rolldown 1.5.1) and
+  deployed with `npm run release:rust`. The seven JavaScript chunks, the application's stylesheet and the entry
+  page change; the two vendor stylesheets and `THIRD-PARTY-LICENSES.md` are unchanged. The stylesheet differs
+  from the previous one in six generated animation names and in nothing else. The copy is byte for byte the
+  Java branch's, source maps apart, with the entry page and the help pages.
+- **Checked.** A second build reproduces the files. In a Chromium browser, served by the Java engine's example
+  with one jar per bundle, the two bundles give the same page at every step of one scenario: text, elements,
+  class names, computed styles and node positions; no console message and no failed request. Here: the three
+  tests of `home_page`, which hold the entry page and the notices file, pass.
+- **Also touched.** CHANGELOG Unreleased, `Fixed` item 2.
+- **Not in this increment.** The bundle was not driven in a browser from this engine; the files are the ones
+  the Java engine served. `npm audit` reports two advisories in the webapp's lock file, in packages of its
+  tests and its build that are not compiled into the bundle; they are the Java repository's to decide.
+
+Gates: `cargo test -p mercury-knowledge-graph --test home_page`; `cargo audit` (316 locked crates, no advisory,
+no yanked version; `Cargo.lock` is unchanged); the two documentation checks; `mkdocs build --strict`. The
+workspace's tests were not run again: no Rust source changed since Increment 246's run.
