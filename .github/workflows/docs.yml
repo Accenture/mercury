@@ -43,6 +43,9 @@ jobs:
       - name: Check documentation behavior claims
         run: python3 scripts/check-doc-claims.py
 
+      - name: Check the Test Reports page lists every report
+        run: python3 scripts/check-test-reports.py
+
       - name: Install MkDocs toolchain
         run: pip install mkdocs-material
 
