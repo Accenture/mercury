@@ -71,8 +71,9 @@ The engine side
   entry; location.graph.deploy (default file:/tmp/deploy), a file:/ folder
   the application can write, outside the Playground's temp folder and every
   manifest's 'unpack' folder - mount it as a persistent volume to survive a
-  restart. graph.hot.deploy.throttle (ms, default 0) is the least time
-  between two reads of a set's record.
+  restart. graph.hot.throttle (ms, default 0) is the least time between
+  two reads of a set's record. A key is never set under a switch: in a
+  configuration file it would replace the switch's value.
 - The folder holds, per set, the package, one file per graph and the
   engine-written record <id>.deployed.yaml. A package copied into the
   folder by hand is ignored with a warning: the records are the allowlist,
