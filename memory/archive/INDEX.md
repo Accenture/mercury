@@ -149,3 +149,19 @@
 - node-version-statements-and-ci-runtime-rust — A Node statement names the current Node.js LTS as the version to use and keeps the true mi… — faded — 2026-Q4.md
 - date-month-year-plugins — `f:addMonths`, `f:monthsBetween`, `f:addYears` and `f:yearsBetween` are on `main` as Incre… — completed thread, swept — 2026-Q4.md
 - flow-input-cookie-session — A flow reads the request's cookies and session values, on `main` as Increment 211 — DONE 2… — completed thread, swept — 2026-Q4.md
+- playground-agent-graphs-twin — The Playground example ships the Java example's agent graphs as the same models, with the… — faded — 2026-Q4.md
+- fan-out-first-failure-decides-rust — A synchronous fan-out fails as one node: the first failing element in list order decides (… — faded — 2026-Q4.md
+- redis-timeout-one-deadline-rust — `redis.timeout.ms` is the one deadline of a Redis command: every connection is built with… — faded — 2026-Q4.md
+- math-text-value-one-value-rust — A value rendered into a `graph.math` expression is one value where it lands, never more ex… — faded — 2026-Q4.md
+- flow-timeout-above-task-timeout-rust — A flow's timeout is larger than the timeout of the task that waits for it (the maintainer,… — faded — 2026-Q4.md
+- compute-ternary-as-decimal — A `COMPUTE` with a ternary computes its branch's value, as a `DECIMAL` does - Increment 22… — faded — 2026-Q4.md
+- for-each-failure-masked — A failing element of a `for_each` fan-out fails the node with its own status - Increments… — faded — 2026-Q4.md
+- hot-deploy-graph-sets — Hot deploy and undeploy of graph sets, the twin of the Java engine's RFC-0017 - CLOSED 202… — faded — 2026-Q4.md
+- math-text-value-one-number — A text value in a `graph.math` number expression is one number - Increment 220, on `main`… — faded — 2026-Q4.md
+- mock-authorization-log-line — The tutorial mock's log line and the request-header log no longer carry an `Authorization`… — faded — 2026-Q4.md
+- pin-project-lite-yanked — The lock's yanked `pin-project-lite` 0.2.17 is replaced by 0.2.19 - MERGED 2026-12-03 (Inc… — faded — 2026-Q4.md
+- redis-timeout-crate-default-underneath — `redis.timeout.ms` is the one deadline of a Redis command - Increment 218, on `main` — DON… — faded — 2026-Q4.md
+- redis-timeout-text-one-wording — A Redis command without an answer in time reads `Redis request timed out after N ms` - Inc… — faded — 2026-Q4.md
+- release-4-12-31 — Release v4.12.31 - SHIPPED 2026-12-01 (UTC), the lock-step twin of Java 4.12.31. Release P… — faded — 2026-Q4.md
+- release-4-12-32 — Release v4.12.32 - RELEASED 2026-12-02, the thirteen crates on crates.io. The lock-step tw… — faded — 2026-Q4.md
+- rest-yaml-flag-text-true — A flag of a `rest.yaml` entry is on for the text `true`, as the Java engine reads it - Inc… — faded — 2026-Q4.md

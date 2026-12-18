@@ -6,4 +6,4 @@
   the Java client, run this client with it, on and off - the promised experiment found the fatal error, and the
   table measured for the old default was wrong for the new one. origin: 2026-12-11-014042.
   → serves: vision-mercury
-  <!-- id: kafka-notification-answer-on-delivery | created: 2026-12-11 | last_used: 2026-12-11 | uses: 3 | tier: active | origin: 2026-12-11-014042 -->
+  <!-- id: kafka-notification-answer-on-delivery | created: 2026-12-11 | last_used: 2026-12-11 | uses: 3 | tier: archive-candidate | origin: 2026-12-11-014042 -->

@@ -97,24 +97,28 @@
   facade, `Platform::keep_running`, `group.protocol=auto`; 12 crates. Origin 2026-09-22-010413.md.) Prior: v4.12.12
   (2026-09-21 — the catch-up release 4.12.7 → 4.12.12 in one step, PR #296 → `983e7550`, tag → `1ef183cb`; Increments 118–124.)
 - **last_enabled:** 2026-07-15
-- **last_review:** 2026-12-06 | through 2026-12-06-051730.md (CADENCE and the maintainer's word — 10 sessions since
-  the 2026-12-01 review, the 4.12.32 release and the RFC-0019 sprint: every footer already matched the reference
-  log; archived 1 faded fact (`node-version-statements-and-ci-runtime-rust`, 27 sessions) after step 6 found no
-  reliance - the two commits on its paths mirror the Java repository's scripts, and its one open to-do is the
-  comment on the pinned action in `rust.yml`; swept 2 completed threads (`date-month-year-plugins` 23,
-  `flow-input-cookie-session` 23); reactivated 0, superseded 0; archive-verify pass; invariants not due (35 of 40
-  since 2026-11-13-032326); stalled threads none; contradictions none; [[conv-release-gates-rust]] and the crate
-  list of `memory/instructions.md` refreshed for the fourteenth published crate; this block's record of earlier
-  reviews condensed to a list. Live facts 33 → 30. Smoke test not run.)
-  Prior: 2026-12-01 | through 2026-12-01-015307.md (cadence: 2 faded facts archived, 2 completed threads swept,
-  `hot-deploy-graph-sets` closed at the scan of the unchecked threads; live facts 30 → 26).
-  Earlier reviews, each summarized in the session log named: 2026-11-24-064252 (a declaration gap kept),
+- **last_review:** 2026-12-18 | through 2026-12-18-012854.md (the maintainer's word, "run memory reviews", and
+  cadence - 16 sessions since the 2026-12-06 review, the 4.12.33 release and Increments 244 to 247: archived 5
+  faded facts after step 6 found no reliance (`playground-agent-graphs-twin`,
+  `fan-out-first-failure-decides-rust`, `redis-timeout-one-deadline-rust`, `math-text-value-one-value-rust`,
+  `flow-timeout-above-task-timeout-rust`); swept 11 completed threads; reactivated 0, superseded 0;
+  archive-verify pass; invariants due - 51 sessions against a cadence of 40 - and the gate
+  [[reverify-invariants-20261218]] raised; stalled threads none; contradictions none. Live facts 36 → 21;
+  continuity 617 → 512 lines, under the 600 limit again. Smoke test not run.)
+  Prior: 2026-12-06 | through 2026-12-06-051730.md (cadence and the maintainer's word: 1 faded fact archived,
+  2 completed threads swept; live facts 33 → 30).
+  Earlier reviews, each summarized in the session log named: 2026-12-01-015307 (2 faded facts archived, 2
+  completed threads swept), 2026-11-24-064252 (a declaration gap kept),
   2026-11-13-023344, 2026-11-03-005834, 2026-10-24-040826 (the invariant gate raised), 2026-10-11-035015 (through
   2026-10-11-034408), 2026-10-09-060118 (through 2026-10-09-032244; 10 faded facts archived), 2026-10-06-013022,
   2026-10-04-160854 (the first reversal of a fade as a declaration gap; the invariant gate raised),
   2026-09-28-234016 (after the 13/13 smoke test), 2026-09-25-010828, 2026-09-24-003204, and the seam close of
   2026-09-23-014725.
-- **last_invariant_check:** 2026-11-13 | 2026-11-13-032326.md (COMPLETE, on command — Eric walked the 7 never-decay facts and the
+- **last_invariant_check:** 2026-12-18 | 2026-12-18-013634.md (GATE RAISED, THE WALK PENDING - the review of this day found the
+  re-verify due, 51 sessions after the walk of 2026-11-13 against a cadence of 40, and raised
+  [[reverify-invariants-20261218]]: the maintainer walks the 7 never-decay facts and the Vision; the review
+  invalidates nothing itself.)
+  Prior: 2026-11-13 | 2026-11-13-032326.md (COMPLETE, on command — Eric walked the 7 never-decay facts and the
   Vision against live-tree evidence at `7d60d9db`; ALL CONFIRMED. `inv-telemetry-presentation-parity` holds with Increment
   197's recorded difference (a tokio task-local trace, so each async run carries the node's trace, span and cid explicitly
   where Java sets only the span; the parent edges match); `conventions-rust-baseline` holds (every `.rs` file carries the
@@ -213,115 +217,6 @@ layers shipped; the two above have held through every re-verify.)*
   substance unchanged.)
   <!-- id: port-bottom-up-faithful | created: 2026-07-15 | last_used: 2026-08-30 | uses: 104 | tier: core | origin: 2026-07-15-215538.md -->
 
-- **The Playground example ships the Java example's agent graphs as the same models, with the example's own tool
-  functions ported and the agent-loop crate linked (Increment 205, 2026-11-18, Eric's direction).** `order-assistant`,
-  `diagram-assistant`, `site-notes`, `document-ingest` and `document-query` in `examples/minigraph-playground/resources/graph/`
-  are byte-identical copies of mercury-composable's; the compiler accepted every node type, mapping and skill they use
-  without a change. The example needed `src/order_book.rs` (the order book's three tools), `src/diagram.rs`
-  (`diagram.render`, the image stored out of band), `mercury-agent-loop` as a dependency named from `lib.rs` so `llm.run`
-  registers, the peer map's fifteen routes, `diagram.store.folder`, the `/api/stream/graph/{graph_id}` streaming entry
-  and the corpus. The token-free test is `tests/agent_graphs.rs` on scripted stand-ins (`tests/common/`); driven live
-  through the Python pack on Haiku 4.5 on 2026-11-18 (`docs/test-reports/agent-graphs-live-drive.md`): every graph
-  answered, the graph's counts the Java drive's label for label. **How to apply:** when the Java example's graph models or
-  corpus change, copy the files - never edit the Rust copies by hand; a new example tool is a Rust function in the
-  example's lib, a new peer route an entry of `event-over-http.yaml` (one route per entry); the engine binary finds
-  `resources/` relative to its working directory, so run it from the example's folder.
-  **The lag of 2026-11-19, closed inside the 4.12.31 release (Increment 225, 2026-12-01; the maintainer: "This is a
-  milestone release so user assumes Rust and Java repos are in sync"):** the Java `order-assistant` gained the
-  ask-a-person hold path and the Java example `plan-assistant` (mercury-composable #654 and #657) a day after
-  Increment 205, and neither was copied until the release preparation found it. Both are copied now - the seven JSON
-  models equal the Java example's byte for byte - with `person.ask` in the peer map (port 8091 in both packs), a
-  stand-in for it in `tests/common/agent_doubles.rs`, the Java tests' cases in `tests/agent_graphs.rs`, and
-  `tests/ask_person_unreachable.rs`, this repository's own: the route mapped to a peer where nothing listens, so the
-  three handlers run over the real transport. The engine needed no change. Driven live on both engines through both
-  packs on 2026-12-01 (`docs/test-reports/release-4-12-31-live-drive.md`). **Lessons:** before a release, `cmp` each
-  JSON model of the example with the Java example's - "the same models" is true on the day of the copy; a test
-  binary that boots the example must name something of `knowledge_graph`, or the engine's inventory is not linked
-  and `/api/graph/...` answers 404; and a negative control (the same run without the stand-in) is what shows that
-  new assertions can fail.
-  <!-- id: playground-agent-graphs-twin | created: 2026-11-18 | last_used: 2026-12-01 | uses: 2 | tier: archive-candidate | origin: 2026-11-18-105101 -->
-
-- **A synchronous fan-out fails as one node: the first failing element in list order decides (Increment 216,
-  2026-11-26; the twin of mercury-composable #682 and its fact `fan-out-first-failure-decides`, the maintainer's ruling
-  of the same day on a field report, accepted in full on the Java pull request; PR #426, merge `f8ac53f7`, MERGED
-  2026-11-27).** The three fan-out loops
-  (`graph.extension`, `graph.task`, `graph.api.fetcher`) wrote `{node}.status` from every response while `{node}.error`
-  stayed, so a success after the failing element left the node with status 200 and an error: HTTP 200 with the error as
-  the body, or a handler entered with `error.code` 200. This engine's `join_batch` keeps request order and turns a call
-  that did not answer into a 408, so the Java engine's other two faults - results out of order, a missing answer
-  dropped - did not exist here. The rule: the elements run in list order, `concurrency` at a time; an element that
-  fails, or does not answer within the node's deadline, fails the node with its own status and error; its batch runs
-  to the end and no further batch starts; the output mappings are skipped; `{node}.result` holds the elements that
-  succeeded, in list order; a fetcher maps nothing for a failed element and its `dictionary[]` items stop at the first
-  that fails, `{node}.target` naming it. Best effort is design: an element whose failure should not fail the list
-  handles it in its own subgraph and answers with its outcome. **How to apply:** a fan-out skill implements
-  `common::FanOutResponse` and stages each batch through `stage_fan_out_responses`, which writes the status until the
-  first failure and never after; the warnings keep the Java engine's text; the fixtures `unit-test-foreach-*` are the
-  Java files, copied and never edited here; the cases live in `one_failing_element_fails_a_fan_out`.
-  <!-- id: fan-out-first-failure-decides-rust | created: 2026-11-26 | last_used: 2026-11-27 | uses: 2 | tier: archive-candidate | origin: 2026-11-26-233739 -->
-
-- **`redis.timeout.ms` is the one deadline of a Redis command: every connection is built with it as the `redis`
-  crate's response and connection timeout (Increment 218, 2026-11-27, the maintainer's "Yes, fix it" on a finding
-  from a red `rust` run on `main`).** `redis` 1.5.0 times a response out after 500 ms and a connection attempt
-  after one second unless told otherwise, and the foundation and the state store built their connections with those
-  defaults, so a reply slower than 500 ms failed whatever the setting said; the Java engine gives the setting to
-  Lettuce as the command timeout. **How to apply:** a new place that builds a Redis connection takes
-  `RedisConfig::connection_config` or `manager_config` (the state store sets the same two timeouts on its own
-  manager, the cluster client through its builder), never the crate's bare `get_connection_manager()` or
-  `get_multiplexed_async_connection()`; where this engine wraps a call in its own deadline, a timeout the crate
-  reports is returned as that deadline's failure, since two timers cover one command and either may answer; a
-  timeout stays no lifecycle signal. After a `redis` crate bump, read its default timeouts again. To test a
-  deadline, hold replies back with `BounceProxy::delay_replies`. Merged as #427 (merge `0b7d10e1`, 2026-11-27).
-  **One failure, one text (Increment 219, the maintainer's request and ruling of 2026-11-27; #428, merge `79aae2d7`):**
-  a command without an answer in time reads `Redis request timed out after N ms`, N being the timeout it ran under
-  in milliseconds, where the crate's timer had produced `Redis request timed out - timed out` and this engine's
-  `... after 5000ms`, without a space. He ruled `after`, for consistency with the Java engine's text (Lettuce's
-  `Command timed out after N second(s)`), and accepted the difference of unit as the client libraries' own.
-  `command_timeout` alone builds it; the crate's error says only `timed out` and carries no deadline, so
-  `classify_command_error` and `CommandError::classify` take it as an argument; the state store, which does not
-  depend on the foundation, writes the same words. A new place that reports this failure calls `command_timeout`
-  and never appends the crate's text; a timeout text of this engine names its deadline as `after N ms`, the unit
-  spaced.
-  <!-- id: redis-timeout-one-deadline-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 2 | tier: archive-candidate | origin: 2026-11-27-003936 -->
-
-- **A value rendered into a `graph.math` expression is one value where it lands, never more expression (Increment
-  220, 2026-11-27; the twin of mercury-composable #683 and its fact `math-text-value-one-value`, from a field report;
-  PR #429, merge `bbbc6feb`, MERGED 2026-11-27).** A `{selector}` is rendered into a statement before it is parsed, and in a number expression - a
-  `DECIMAL`, or a `COMPUTE` or `IF` without a comparison or boolean operator - a text value was inserted as written,
-  so the evaluator parsed it as expression: an ISO date computed as a subtraction (`2025-07-15` gave `2003`), a later
-  date compared as the earlier one inside a `DECIMAL` ternary test, and a value carrying `>` turned a `COMPUTE` into a
-  boolean, each without an error. The rule, `math::expression_source` (the port of the Java `ExpressionSource`): in a
-  number expression a text value is the one number it spells, in any form the lexer reads as a number literal, and
-  any other text fails the statement with a 400 naming the selector and not the value; inside quotes the author
-  wrote, a value is that literal's text, escaped; next to a `.` a text value is a name or digits; `true`, `false`
-  and `null` as text keep their reading; a `COMPUTE`'s kind is decided by the statement as written. **How to apply:**
-  a statement that evaluates an expression renders it through `expression_source::render` with its `Kind`, never
-  through `substitute_var_if_any`, which stays for `RESET`, `DELAY`, jump targets and mapping sources; the two
-  refusals keep the Java engine's words; the fixtures `unit-test-text-value-*` are the Java files, copied and never
-  edited here; the cases live in `text_value_statements_match_java_semantics` and in the module's unit tests, the
-  Java tests' cases one for one.
-  **Extended the same day (Increment 221, the twin of mercury-composable #686, the maintainer's ruling; PR
-  #431, merge `a400233f`, MERGED 2026-11-27):** a `COMPUTE` whose text carried a comparison was a boolean statement whatever
-  else it held, so a number a ternary picked was read as its truth (`2 > 3 ? 100 : 50` stored `true`). Now a
-  statement that carries a ternary - `expression_source::has_ternary`, a question mark outside a string literal -
-  is a number statement in a `COMPUTE` as in a `DECIMAL`: the branch's value, text one number or inside quotes, a
-  boolean result refused by name. The fixtures `unit-test-compute-ternary*` are the Java files; the cases live in
-  `compute_ternary_matches_java_semantics`. The bundle was deployed from the Java branch of #686 and merged after
-  it; the chunk, the help page and the fixtures compare equal across the two repositories.
-  <!-- id: math-text-value-one-value-rust | created: 2026-11-27 | last_used: 2026-11-27 | uses: 1 | tier: archive-candidate | origin: 2026-11-27-210952 -->
-
-- **A flow's timeout is larger than the timeout of the task that waits for it (the maintainer, 2026-12-01;
-  Increment 228, #439, merge `575a9800`, MERGED the same day; the twin of mercury-composable #705).** `graph.extension` gave a
-  synchronous target's flow exactly the deadline the node waited for the answer, so two timers of one value
-  raced - the node's wait (`Timeout for N ms`) against the target's flow (`Flow timeout for N ms`), both a 408 -
-  and the Java engine's CI failed a test on it once. The target's flow now runs under the node's deadline plus
-  `TARGET_MARGIN_MS`, one second, for a single call and for each `for_each` element; the node's wait always
-  expires first. **How to apply:** when one party waits for another under a deadline, the waited-for party's own
-  timeout is the larger one, by a margin scheduling cannot close; pin the relation in a test (the target answers
-  with the `model.ttl` its flow runs under), not a race's usual outcome; a graph added to the test manifest moves
-  the count that `tests/compiler.rs` pins. Not changed: the asynchronous path and the API fetcher's `x-ttl`.
-  <!-- id: flow-timeout-above-task-timeout-rust | created: 2026-12-01 | last_used: 2026-12-02 | uses: 2 | tier: archive-candidate | origin: 2026-12-01-025328 -->
-
 - **A function may hand its answer to its worker as a future: `PostOffice::answer_later` (ADR-0020) (the
   maintainer, 2026-12-11; Increment 241, #454, merge `16ba5ff2`, MERGED the same day; the twin of
   mercury-composable #727).** `simple.kafka.notification` awaited the delivery of its record inside its call, and
@@ -369,7 +264,7 @@ layers shipped; the two above have held through every re-verify.)*
   start. Declared, not built: a record in the client's queue when the producer stopped is not sent again, and
   `kafka.health` does not show a stopped producer. The Java repository's templates stay as they are ("Docs are
   enough"): there the client is idempotent by default and continues by itself.
-  <!-- id: kafka-producer-idempotent-and-replaced-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: active | origin: 2026-12-11-024712 -->
+  <!-- id: kafka-producer-idempotent-and-replaced-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: archive-candidate | origin: 2026-12-11-024712 -->
 
 ## Conventions
 
