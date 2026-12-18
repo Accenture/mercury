@@ -472,7 +472,7 @@ layers shipped; the two above have held through every re-verify.)*
   **Increment 246 (2026-12-18; #463, merge `c61cffa2`, MERGED the same day; the twin of mercury-composable #743, squash `8f600152b`):** the bundle is `index-BShdjTnS`, deployed from the Java fix branch before its merge and compared with the Java
   `main` after it: identical. Its help page `help deploy.md` names `graph.hot.throttle` ([[conv-config-key-value-or-parent-rust]]). It was built with Vite 8.3.5, the committed bundle's version, while the
   Java lock file names 8.4.4 since a dependency update that rebuilt no bundle.
-  **Increment 247 (2026-12-18; the twin of mercury-composable #746):** the bundle is rebuilt from the lock file, Vite 8.4.4 with Rolldown 1.5.1, and is `index-DXQ5RduE`; every chunk, the application's stylesheet and the
+  **Increment 247 (2026-12-18; #464; the twin of mercury-composable #746):** the bundle is rebuilt from the lock file, Vite 8.4.4 with Rolldown 1.5.1, and is `index-DXQ5RduE`; every chunk, the application's stylesheet and the
   entry page changed, and the two vendor stylesheets and the notices did not. A bundler update in the Java repository that rebuilds no bundle leaves both engines' copies behind the lock: read its merge for bundle files.
   <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 37 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
