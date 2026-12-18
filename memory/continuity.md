@@ -468,7 +468,7 @@ layers shipped; the two above have held through every re-verify.)*
 
 - **A blocking trait over an asynchronous client owns a runtime of its own, and code that runs a Redis script
   is tested against the double with a twin of the script and against a real server (2026-12-18, Increment
-  249, #466, the Redis deployment store).** The engine's `DeploymentStore` calls block, and they come from the
+  249, #466, merge `a8524dd5`, MERGED the same day, the Redis deployment store).** The engine's `DeploymentStore` calls block, and they come from the
   engine's start, from the blocking pool behind a REST entry and from a worker thread; the `redis` crate is
   asynchronous. `RedisDeploymentStore` owns a runtime of one thread, posts each call's work there and waits
   for the answer on a channel. **How to apply:** nothing that runs on such a runtime calls a blocking method
