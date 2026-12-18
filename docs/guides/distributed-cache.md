@@ -269,6 +269,28 @@ reconnection, which takes some simple lifecycle monitoring:
   the connection is refused outright — and is not retried. A timeout is never treated as a lost
   connection.
 
+## Failover of a regular Redis with replicas {#failover}
+
+`redis.host` names the address that follows the primary - a managed service's primary endpoint. A
+failover promotes a replica, and the endpoint then leads to it.
+
+- **Where a failover drops the connection**, the client reconnects through the endpoint, as after a
+  restart: the rules of [Redis restarts](#restarts) apply.
+- **Where the roles swap and the connection stays open** on the old primary, now a read-only replica,
+  every write on it is refused with `READONLY` and nothing drops or times out. The shared foundation
+  opens the connection again on that reply and sends the refused operation once more on the new
+  connection, which the endpoint leads to the new primary. The server refused it before running it, so
+  it is never applied twice - which is why this holds for an operation that is not idempotent too: a
+  `PUT_IF_NOT_PRESENT`, a list pop, and the list push, an atomic block that the server discards as a
+  whole. A refused `MPUT`, a plain batch of idempotent writes, is sent once more in the same way.
+- **Until the endpoint has moved**, a write replies **503** `Redis unavailable - READONLY …` and the
+  connection is opened again at most once a second (a new connection resolves the endpoint's name
+  again). A read is served by the replica.
+- **On a Redis Cluster** the client follows the failover of a shard by the cluster's own redirects.
+
+The Java engine has the same rule; it sends its atomic steps as scripts, which a read-only replica
+refuses at their first write.
+
 ## Health check {#health}
 
 The module ships a health-check function at route **`redis.health`** (registered with the cache when

@@ -25,7 +25,10 @@
 //!
 //! The instance reaches Redis through a relay, so that the suite can take Redis away and bring
 //! it back; the other instance reaches it directly. Against the test double the two scripts are
-//! answered by their twin; with `MERCURY_TEST_REDIS=host:port` the scripts themselves run.
+//! answered by their twin; with `MERCURY_TEST_REDIS=host:port` the scripts themselves run. When
+//! that server is a node of a Redis Cluster the subscription still passes through the relay, and
+//! the commands do not - a cluster client reaches the nodes at their own addresses - so the two
+//! steps that take Redis away are left out there, and the run says so.
 
 mod common;
 
@@ -262,8 +265,20 @@ async fn hot_deployment_with_the_redis_store() {
     a_graph_id_another_set_owns_in_the_store_is_refused_by_the_store(&world).await;
     a_set_whose_record_the_store_lost_is_kept_until_a_sync(&world, &po).await;
     the_health_function_follows_the_subscription(&world, &po).await;
-    redis_stopped_while_the_instance_runs(&world, &po).await;
-    an_instance_that_starts_while_redis_is_down_gets_its_sets_when_redis_returns(&world, &po).await;
+    if world.server.cluster {
+        // the relay stands in front of one address, and a cluster client reaches the nodes at
+        // their own: the relay cannot take a Redis Cluster away, so the two steps that do are
+        // for a regular Redis and for the double
+        eprintln!(
+            "a Redis Cluster at {}:{} - the two steps that take Redis away through the relay are \
+             left out",
+            world.server.host, world.server.port
+        );
+    } else {
+        redis_stopped_while_the_instance_runs(&world, &po).await;
+        an_instance_that_starts_while_redis_is_down_gets_its_sets_when_redis_returns(&world, &po)
+            .await;
+    }
 
     world.clear().await;
 }

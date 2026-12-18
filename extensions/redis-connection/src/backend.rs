@@ -80,6 +80,30 @@
 //!   heartbeat is what heals those ahead of the next call. A timeout is never a
 //!   lifecycle signal (408, no retry), nor is anything the server answered.
 //!
+//! # Failover of a regular Redis — the READONLY rule
+//!
+//! A regular Redis with replicas fails over by promoting a replica, and a
+//! managed service then moves its primary endpoint to it. Where the old primary
+//! goes away, the connection drops and the lifecycle above applies. Where the
+//! old primary stays up as a replica and the connection stays open — a planned
+//! failover, a role swap — every write on it is refused with `READONLY`, for as
+//! long as the connection lives: nothing drops and nothing times out, and the
+//! crate's manager reconnects only after a lost connection (live probe of
+//! 2026-12-18: 30 of 30 writes refused over 15 s). So a `READONLY` reply opens
+//! the managed connection again, through the endpoint, and the refused command
+//! is sent once more on it — whatever the command, since the server refused it
+//! before running it and sending it again cannot apply it twice. The same holds
+//! for a script, which is refused at its first write, and for an atomic block,
+//! which the server discards as a whole (asked of Redis 7.4 on 2026-12-18). A
+//! plain batch of several commands is refused command by command, so it is sent
+//! again only when it is idempotent; otherwise the connection is opened again
+//! and the caller sees the refusal. A connection
+//! younger than [`READ_ONLY_RESET_HOLD`] is kept: its endpoint still leads to
+//! the read-only server, and one reconnect per window is enough until the
+//! endpoint has moved. The Java engine's `ResettableRedisBackend` has the same
+//! rule. A cluster connection is left to the cluster client, which follows the
+//! failover of a shard by the cluster's own redirects.
+//!
 //! # One deadline
 //!
 //! [`RedisConfig::timeout`] bounds a command, as the Java engine's Lettuce
@@ -97,7 +121,7 @@
 use std::fmt::Display;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 use platform_core::AppError;
@@ -211,6 +235,10 @@ impl From<ConnectError> for AppError {
 pub fn classify_command_error(error: &redis::RedisError, timeout: Duration) -> AppError {
     if error.is_timeout() {
         command_timeout(timeout)
+    } else if let Some(words) = read_only_refusal(error) {
+        // a read-only replica answered a write: the primary has moved and this connection has
+        // not followed it yet - unavailable for the moment, in the Java engine's words
+        AppError::new(503, format!("Redis unavailable - READONLY {words}"))
     } else if error.is_connection_refusal()
         || error.is_connection_dropped()
         || error.is_io_error()
@@ -247,15 +275,52 @@ pub fn is_connection_loss(error: &redis::RedisError) -> bool {
             || error.is_connection_refusal())
 }
 
+/// True when a server that is a read-only replica refused a write: the primary has moved, and
+/// this connection is still open on the server that was the primary (module docs: *Failover
+/// of a regular Redis*). The refusal is the reply to one command, to a script at its first
+/// write, to a command of a batch, or to an atomic block - which the server discards as a
+/// whole, and which the `redis` crate reports as an aborted transaction.
+pub fn is_read_only(error: &redis::RedisError) -> bool {
+    read_only_refusal(error).is_some()
+}
+
+/// The server's words after `READONLY`, wherever the reply carries them: in the error itself,
+/// in the first refused command of a batch or of an atomic block, in the reason of an atomic
+/// block that was discarded at its `EXEC`, or - on a server older than Redis 7 - inside the
+/// error of a script that was refused at its first write.
+fn read_only_refusal(error: &redis::RedisError) -> Option<String> {
+    use redis::ServerErrorKind::{ExecAbort, ReadOnly};
+    let replies = error.clone().into_server_errors()?;
+    replies.iter().find_map(|(_, reply)| {
+        let words = |mark: &str| {
+            let (_, words) = reply.details()?.split_once(mark)?;
+            Some(words.to_string())
+        };
+        match reply.kind() {
+            Some(ReadOnly) => Some(reply.details().unwrap_or_default().to_string()),
+            // `EXECABORT Transaction discarded because of: READONLY ...`
+            Some(ExecAbort) => words("READONLY "),
+            // `ERR Error running script (...): ... -READONLY ...`
+            _ => words("-READONLY "),
+        }
+    })
+}
+
+/// A managed connection younger than this is not opened again by a `READONLY` reply: its
+/// endpoint has not moved yet.
+pub const READ_ONLY_RESET_HOLD: Duration = Duration::from_millis(1000);
+
 /// The caller's declaration of whether a command may be replayed after a lost
-/// connection (module docs: *Lifecycle*).
+/// connection (module docs: *Lifecycle*). A `READONLY` refusal is another
+/// matter: the server ran nothing, so a command of either kind is sent once
+/// more (module docs: *Failover of a regular Redis*).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Replay {
     /// Safe to run twice (`GET`, `SETEX`, `DEL`, `LLEN`, `MGET`…): retried once
     /// when the loss is the restart itself.
     Idempotent,
-    /// Never replayed (`RPUSH`, `LPOP`, `SET NX`…): the heartbeat heals the
-    /// connection ahead of the next call instead.
+    /// Never replayed after a lost connection (`RPUSH`, `LPOP`, `SET NX`…): the
+    /// heartbeat heals the connection ahead of the next call instead.
     NotIdempotent,
 }
 
@@ -303,6 +368,7 @@ pub struct ConnectionLifecycle {
     drops: AtomicU64,
     retries: AtomicU64,
     recoveries: AtomicU64,
+    read_only_resets: AtomicU64,
     lost_at: Mutex<Option<Instant>>,
 }
 
@@ -314,6 +380,7 @@ impl ConnectionLifecycle {
             drops: AtomicU64::new(0),
             retries: AtomicU64::new(0),
             recoveries: AtomicU64::new(0),
+            read_only_resets: AtomicU64::new(0),
             lost_at: Mutex::new(None),
         }
     }
@@ -372,8 +439,21 @@ impl ConnectionLifecycle {
         }
     }
 
+    /// How many times a `READONLY` reply made the backend open its connection again.
+    pub fn read_only_resets(&self) -> u64 {
+        self.read_only_resets.load(Ordering::Relaxed)
+    }
+
     fn count_retry(&self) {
         self.retries.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn count_read_only_reset(&self) {
+        self.read_only_resets.fetch_add(1, Ordering::Relaxed);
+        log::warn!(
+            "Redis connection to {} opened again after a READONLY reply - its server is now a read-only replica",
+            self.endpoint
+        );
     }
 }
 
@@ -382,11 +462,28 @@ impl ConnectionLifecycle {
 /// built by `RedisBackendFactory`).
 #[derive(Clone)]
 pub struct RedisBackend {
-    connection: RedisConnection,
+    live: Arc<RwLock<Live>>,
     cluster: bool,
     timeout: Duration,
     endpoint: String,
     lifecycle: Arc<ConnectionLifecycle>,
+    /// How to open the connection again - for the long-lived connection to a regular Redis
+    /// only. A cluster connection is the cluster client's to keep, and the single connection
+    /// of a probe is rebuilt by the next probe.
+    renewal: Option<Arc<Renewal>>,
+}
+
+/// The connection in use, replaced as a unit when it is opened again.
+struct Live {
+    connection: RedisConnection,
+    generation: u64,
+    opened_at: Instant,
+}
+
+/// What it takes to open the managed connection again, one caller at a time.
+struct Renewal {
+    config: RedisConfig,
+    turn: tokio::sync::Mutex<()>,
 }
 
 impl RedisBackend {
@@ -404,9 +501,11 @@ impl RedisBackend {
     }
 
     /// Build a **long-lived standalone** backend — the auto-reconnecting manager
-    /// plus the heartbeat monitor — without consulting the cluster keys. For a
-    /// consumer whose command set is not cluster-safe (the sync-over-async
-    /// store's two-key `DEL`), where the cluster parity is a separate item.
+    /// plus the heartbeat monitor — without consulting the cluster keys. It is
+    /// what [`connect`](Self::connect) builds for a regular Redis; a caller that
+    /// knows its server is one, such as a suite on the RESP double, may build it
+    /// directly. Every consumer of this crate goes through `connect`, so that it
+    /// runs on a regular Redis and on a Redis Cluster.
     pub async fn connect_standalone(config: &RedisConfig) -> Result<Self, ConnectError> {
         let client = Self::client(config)?;
         let manager = with_timeout(
@@ -414,7 +513,11 @@ impl RedisBackend {
             client.get_connection_manager_with_config(config.manager_config()),
         )
         .await?;
-        let backend = Self::new(RedisConnection::Managed(manager), false, config);
+        let mut backend = Self::new(RedisConnection::Managed(manager), false, config);
+        backend.renewal = Some(Arc::new(Renewal {
+            config: config.clone(),
+            turn: tokio::sync::Mutex::new(()),
+        }));
         if let Some(interval) = config.heartbeat() {
             backend.start_heartbeat(interval);
         }
@@ -510,7 +613,55 @@ impl RedisBackend {
     /// A handle onto the shared connection for callers that drive the `redis`
     /// crate's API directly (`cmd.query_async(&mut connection)`).
     pub fn connection(&self) -> RedisConnection {
-        self.connection.clone()
+        self.live
+            .read()
+            .expect("live connection")
+            .connection
+            .clone()
+    }
+
+    /// Which connection is the live one: it changes when the connection is opened again.
+    fn generation(&self) -> u64 {
+        self.live.read().expect("live connection").generation
+    }
+
+    /// The server of the managed connection answered `READONLY`: open the connection again
+    /// through the endpoint (module docs: *Failover of a regular Redis*).
+    ///
+    /// `refused` is the generation of the connection that was refused. Returns `true` when
+    /// that connection is no longer the live one - opened again here, or by another caller
+    /// that met the same reply - so that the command can be sent once more; `false` when the
+    /// connection stays: it is not a managed one, it is too young, or the endpoint cannot be
+    /// reached.
+    async fn renew_after_read_only(&self, refused: u64) -> bool {
+        let Some(renewal) = &self.renewal else {
+            return false;
+        };
+        let _turn = renewal.turn.lock().await;
+        {
+            let live = self.live.read().expect("live connection");
+            if live.generation != refused {
+                return true;
+            }
+            if live.opened_at.elapsed() < READ_ONLY_RESET_HOLD {
+                return false;
+            }
+        }
+        let Ok(client) = Self::client(&renewal.config) else {
+            return false;
+        };
+        let opening = client.get_connection_manager_with_config(renewal.config.manager_config());
+        let Ok(manager) = with_timeout(self.timeout, opening).await else {
+            return false;
+        };
+        let mut live = self.live.write().expect("live connection");
+        *live = Live {
+            connection: RedisConnection::Managed(manager),
+            generation: refused + 1,
+            opened_at: Instant::now(),
+        };
+        self.lifecycle.count_read_only_reset();
+        true
     }
 
     /// Issue one command over the shared connection, bounded by the configured
@@ -520,7 +671,7 @@ impl RedisBackend {
     /// what it is instead of hanging or hiding behind a generic 500.
     pub async fn query<T: FromRedisValue>(&self, cmd: &Cmd) -> Result<T, AppError> {
         self.attempt(Replay::NotIdempotent, || {
-            let mut connection = self.connection.clone();
+            let mut connection = self.connection();
             async move { cmd.query_async::<T>(&mut connection).await }
         })
         .await
@@ -532,7 +683,7 @@ impl RedisBackend {
     /// is retried exactly once (module docs: *Lifecycle*).
     pub async fn query_idempotent<T: FromRedisValue>(&self, cmd: &Cmd) -> Result<T, AppError> {
         self.attempt(Replay::Idempotent, || {
-            let mut connection = self.connection.clone();
+            let mut connection = self.connection();
             async move { cmd.query_async::<T>(&mut connection).await }
         })
         .await
@@ -543,9 +694,15 @@ impl RedisBackend {
     /// built with `.atomic()`) over the shared connection — one round trip, the
     /// replies awaited together (the Java "fire without waiting, then await
     /// all" shape of a pipelined `MPUT`).
+    ///
+    /// An atomic block is refused or run as a whole, so a `READONLY` reply sends it once more
+    /// as it does one command. A plain batch of several commands is refused command by
+    /// command: the connection is opened again, the caller sees the refusal, and the next
+    /// call follows the endpoint (module docs: *Failover of a regular Redis*).
     pub async fn query_pipeline<T: FromRedisValue>(&self, pipe: &Pipeline) -> Result<T, AppError> {
-        self.attempt(Replay::NotIdempotent, || {
-            let mut connection = self.connection.clone();
+        let whole = pipe.is_transaction() || pipe.len() <= 1;
+        self.attempt_as(Replay::NotIdempotent, whole, || {
+            let mut connection = self.connection();
             async move { pipe.query_async::<T>(&mut connection).await }
         })
         .await
@@ -559,7 +716,7 @@ impl RedisBackend {
         pipe: &Pipeline,
     ) -> Result<T, AppError> {
         self.attempt(Replay::Idempotent, || {
-            let mut connection = self.connection.clone();
+            let mut connection = self.connection();
             async move { pipe.query_async::<T>(&mut connection).await }
         })
         .await
@@ -574,9 +731,29 @@ impl RedisBackend {
     /// Run one operation with the lifecycle-aware retry and the per-command
     /// deadline, returning the raw failure — for a consumer that keeps its own
     /// status mapping; [`RedisBackend::query`] is this plus
-    /// [`CommandError::classify`]. `operation` builds a fresh future per attempt
-    /// (it may run twice for [`Replay::Idempotent`]).
+    /// [`CommandError::classify`]. `operation` builds a fresh future per attempt:
+    /// it runs twice for [`Replay::Idempotent`] after a lost connection, and for
+    /// either replay after a `READONLY` reply. So an operation that is not
+    /// idempotent is one that the server refuses or runs as a whole - one command,
+    /// one script, one atomic block - and never a plain batch of several commands
+    /// (module docs: *Failover of a regular Redis*).
     pub async fn attempt<T, F, Fut>(&self, replay: Replay, operation: F) -> Result<T, CommandError>
+    where
+        F: Fn() -> Fut,
+        Fut: Future<Output = redis::RedisResult<T>>,
+    {
+        self.attempt_as(replay, true, operation).await
+    }
+
+    /// [`RedisBackend::attempt`], told whether the server refuses or runs the operation as a
+    /// whole: after a `READONLY` reply only such an operation, or an idempotent one, is sent
+    /// once more.
+    async fn attempt_as<T, F, Fut>(
+        &self,
+        replay: Replay,
+        whole: bool,
+        operation: F,
+    ) -> Result<T, CommandError>
     where
         F: Fn() -> Fut,
         Fut: Future<Output = redis::RedisResult<T>>,
@@ -585,6 +762,7 @@ impl RedisBackend {
         // connection goes is the transition and gets its retry; a command issued
         // while the connection is already known down makes one attempt
         let issued_healthy = self.lifecycle.healthy();
+        let generation = self.generation();
         let error = match tokio::time::timeout(self.timeout, operation()).await {
             Ok(Ok(value)) => {
                 self.lifecycle.mark_alive();
@@ -598,11 +776,29 @@ impl RedisBackend {
             }
             Ok(Err(error)) => error,
         };
+        if is_read_only(&error) {
+            // refused before it ran, so nothing was written: once the connection is opened
+            // again, the operation is sent once more on it - idempotent or not. A plain batch
+            // is refused command by command, so only an idempotent one is sent again
+            let renewed = self.renew_after_read_only(generation).await;
+            if !(renewed && (whole || replay == Replay::Idempotent)) {
+                return Err(CommandError::Redis(error));
+            }
+            return match tokio::time::timeout(self.timeout, operation()).await {
+                Ok(Ok(value)) => {
+                    self.lifecycle.mark_alive();
+                    Ok(value)
+                }
+                Ok(Err(error)) if error.is_timeout() => Err(CommandError::TimedOut(self.timeout)),
+                Ok(Err(error)) => Err(CommandError::Redis(error)),
+                Err(_) => Err(CommandError::TimedOut(self.timeout)),
+            };
+        }
         if !is_connection_loss(&error) {
             return Err(CommandError::Redis(error));
         }
         self.lifecycle.mark_lost(&error);
-        let managed = matches!(self.connection, RedisConnection::Managed(_));
+        let managed = self.renewal.is_some();
         if !(managed && issued_healthy && replay == Replay::Idempotent) {
             return Err(CommandError::Redis(error));
         }
@@ -628,7 +824,7 @@ impl RedisBackend {
     /// interval on the managed connection. Holds only a weak reference to the
     /// lifecycle, so it ends with the last clone of the backend.
     fn start_heartbeat(&self, interval: Duration) {
-        let connection = self.connection.clone();
+        let live = Arc::clone(&self.live);
         let timeout = self.timeout;
         let lifecycle = Arc::downgrade(&self.lifecycle);
         tokio::spawn(async move {
@@ -640,7 +836,8 @@ impl RedisBackend {
                 let Some(lifecycle) = Weak::upgrade(&lifecycle) else {
                     return;
                 };
-                let mut connection = connection.clone();
+                // the live connection at each beat: it is another one after a READONLY reset
+                let mut connection = live.read().expect("live connection").connection.clone();
                 let ping = redis::cmd("PING");
                 let round_trip = ping.query_async::<String>(&mut connection);
                 match tokio::time::timeout(timeout, round_trip).await {
@@ -660,7 +857,7 @@ impl RedisBackend {
     /// classify it (a rejected credential is "waiting", a refused connection an
     /// outage).
     pub async fn ping(&self) -> Result<(), ConnectError> {
-        let mut connection = self.connection.clone();
+        let mut connection = self.connection();
         with_timeout(
             self.timeout,
             redis::cmd("PING").query_async::<()>(&mut connection),
@@ -671,11 +868,16 @@ impl RedisBackend {
     fn new(connection: RedisConnection, cluster: bool, config: &RedisConfig) -> Self {
         let endpoint = config.endpoint();
         RedisBackend {
-            connection,
+            live: Arc::new(RwLock::new(Live {
+                connection,
+                generation: 0,
+                opened_at: Instant::now(),
+            })),
             cluster,
             timeout: config.timeout(),
             lifecycle: Arc::new(ConnectionLifecycle::new(endpoint.clone())),
             endpoint,
+            renewal: None,
         }
     }
 

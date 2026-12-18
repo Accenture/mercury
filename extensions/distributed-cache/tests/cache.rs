@@ -460,7 +460,57 @@ async fn distributed_cache_contract() {
     assert_eq!(60, store.default_ttl_seconds());
     assert!(!store.backend().cluster());
 
-    // 15) shutdown releases the shared connection; the next call rebuilds it
+    // 15) a write refused by a read-only replica is a 503, for a single PUT and for a pipelined
+    // MPUT alike (Java aWriteRefusedByAReadOnlyReplicaIsA503): a failover that swaps the roles
+    // leaves a connection open on the old primary, and until the endpoint has moved a write is
+    // refused with READONLY - for the caller a Redis that cannot be reached
+    let entries = || {
+        Value::Map(vec![
+            (Value::from("ro1"), bytes("1")),
+            (Value::from("ro2"), bytes("2")),
+        ])
+    };
+    let mut control = redis::Client::open(format!("redis://127.0.0.1:{port}/"))
+        .expect("a client")
+        .get_multiplexed_async_connection()
+        .await
+        .expect("a control connection");
+    // the double as the replica of a primary that does not answer: read-only at once
+    redis::cmd("REPLICAOF")
+        .arg("127.0.0.1")
+        .arg(1)
+        .query_async::<()>(&mut control)
+        .await
+        .expect("a replica");
+    let single = call(&po, &[("action", "PUT"), ("key", "ro")], bytes("v")).await;
+    assert_eq!(503, single.status(), "{}", body_text(&single));
+    assert!(
+        body_text(&single).contains("Redis unavailable - READONLY"),
+        "{}",
+        body_text(&single)
+    );
+    let pipelined = call(&po, &[("action", "MPUT")], entries()).await;
+    assert_eq!(503, pipelined.status(), "{}", body_text(&pipelined));
+    assert!(
+        body_text(&pipelined).contains("Redis unavailable - READONLY"),
+        "{}",
+        body_text(&pipelined)
+    );
+    redis::cmd("REPLICAOF")
+        .arg("NO")
+        .arg("ONE")
+        .query_async::<()>(&mut control)
+        .await
+        .expect("a primary again");
+    // the server is a primary again: the same calls are accepted
+    let accepted = call(&po, &[("action", "PUT"), ("key", "ro")], bytes("v")).await;
+    assert_eq!(&Value::Boolean(true), accepted.body());
+    let accepted = call(&po, &[("action", "MPUT")], entries()).await;
+    assert_eq!(&Value::Boolean(true), accepted.body());
+    let read = call(&po, &[("action", "GET"), ("key", "ro")], Value::Nil).await;
+    assert_eq!(&bytes("v"), read.body());
+
+    // 16) shutdown releases the shared connection; the next call rebuilds it
     // from live configuration (the lazy runtime's whole point)
     runtime::shutdown();
     assert!(runtime::current().is_none());

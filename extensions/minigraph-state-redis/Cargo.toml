@@ -14,6 +14,8 @@ name = "minigraph_state_redis"
 
 [dependencies]
 mercury-platform-core = { version = "4.12.33", path = "../../crates/platform-core" }
+# the shared Redis client layer: one backend for a regular Redis and for a Redis Cluster
+mercury-redis-connection = { version = "4.12.33", path = "../redis-connection" }
 async-trait = "0.1"
 log = "0.4"
 rmpv = { version = "1", features = ["with-serde"] }

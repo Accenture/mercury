@@ -7423,3 +7423,85 @@ tab. In a browser on the served site: the left panel of the Reference tab holds 
 page's table of contents lists the three groups and the 13 reports, and on a report's page the entry is the one
 highlighted and leads back. The workspace tests were not run for a change to the site alone and are left to the
 pull request's checks.
+
+## Increment 252 — every Redis client on a regular Redis with replicas and on a Redis Cluster (2026-12-18)
+
+The maintainer's rule for the family, 2026-12-18: "for consistency and deployment to different cloud
+operators, all redis client in the mercury repos (Java, Rust, Python and Node) should support both regular
+Redis with replicas for failover and Redis cluster for sharding." The survey of this repository, by reading
+every main source that opens a Redis client, found two outside the rule: the graph state store, with a
+`ConnectionManager` of its own, and the store of sync-over-async, which built a standalone backend on purpose.
+The cache and the deployment store connected through `mercury-redis-connection` already. The twin of
+mercury-composable #757 (the state store), #758 and #759 (the `READONLY` rule).
+
+- **The state store.** `mercury-minigraph-state-redis` builds a `RedisBackend` from the plain `redis.*` keys,
+  lazily and once, and sends every command through `attempt`: the `SETEX` as idempotent, the consume as not.
+  The consume-once fallback for a server older than Redis 6.2 is one script, `CONSUME_SCRIPT`, the Java
+  store's text, in place of `MULTI`/`EXEC`. The store keeps its own statuses and texts. `cluster()` says
+  which topology it met, and `force_consume_strategy` is a test hook.
+- **The store of sync-over-async.** `ReturnRouteStore::connect` builds its backend with `RedisBackend::connect`,
+  so the two `soa.redis.cluster.*` keys decide, as the configuration reference said they did.
+- **The `READONLY` rule** (`backend` module docs, *Failover of a regular Redis*). A managed connection is held
+  in a slot with a generation and the time it was opened. A `READONLY` reply opens it again through the
+  endpoint, one caller at a time, and the refused operation is sent once more, whatever its `Replay`: the
+  server refused it before running it. A connection younger than `READ_ONLY_RESET_HOLD`, one second, is kept.
+  `is_read_only` reads the refusal in the four forms a server gives it: the reply to a plain write; the reply
+  to a script at its first write, which a server older than Redis 7 wraps in the script's error; a write
+  queued in an atomic block, which the `redis` crate reports as an aborted transaction; an `EXEC` that names
+  the reason. A plain batch of several commands is refused command by command, so `query_pipeline` sends it
+  again only when it is an atomic block, and `query_pipeline_idempotent` always. The refusal is classified
+  503 `Redis unavailable - READONLY ...`. `ConnectionLifecycle::read_only_resets` counts the renewals. The
+  heartbeat pings the live connection.
+- **What a server answers was asked of a server.** A Redis 7.4.12 and the Java tests' embedded Redis 6.2.11,
+  each made a read-only replica: a plain write, a script, a write queued in `MULTI`, and an `EXEC` after the
+  role changed. In each case nothing was written. The first form of the rule read only the reply's code, and
+  the test double answered a queued write with `QUEUED`, which no server does: with the double corrected, the
+  cache's list push and the queue push of sync-over-async - both atomic blocks - answered 500 across a role
+  swap. On the real pair that was 28 of 28 queue pushes after the swap, and never a recovery.
+- **The test double.** `REPLICAOF host port` makes it a read-only replica and `REPLICAOF NO ONE` a primary
+  again; a write queued on a replica is refused and its block discarded at `EXEC`; a block queued before the
+  role changed is discarded with the reason; a refused script is answered by the double's version.
+  `BounceProxy::retarget` leads every new connection to another server and leaves the open ones.
+  `ScriptServer` gains `get` and `del`.
+- **The tests.** `redis-connection/tests/read_only_failover.rs`, eight tests on two doubles behind a relay.
+  `minigraph-state-redis/tests/redis_state_store_topology.rs`, forty records under both consume strategies,
+  on the double or on the server that `MERCURY_TEST_REDIS` names; `redis_state_store_legacy.rs` reads three
+  `EVAL` and no `MULTI` in the journal. `distributed-cache/tests/cache.rs`, step 15: a `PUT` and an `MPUT`
+  refused by a read-only replica are 503. The deployment store's suites detect the topology of the server
+  that `MERCURY_TEST_REDIS` names, and their own client is the shared backend's connection; on a cluster the
+  hot-deployment scenario leaves out its two steps that take Redis away through a relay, since a cluster
+  client reaches the nodes at their own addresses, and says so.
+- **The guides.** Workflow suspension and the state store's README say that the store runs on both
+  topologies, name the keys and the script; the configuration reference says the same of the state store and
+  of the store of sync-over-async; the cache guide has a section *Failover of a regular Redis with replicas*;
+  the `mercury-redis-connection` README names its four dependents and the rule. The texts follow the Java
+  texts where the engines agree. Where they differ the Rust text says so: this engine sends its atomic steps
+  as `MULTI`/`EXEC` blocks and sends a refused `MPUT` once more, the Java engine sends scripts and lets the
+  caller of a pipelined command see the refusal.
+- **Also touched.** CHANGELOG Unreleased: `Changed` item 3, `Fixed` items 3 and 4.
+- **Not in this increment.** The language packs' transcript stores, which are the next two pieces of the
+  same rule. A finding left for the maintainer's word: the deployment store's health function can answer its
+  first 503 after a cut without the reason, since `lost()` clears the two flags before it writes the problem
+  (by reading; one run in nine on the cluster, in a step that a cluster run now leaves out).
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`; `cargo
+test --workspace --locked --offline` (178 suites, 913 tests passed, none failed, 11 ignored: the 904 of Increment
+249, eight more in `read_only_failover.rs` and one in `redis_state_store_topology.rs`); `cargo audit` (317 locked
+crates, no advisory, no yanked version; `Cargo.lock` gains the state store's dependency on the shared crate and no
+new crate); `scripts/check-doc-claims.py` (94 claims pinned on both sides); `scripts/check-llms-links.py` (40
+references); `scripts/check-test-reports.py` (13 reports); `mkdocs build --strict`; the contract provider's tests.
+The controls, each seen to fail: `read_only_failover.rs` with the rule off, three of its first four tests; the
+atomic block before the aborted transaction was read (500, `Transaction aborted`); the plain batch before the
+batch's reply was read (an empty reason); the script on an older server with the wrapped form not read. On Redis
+7.4.12 in containers - a cluster of three masters with a replica each, and a primary with a replica behind a relay
+that plays a managed primary endpoint: the state store's topology test on the double, on the pair's primary and on
+a cluster node, with a standalone client forced onto the cluster node as the control (`Moved` at the first
+persist); the store of sync-over-async on the cluster, 400 of 400 steps and 40 of 40 wake-ups, against 288
+failures with the standalone backend; the state store across a failover in four forms - connections dropped, a
+role swap with the connection left open (30 of 30 refused before the rule, none after), a manual failover of a
+cluster shard, a cluster master stopped (one command timed out, every write accepted after 6.9 seconds) - with
+every record suspended before the failover resumed after it; the queue push of sync-over-async across a role swap,
+36 of 36 with the queue holding 36, against 28 of 28 refused with the block not recognised; the deployment store's
+suites on the pair's primary, and five times on a cluster node. What a read-only replica answers to a plain write,
+a script, a queued write and an `EXEC` was asked of a Redis 7.4.12, and for a script of a Redis 6.2.11 too. The
+probes are scratch tests, copied into a crate for one run and removed; none is in the tree.

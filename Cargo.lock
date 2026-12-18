@@ -1302,6 +1302,7 @@ dependencies = [
  "async-trait",
  "log",
  "mercury-platform-core",
+ "mercury-redis-connection",
  "mercury-redis-test-double",
  "mercury-test-support",
  "redis",
