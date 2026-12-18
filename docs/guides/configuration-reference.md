@@ -928,7 +928,7 @@ ERROR, since the hot folder is configured first; mount
 it as a persistent volume to survive a restart, since at startup the engine re-registers every set whose record the
 folder holds, from the bytes the record's digest vouches for, through the same gate as a bundled graph. The records are
 the allowlist: a package copied into the folder by hand is ignored with a WARN, so the deploy entry is the only door at
-run time as the manifest is at startup. Read only when `graph.hot.deploy` or `graph.hot.undeploy` is on. On a
+run time as the manifest is at startup. Read only when `graph.hot.deploy` is on. On a
 developer's machine `/tmp` is cleared at reboot, so point the key at a folder under the home directory when a deployment
 should outlive one. Read by `crates/knowledge-graph` (`hot_deployment`).
 
@@ -943,27 +943,63 @@ of it. Real time is the volume's: a network volume with attribute caching shows 
 |---|---|
 | boolean | `false` |
 
-Registers `POST /api/graph-set/deploy` — a certified graph set (`<set>.pack`, named after its one main graph) sent as
-`application/octet-stream`, an optional `X-Graph-Set-SHA256` header checked against the bytes, the set read strictly,
-every graph through the deployment gate, registered all or none in one swap — and `GET /api/graph-set/deployed`. Either
-switch on makes the engine read the hot folder at startup and on demand. Off, the function does not register, REST automation
-skips its entry at startup (`Skip optional deploy.graph.set (condition: graph.hot.deploy=true)` in the log) and the URL
-answers 404 as any unknown path does, and the engine behaves exactly as before; 503 naming the key is the answer when a
-switch is on but the engine turned hot deployment off for the run because its folder is refused
-(`location.graph.deploy`, below). One artifact ships; the installation decides per
+The one switch of hot deployment: on, a graph set may be deployed to the running engine and removed from it. It
+registers three entries and makes the engine read the hot folder at startup and on demand:
+
+- `POST /api/graph-set/deploy` — a certified graph set (`<set>.pack`, named after its one main graph) sent as
+  `application/octet-stream`, an optional `X-Graph-Set-SHA256` header checked against the bytes, the set read strictly,
+  every graph through the deployment gate, registered all or none in one swap;
+- `POST /api/graph-set/undeploy/{graph-id}` — the set named by its main graph leaves the registry in one swap, its
+  record is deleted first and then its files. A bundled graph is never undeployed this way (404): removing one is a
+  rebuild;
+- `GET /api/graph-set/deployed` — the deployed sets, with a status per set.
+
+With a deployment store (`graph.hot.store`, below) a fourth entry is served, `POST /api/graph-set/sync`, which
+makes every instance of the application equal to the store.
+
+Off, the functions do not register, REST automation skips their entries at startup
+(`Skip optional deploy.graph.set (condition: graph.hot.deploy=true)` in the log) and the URLs answer 404 as
+any unknown path does, and the engine behaves exactly as before. 503 is the answer of a deploy, an undeploy and the
+list when the switch is on but the engine turned hot deployment off for the run; the message names the key and the
+reason - a folder that is refused (`location.graph.deploy`, above), or a durable copy that is not there
+(`graph.hot.store`, below). One artifact ships; the installation decides per
 environment (`-Dgraph.hot.deploy=true`). The Playground's packaging panel has a Deploy view for dev mode, and the starter
-template's `scripts/deploy-graph-set.mjs` and `undeploy-graph-set.mjs` serve an engine without the Playground.
+template's `scripts/deploy-graph-set.mjs` and `undeploy-graph-set.mjs` serve an engine without the Playground; with a
+deployment store the view has a Sync action, and the deploy script's `--folder` seeds the store from a folder of
+packages and its `--sync` posts the sync.
 
 #### `graph.hot.undeploy`
 
+**Retired.** Through 4.12.33 it was a second switch, which registered the undeploy entry. `graph.hot.deploy` is now
+the one switch for deploy, undeploy and the list, and this key decides nothing. A configuration that still sets it
+gets a WARN at startup that names the one switch and says what the run does:
+
+| Settings through 4.12.33 | Now |
+|---|---|
+| deploy `true`, undeploy `true` | unchanged |
+| deploy `true`, undeploy `false` | the undeploy entry is served |
+| deploy `false`, undeploy `true` | hot deployment is off: no hot-deployed set is served, and none can be removed |
+| both `false` | unchanged |
+
+The third row was a frozen release with an emergency exit: nothing new entered, and a removal was one request away.
+An installation that wants it turns `graph.hot.deploy` on and refuses the deploy path at its gateway. Remove the key
+from the configuration in every case.
+
+#### `graph.hot.store`
+
 | Type | Default |
 |---|---|
-| boolean | `false` |
+| string (`folder` or `redis`) | `folder` |
 
-Registers `POST /api/graph-set/undeploy/{graph-id}` — the set named by its main graph leaves the registry in one swap,
-its record is deleted first and then its files — and `GET /api/graph-set/deployed`. The two switches are two questions,
-may add and may remove: deploy off and undeploy on is a frozen release with an emergency exit. A bundled graph is never
-undeployed this way (404): removing one is a rebuild.
+The durable copy of the hot-deployed sets, read when `graph.hot.deploy` is on. `folder` is the hot folder
+(`location.graph.deploy`): every instance of the application mounts the same one, and a restart re-registers from it.
+`redis` is a deployment store, which holds the sets' records and packages in place of the folder and announces every
+change to the instances; the folder then is each instance's own working copy. The engine ships no store: one is
+installed by an extension, `minigraph-deploy-redis` for this value. With `redis` and no such extension linked into
+the application (*Rust port*: the crate `mercury-minigraph-deploy-redis`, where the Java engine finds the extension
+on its classpath), or with any other value, the engine turns hot deployment off for the run with an ERROR that says
+which, and a deploy, an undeploy and the list answer 503 with the same reason. The value is read without regard to
+case.
 
 #### `graph.hot.throttle`
 
@@ -978,7 +1014,7 @@ of seeing another instance's change that much later.
 
 Named `graph.hot.deploy.throttle` through 4.12.33. That name lay under the `graph.hot.deploy` switch, so in a
 configuration file it replaced the switch's value and turned hot deploy off, with no line that said why
-([*Naming a key*](#key-names)). A key set under either switch is now reported at startup with an ERROR that names the
+([*Naming a key*](#key-names)). A key set under the switch is now reported at startup with an ERROR that names the
 switch and the key. The old name is still read where it never had that effect, as a runtime argument
 (`-Dgraph.hot.deploy.throttle=...`), with a WARN.
 

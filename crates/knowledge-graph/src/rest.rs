@@ -534,7 +534,9 @@ pub async fn deploy_graph_set(event: EventEnvelope) -> Result<EventEnvelope, App
         ));
     };
     let expected = request_header(&event, "x-graph-set-sha256");
-    let deployment = crate::hot_deployment::deploy(bytes, expected.as_deref())?;
+    let package = bytes.clone();
+    let deployment =
+        blocking(move || crate::hot_deployment::deploy(&package, expected.as_deref())).await?;
     let platform = Platform::get_instance();
     let mut answer = vec![
         (Value::from("set"), Value::from(deployment.set.as_str())),
@@ -686,7 +688,8 @@ pub async fn undeploy_graph_set(event: EventEnvelope) -> Result<EventEnvelope, A
     else {
         return Err(invalid("Missing path parameter: graph_id"));
     };
-    let removed = crate::hot_deployment::undeploy(graph_id.trim())?;
+    let set_name = graph_id.trim().to_string();
+    let removed = blocking(move || crate::hot_deployment::undeploy(&set_name)).await?;
     Ok(EventEnvelope::new()
         .set_header("Content-Type", "application/json")
         .set_raw_body(Value::Map(vec![
@@ -702,9 +705,12 @@ pub async fn undeploy_graph_set(event: EventEnvelope) -> Result<EventEnvelope, A
 }
 
 /// Java `ListDeployedGraphSets`: `GET /api/graph-set/deployed` (RFC-0017) - the folder's records
-/// with a status per set, each reconciled first.
+/// with a status per set, each reconciled first. With a deployment store (RFC-0021) the rows are
+/// the store's records and the answer names the store; 503 with the reason when hot deployment is
+/// off for this run or the store cannot be reached.
 pub async fn list_deployed_graph_sets() -> Result<EventEnvelope, AppError> {
-    let sets: Vec<Value> = crate::hot_deployment::list()
+    let sets: Vec<Value> = blocking(crate::hot_deployment::list)
+        .await?
         .into_iter()
         .map(|status| {
             Value::Map(vec![
@@ -720,15 +726,60 @@ pub async fn list_deployed_graph_sets() -> Result<EventEnvelope, AppError> {
             ])
         })
         .collect();
+    let mut answer = vec![(
+        Value::from("location"),
+        Value::from(crate::hot_deployment::location().as_str()),
+    )];
+    if let Some(store) = crate::hot_deployment::store_description() {
+        // the durable copy is a store, and the folder above is this instance's working copy
+        answer.push((Value::from("store"), Value::from(store.as_str())));
+    }
+    answer.push((Value::from("sets"), Value::Array(sets)));
+    Ok(EventEnvelope::new()
+        .set_header("Content-Type", "application/json")
+        .set_raw_body(Value::Map(answer)))
+}
+
+/// Java `SyncGraphSets`: `POST /api/graph-set/sync` (RFC-0021) - the administrator's command for
+/// an engine whose hot-deployed sets are held in a deployment store. A request through a gateway
+/// reaches one instance, so this instance announces `sync` through the store and every instance of
+/// the application, this one included, makes itself equal to the store: it loads every set it
+/// lacks or runs at another digest, and it removes every hot-deployed set the store holds no
+/// record of. The list entry shows what a sync enforces, so read it first. The answer is this
+/// instance's own result.
+pub async fn sync_graph_sets() -> Result<EventEnvelope, AppError> {
+    let pass = blocking(crate::hot_deployment::sync).await?;
+    let refused: Vec<(Value, Value)> = pass
+        .refused
+        .iter()
+        .map(|(set, reason)| (Value::from(set.as_str()), Value::from(reason.as_str())))
+        .collect();
+    let store = crate::hot_deployment::store_description().unwrap_or_default();
     Ok(EventEnvelope::new()
         .set_header("Content-Type", "application/json")
         .set_raw_body(Value::Map(vec![
-            (
-                Value::from("location"),
-                Value::from(crate::hot_deployment::location().as_str()),
-            ),
-            (Value::from("sets"), Value::Array(sets)),
+            (Value::from("store"), Value::from(store.as_str())),
+            (Value::from("loaded"), string_list(&pass.loaded)),
+            (Value::from("replaced"), string_list(&pass.replaced)),
+            (Value::from("removed"), string_list(&pass.removed)),
+            (Value::from("refused"), Value::Map(refused)),
         ])))
+}
+
+/// Hot deployment reads and writes files, and with a deployment store it calls the store: the work
+/// runs on the runtime's blocking pool, so a worker of the runtime never waits for it (*Rust
+/// port*: the Java functions block a virtual thread).
+async fn blocking<T, F>(work: F) -> Result<T, AppError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, AppError> + Send + 'static,
+{
+    tokio::task::spawn_blocking(work).await.unwrap_or_else(|e| {
+        Err(AppError::new(
+            500,
+            format!("hot deployment did not complete - {e}"),
+        ))
+    })
 }
 
 /// A request header of the REST request (`headers`), by case-insensitive name.
@@ -979,10 +1030,10 @@ pub async fn get_graph_openapi(event: EventEnvelope) -> Result<EventEnvelope, Ap
         let model = crate::graphs::get_graph(graph_id)
             .filter(|_| !crate::hot_deployment::is_private_subgraph(graph_id));
         let Some(model) = model else {
-            return Err(AppError::new(
-                404,
-                format!("Graph model '{graph_id}' not found"),
-            ));
+            // 404, or 503 while this instance has not yet read its deployment store (RFC-0021)
+            return Err(crate::graphs::not_found(format!(
+                "Graph model '{graph_id}' not found"
+            )));
         };
         let json = to_json(&model).ok_or_else(|| invalid("Graph model is not JSON"))?;
         let version = crate::graphs::graph_set(graph_id)

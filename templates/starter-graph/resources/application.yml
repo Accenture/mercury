@@ -12,14 +12,12 @@ rest.server.port: 8303
 # pass the gate are executable ("compiled or 404")
 graph.model.automation: 'classpath:/graphs.yaml'
 
-# Hot deploy and undeploy of graph sets (RFC-0017) - both switches OFF by default. Either switch on makes
-# the engine read the hot deployment folder at startup and on demand: graph.hot.deploy registers
-# POST /api/graph-set/deploy, graph.hot.undeploy registers POST /api/graph-set/undeploy/{graph-id};
-# GET /api/graph-set/deployed answers under either. The folder must be a file:/ folder the application can
-# write, outside location.graph.temp and every manifest's 'unpack' folder; mount it as a persistent volume.
-# scripts/deploy-graph-set.mjs and scripts/undeploy-graph-set.mjs drive the entries from a pipeline.
+# Hot deploy and undeploy of graph sets (RFC-0017) - one switch, OFF by default. On, it registers the deploy,
+# undeploy and list entries and makes the engine read the hot deployment folder at startup and on demand; the
+# folder must be a file:/ folder the application can write, outside the Playground's temp folder and every
+# manifest's 'unpack' folder. The scripts in scripts/ (deploy-graph-set.mjs, undeploy-graph-set.mjs) drive the
+# entries for an engine without the Playground.
 graph.hot.deploy: false
-graph.hot.undeploy: false
 location.graph.deploy: file:/tmp/deploy
 
 # Dev mode - activates the MiniGraph Playground UI, the WebSocket session and the AI

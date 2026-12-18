@@ -15,6 +15,83 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 
 Each change merged to `main` after v4.12.33 is listed here; it moves under its release heading when the version is cut.
 
+### Added
+
+1. **Hot deployment can keep its sets in a deployment store in place of a shared folder - the engine's half
+   (Increment 248; RFC-0021 in the Java repository's register).** The twin of mercury-composable #747, #748,
+   the engine parts of #749 and #750, and #753. In the folder mode of hot deployment every instance of an
+   application mounts one hot folder. A store takes the folder's place as the durable copy, and the folder is
+   then each instance's own working copy. The engine ships no store: the Redis store is an extension's, and it
+   is the next increment. This increment is what the engine does with one.
+   - **The seam.** `knowledge_graph::deployment_store::DeploymentStore`: the store's records and packages, a
+     commit and a removal that announce themselves, and the `sync` announcement. An extension installs its store
+     with `hot_deployment::set_store` before the graph models are compiled, hands every announcement to
+     `hot_deployment::on_event`, and calls `hot_deployment::reconcile_with_store` whenever its subscription is
+     established. *Rust port:* the trait's calls block, as the Java interface's do on a virtual thread; the
+     deploy, undeploy, list and sync entries run on the runtime's blocking pool, with or without a store.
+   - **`graph.hot.store`** names the durable copy: `folder`, the default, or `redis`. With `redis` and no
+     store installed, or with any other value, hot deployment is off for the run, with an ERROR at startup and
+     the reason in every answer.
+   - **A deployment is committed before it is served.** The set is staged and gated on the instance that took
+     the upload, then committed to the store, which announces it, and only then registered in one swap. A store
+     that cannot be reached refuses the call with 503 and leaves nothing, here or on another instance. An
+     undeployment is the store's removal, then this instance's. The store's record decides whether an upload
+     changed anything and what it replaced.
+   - **An instance follows the store.** An announcement names its operation - `add`, `update`, `delete` or
+     `sync` - and is confirmed against the store before anything moves. An instance's own reconcile loads what
+     it lacks or runs at another version, and it never removes; `delete` and `sync` are the two removals. A
+     lookup reads nothing from the store. Until an instance has read its store for the first time an unknown
+     graph id answers 503, and 404 from then on; a graph of a manifest is served throughout. At its start an
+     instance clears the working copy of a previous run.
+   - **The sync entry.** `POST /api/graph-set/sync` (`sync.graph.sets`, registered when `graph.hot.store` names
+     a store): the instance announces `sync` and makes itself equal to the store, and the answer is its own
+     result. The list entry names the store, lists the store's records with their status on this instance, and
+     after them the sets that this instance alone runs.
+   - **One hot-deployed set owns a graph id on every instance,** and the refusal has one text wherever it is
+     decided - by the store's commit, or by the registry of an instance that runs the owner:
+     `graph id <id> is owned by set <owner> in <store>`. A set that the instance's last reconcile found without
+     a record in the store is named as `deployed on this instance only`, not as the store's. A manifest's
+     graph, and every owner in the folder mode, are named as before.
+   - **Tests.** `tests/hot_deployment_store.rs`, fifteen steps over a store double, the twin of the Java
+     `HotDeploymentStoreTest`. Six rules were broken in turn - the owner named with the folder, a sync that
+     removes nothing, no 503 before the store is read, a delete taken without asking the store, an empty list
+     when hot deployment is off, a set served before its commit - and each failed a suite.
+   - No behaviour change for an engine without a store, apart from the two items under *Changed*.
+
+### Changed
+
+1. **One switch, `graph.hot.deploy`, governs hot deploy and undeploy - `graph.hot.undeploy` is retired
+   (Increment 248; the twin of mercury-composable #748).** Hot deployment had two switches: `graph.hot.deploy`
+   registered the deploy entry, `graph.hot.undeploy` the undeploy entry, and either of them registered the list
+   entry and made the engine read the hot folder. `graph.hot.deploy` now registers the three entries and makes
+   the engine read the folder at startup and on demand. `graph.hot.undeploy` decides nothing: a configuration
+   that sets it gets a WARN at startup that names the one switch and says what the run does. With the switch on
+   and hot deployment turned off for the run - a folder that is refused, a durable copy that is not there - a
+   deploy and an undeploy answer 503 as before, and the message now gives the reason after the key:
+   `hot deployment is off on this engine (graph.hot.deploy) - <reason>`, where it read `hot deploy is off on
+   this engine (graph.hot.deploy)` and `hot undeploy is off on this engine (graph.hot.undeploy)`. The shipped
+   `application.yml` of the Playground example and of the graph starter template no longer carry the retired
+   key, and their `rest.yaml` holds the sync entry. The Playground bundle and its help pages are deployed from
+   the Java repository's `main` and are byte for byte the Java engine's, source maps apart: the Deploy view
+   names one key, names the store and has a Sync action behind a confirmation. The starter template's scripts
+   are the Java repository's: `deploy-graph-set.mjs --folder <dir>` deploys every package of a folder,
+   `--sync` posts the sync, and both scripts read a 503 by the engine's words.
+   **Upgrade note - ACTION:** remove `graph.hot.undeploy` from the configuration. Two settings change what the
+   engine does. With `graph.hot.deploy=true` and `graph.hot.undeploy=false` the undeploy entry is now served:
+   an installation that wants deployments and no removals refuses the undeploy path at its gateway. With
+   `graph.hot.deploy=false` and `graph.hot.undeploy=true` hot deployment is now off: the hot folder is not read,
+   so the sets it holds are not served (404) and none can be removed. An installation that kept this setting as
+   a frozen release with a way to remove a set turns `graph.hot.deploy` on and refuses the deploy path at its
+   gateway. With both `true` or both `false` nothing changes. A caller that matched the text of the 503 reads
+   the new text.
+2. **`GET /api/graph-set/deployed` answers 503 with the reason when the switch is on and hot deployment is off
+   for the run (Increment 248; the twin of the engine change in mercury-composable #750).** With a hot folder
+   that is refused, or with `graph.hot.store` naming a store that is not installed, a deploy and an undeploy
+   answered 503 while the list answered 200 with no sets - an answer that read as an engine with nothing
+   deployed. The list now answers as the other entries do.
+   **Upgrade note - READ:** a caller that reads the list of an engine in that state gets 503 where it got an
+   empty list. An engine whose hot deployment works, and one whose switch is off (404), answer as before.
+
 ### Fixed
 
 1. **A key set under `graph.hot.deploy` in a configuration file turned hot deploy off - the throttle is renamed

@@ -43,10 +43,16 @@
 //! sees half of it. A refresh hook, installed by the hot-deployment loader when it is on, is
 //! consulted on every lookup with the id and the location of the compiled copy (`None` for an
 //! unknown id); the hook may reconcile the registry before the lookup is answered.
+//!
+//! A pending hook (RFC-0021 in the Java repository's register), installed by the hot-deployment
+//! loader when a deployment store is the durable copy, answers why the registry is not complete
+//! while an instance has not yet read its store: a lookup that found no graph is then 503 with
+//! that reason, where a 404 says the graph does not exist ([`not_found`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
+use platform_core::AppError;
 use rmpv::Value;
 
 const DEFAULT_DEPLOY_DIR: &str = "classpath:/graph";
@@ -64,6 +70,9 @@ pub struct DeployedSet {
 /// A hook consulted on every lookup of a graph by id, before the lookup is answered, with the
 /// id and the deployed location of the compiled copy (`None` when the id is unknown).
 pub type Refresh = fn(&str, Option<&str>);
+
+/// A hook that answers the reason the registry is not complete, or `None` when it is.
+pub type Pending = fn() -> Option<String>;
 
 #[derive(Clone)]
 struct Entry {
@@ -86,6 +95,11 @@ fn current() -> &'static RwLock<Arc<Snapshot>> {
 fn refresh_slot() -> &'static RwLock<Option<Refresh>> {
     static REFRESH: OnceLock<RwLock<Option<Refresh>>> = OnceLock::new();
     REFRESH.get_or_init(|| RwLock::new(None))
+}
+
+fn pending_slot() -> &'static RwLock<Option<Pending>> {
+    static PENDING: OnceLock<RwLock<Option<Pending>>> = OnceLock::new();
+    PENDING.get_or_init(|| RwLock::new(None))
 }
 
 fn snapshot() -> Arc<Snapshot> {
@@ -244,4 +258,22 @@ pub fn deployed_locations() -> Vec<String> {
 /// Install the refresh hook, or remove it with `None`. Reserved for the hot-deployment loader.
 pub fn set_refresh(refresh: Option<Refresh>) {
     *refresh_slot().write().expect("graph refresh poisoned") = refresh;
+}
+
+/// Install the pending hook, or remove it with `None`. Reserved for the hot-deployment loader:
+/// while an instance has not yet read its deployment store, the registry is not complete, and
+/// the hook answers the reason.
+pub fn set_pending(pending: Option<Pending>) {
+    *pending_slot().write().expect("graph pending poisoned") = pending;
+}
+
+/// The answer to a lookup that found no graph: 404, or 503 with the reason while the registry is
+/// not complete - the caller may retry, where a 404 says the graph does not exist. An id a
+/// manifest owns is found and never reaches this.
+pub fn not_found(message: impl Into<String>) -> AppError {
+    let pending = *pending_slot().read().expect("graph pending poisoned");
+    match pending.and_then(|pending| pending()) {
+        Some(reason) => AppError::new(503, reason),
+        None => AppError::new(404, message),
+    }
 }

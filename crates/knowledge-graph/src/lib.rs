@@ -33,6 +33,7 @@ pub mod commands;
 pub mod common;
 pub mod compiler;
 pub mod contract;
+pub mod deployment_store;
 pub mod executor;
 pub mod extension;
 pub mod features;
@@ -566,9 +567,9 @@ impl ComposableFunction for UnpackGraphSet {
     }
 }
 
-// --- Hot deployment of graph sets (RFC-0017): production entries behind the two switches, not
-// dev mode. Java `DeployGraphSet`, `UndeployGraphSet` and `ListDeployedGraphSets`, each
-// `@OptionalService` on its switch; either switch registers the list.
+// --- Hot deployment of graph sets (RFC-0017): production entries behind the one switch, not dev
+// mode. Java `DeployGraphSet`, `UndeployGraphSet` and `ListDeployedGraphSets`, each
+// `@OptionalService` on `graph.hot.deploy`; `SyncGraphSets` on `graph.hot.store=redis` (RFC-0021).
 
 /// Java `DeployGraphSet` (`deploy.graph.set`, `POST /api/graph-set/deploy`).
 #[preload(route = "deploy.graph.set", instances = 10)]
@@ -589,7 +590,7 @@ impl ComposableFunction for DeployGraphSet {
 
 /// Java `UndeployGraphSet` (`undeploy.graph.set`, `POST /api/graph-set/undeploy/{graph_id}`).
 #[preload(route = "undeploy.graph.set", instances = 10)]
-#[optional_service("graph.hot.undeploy=true")]
+#[optional_service("graph.hot.deploy=true")]
 pub struct UndeployGraphSet;
 
 #[async_trait]
@@ -606,7 +607,7 @@ impl ComposableFunction for UndeployGraphSet {
 
 /// Java `ListDeployedGraphSets` (`list.deployed.sets`, `GET /api/graph-set/deployed`).
 #[preload(route = "list.deployed.sets", instances = 10)]
-#[optional_service("graph.hot.deploy=true,graph.hot.undeploy=true")]
+#[optional_service("graph.hot.deploy=true")]
 pub struct ListDeployedGraphSets;
 
 #[async_trait]
@@ -618,6 +619,25 @@ impl ComposableFunction for ListDeployedGraphSets {
         _instance: usize,
     ) -> Result<EventEnvelope, AppError> {
         rest::list_deployed_graph_sets().await
+    }
+}
+
+/// Java `SyncGraphSets` (`sync.graph.sets`, `POST /api/graph-set/sync`). The entry is served when
+/// `graph.hot.store` names a store; with the folder as the durable copy there is nothing to be
+/// made equal to, and the URL answers 404.
+#[preload(route = "sync.graph.sets", instances = 10)]
+#[optional_service("graph.hot.store=redis")]
+pub struct SyncGraphSets;
+
+#[async_trait]
+impl ComposableFunction for SyncGraphSets {
+    async fn handle_event(
+        &self,
+        _headers: HashMap<String, String>,
+        _input: EventEnvelope,
+        _instance: usize,
+    ) -> Result<EventEnvelope, AppError> {
+        rest::sync_graph_sets().await
     }
 }
 
