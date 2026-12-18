@@ -25,6 +25,9 @@
  * POST /api/graph-set/undeploy/{graph-id}: the set's graphs leave the registry in one swap, the record
  * is deleted first and then its files, and every other instance over the same folder drops the set at its
  * next lookup. A set the folder does not hold answers 404 - a bundled graph too, since it never has a record.
+ * With a deployment store (RFC-0021) the store removes the record and the package and announces it, and
+ * every instance drops the set; a set the store holds no record of answers 404, and a set that only an
+ * instance still runs is removed by a sync (deploy-graph-set.mjs --sync).
  *
  * Flags
  *   --engine <url>     the engine's base URL, or the gateway's path in front of it (the entry's path is appended)
@@ -77,15 +80,40 @@ async function report(response) {
     return 0;
   }
   const reason = typeof body.message === 'string' ? body.message : JSON.stringify(body);
-  const hint = response.status === 503 ? ' (hot undeploy is off for this run - a switch is on but the engine refused its folder; see its log)'
-    : response.status === 404 && !reason.includes('set ') ? ' (the entry is not served - hot undeploy is off on this engine (graph.hot.undeploy),'
-      + ' an engine older than hot deployment, or a wrong base URL)' : '';
-  console.error(`refused (${response.status}): ${reason}${hint}`);
+  console.error(`refused (${response.status}): ${reason}${hintOf(response.status, reason)}`);
   return 1;
 }
 
+/**
+ * What a refusal means beyond its own words. A 503 has more than one cause: the switch is on and the engine
+ * turned hot deployment off for this run, or its deployment store cannot be reached - then nothing changed
+ * and the call can be repeated. A 404 without a set's name is an entry that is not served.
+ */
+export function hintOf(status, reason) {
+  if (status === 503 && reason.includes(' is off on this engine')) {
+    return ' (the switch is on and the engine turned hot deployment off for this run; see the reason above, or its log)';
+  }
+  if (status === 503 && reason.includes('deployment store')) {
+    return ' (nothing changed, here or on another instance; repeat the call when the store is reached again)';
+  }
+  if (status === 404 && !reason.includes('set ')) {
+    return ' (the entry is not served - hot deployment is off on this engine (graph.hot.deploy;'
+      + ' graph.hot.undeploy on an engine through 4.12.33), an engine older than hot deployment, or a wrong base URL)';
+  }
+  return '';
+}
+
+/** The flags; one the script does not know, or a flag without its value, is a usage error and not a failure. */
+function readFlags(config) {
+  try {
+    return parseArgs(config);
+  } catch (err) {
+    return usage(err.message);
+  }
+}
+
 async function main() {
-  const { values } = parseArgs({
+  const { values } = readFlags({
     options: {
       engine: { type: 'string' },
       graph: { type: 'string' },

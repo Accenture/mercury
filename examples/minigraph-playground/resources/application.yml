@@ -14,17 +14,19 @@ rest.server.port: 8085
 # Playground draft-graph scratch folder (Java parity: file:/tmp/graph).
 location.graph.temp: file:/tmp/graph
 
-# Hot deploy and undeploy of graph sets (RFC-0017) - both switches OFF by default.
-# Either switch on makes the engine read the hot deployment folder at startup and on demand:
-# graph.hot.deploy registers POST /api/graph-set/deploy, graph.hot.undeploy registers
-# POST /api/graph-set/undeploy/{graph-id}; GET /api/graph-set/deployed answers under either.
+# Hot deploy and undeploy of graph sets (RFC-0017) - one switch, OFF by default.
+# graph.hot.deploy registers POST /api/graph-set/deploy, POST /api/graph-set/undeploy/{graph-id}
+# and GET /api/graph-set/deployed, and makes the engine read the hot deployment folder at startup
+# and on demand. (graph.hot.undeploy, a second switch through 4.12.33, is retired and decides nothing.)
 # The folder must be a file:/ folder the application can write, outside the temp folder above
 # and outside every manifest's 'unpack' folder; mount it as a persistent volume to survive a restart.
 # graph.hot.throttle is the least time in ms between two reads of a set's record (0 = every lookup).
+# graph.hot.store names the durable copy of the deployed sets: 'folder', the default, is the folder
+# above; 'redis' is a deployment store that the mercury-minigraph-deploy-redis crate installs.
 graph.hot.deploy: false
-graph.hot.undeploy: false
 location.graph.deploy: file:/tmp/deploy
 # graph.hot.throttle: 0
+# graph.hot.store: folder
 
 # The graph manifest — the CompileGraph deployment gate. A deployed graph is
 # executable at POST /api/graph/{graph-id} only when listed in the manifest

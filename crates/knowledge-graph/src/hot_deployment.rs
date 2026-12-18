@@ -21,9 +21,10 @@
 //! package `<id>.pack`, one unpacked `<graph-id>.json` per graph, and one engine-written record
 //! `<id>.deployed.yaml` — the set's deployment record and its revision marker in one. A
 //! hot-deployable set has exactly one main graph and is named after it, so the set name is the
-//! main graph's id and one string is the handle everywhere. Two switches, both off by default,
-//! govern the folder: `graph.hot.deploy` (a set may be deployed) and `graph.hot.undeploy` (a set
-//! may be removed); either on makes the engine read the folder at startup and on demand.
+//! main graph's id and one string is the handle everywhere. One switch, off by default, governs
+//! it: `graph.hot.deploy` lets a set be deployed and removed, and makes the engine read the folder
+//! at startup and on demand. Through 4.12.33 a second switch, `graph.hot.undeploy`, governed the
+//! removal; it is retired and decides nothing.
 //!
 //! - a configured manifest owns its ids: a set that holds a bundled id is refused rather than
 //!   shadowing it; one hot set owns an id; a re-upload of the same set name replaces the set all
@@ -38,18 +39,35 @@
 //!
 //! The REST entries that call [`deploy`], [`undeploy`] and [`list`] are in `rest.rs`; this module
 //! is the engine side they share with startup.
-use std::collections::{BTreeSet, HashMap};
+//!
+//! A [`DeploymentStore`] may take the folder's place as the durable copy (RFC-0021 in the Java
+//! repository's register). The folder then is this instance's own working copy: the store's
+//! record decides what is deployed, a deployment is committed to the store between the gate and
+//! the swap, another instance learns of a change from the store's announcement, and no lookup
+//! reads a record. `graph.hot.store` selects the durable copy: `folder`, the default, or `redis`,
+//! the store an extension installs. The engine ships no store; without one, everything above
+//! holds as written.
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock, RwLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use platform_core::{AppConfigReader, AppError, ConfigReader, ConfigValue};
+use rmpv::Value;
 
+use crate::deployment_store::{CommitError, DeploymentStore, Unavailable};
 use crate::graph_set::{self, Contents, GraphSetError};
 use crate::graphs::{self, DeployedSet};
 use crate::{graph_set_loader, model_gate};
 
 pub const DEPLOY_KEY: &str = "graph.hot.deploy";
-pub const UNDEPLOY_KEY: &str = "graph.hot.undeploy";
+/// The second switch through 4.12.33 - the one switch above governs deploy, undeploy and the list.
+pub const RETIRED_UNDEPLOY_KEY: &str = "graph.hot.undeploy";
+pub const STORE_KEY: &str = "graph.hot.store";
+pub const FOLDER_STORE: &str = "folder";
+pub const REDIS_STORE: &str = "redis";
+/// The crate that installs the Redis store (the Java extension `minigraph-deploy-redis`).
+const REDIS_EXTENSION: &str = "mercury-minigraph-deploy-redis";
 pub const LOCATION_KEY: &str = "location.graph.deploy";
 pub const THROTTLE_KEY: &str = "graph.hot.throttle";
 /// The throttle's name through 4.12.33. It lay under the deploy switch, and in a configuration file
@@ -65,8 +83,12 @@ const STAGING_PREFIX: &str = ".staging-";
 const DEFAULT_TEMP_DIR: &str = "/tmp/graph";
 const NOT_DEPLOYED: &str = "not deployed - ";
 const DEPLOYED: &str = "deployed";
+const NOT_REGISTERED: &str = "not registered on this instance";
+const ONLY_HERE: &str = "deployed on this instance only - the store holds no record of it";
 const OFF_FOR_THIS_RUN: &str = "Hot deployment is OFF for this run - ";
+const PLEASE_REMOVE: &str = "; please remove the key";
 const CANNOT_WRITE: &str = "Unable to write the hot deployment folder - ";
+const STORE_UNREACHABLE: &str = "the deployment store cannot be reached - ";
 const SET_FIELD: &str = graph_set::SET;
 const VERSION_FIELD: &str = "version";
 const SHA256_FIELD: &str = "sha256";
@@ -74,30 +96,53 @@ const DEPLOYED_AT_FIELD: &str = "deployed_at";
 const GRAPHS_FIELD: &str = "graphs";
 const FILES_FIELD: &str = "files";
 
-/// The folder's configuration for this run.
-#[derive(Clone, Debug)]
+/// The configuration of hot deployment for this run.
+#[derive(Clone)]
 struct Settings {
-    deploy: bool,
-    undeploy: bool,
+    /// The folder as configured (`file:/...`).
     location: String,
-    /// The folder as a path, or `None` when both switches are off or the folder is unusable.
+    /// The folder as a path, or `None` when hot deployment is off.
     folder: Option<PathBuf>,
+    /// The least time between two record reads for one set, 0 for every lookup.
     throttle_ms: i64,
+    /// The deployment store, or `None` when the folder is the durable copy.
+    store: Option<Arc<dyn DeploymentStore>>,
+    /// Why the engine turned hot deployment off for this run though the switch is on.
+    problem: Option<String>,
 }
 
 impl Settings {
     fn off() -> Self {
         Settings {
-            deploy: false,
-            undeploy: false,
             location: DEFAULT_LOCATION.to_string(),
             folder: None,
             throttle_ms: 0,
+            store: None,
+            problem: None,
+        }
+    }
+
+    fn off_because(problem: String) -> Self {
+        Settings {
+            problem: Some(problem),
+            ..Settings::off()
         }
     }
 
     fn enabled(&self) -> bool {
         self.folder.is_some()
+    }
+
+    fn off_reason(&self) -> String {
+        let off = format!("hot deployment is off on this engine ({DEPLOY_KEY})");
+        match &self.problem {
+            Some(problem) => format!("{off} - {problem}"),
+            None => off,
+        }
+    }
+
+    fn stored(&self) -> bool {
+        self.store.is_some()
     }
 }
 
@@ -112,6 +157,30 @@ fn current_settings() -> Settings {
         .expect("hot deployment settings poisoned")
         .clone()
 }
+
+fn put_settings(next: Settings) {
+    *settings()
+        .write()
+        .expect("hot deployment settings poisoned") = next;
+}
+
+/// The durable copy when it is not the folder (RFC-0021): installed by an extension, `None` for
+/// the folder mode.
+fn store_slot() -> &'static RwLock<Option<Arc<dyn DeploymentStore>>> {
+    static STORE: OnceLock<RwLock<Option<Arc<dyn DeploymentStore>>>> = OnceLock::new();
+    STORE.get_or_init(|| RwLock::new(None))
+}
+
+fn installed_store() -> Option<Arc<dyn DeploymentStore>> {
+    store_slot()
+        .read()
+        .expect("deployment store poisoned")
+        .clone()
+}
+
+/// Store mode: true once this instance has read the store - an unknown graph id answers 503 until
+/// then.
+static SYNCED: AtomicBool = AtomicBool::new(false);
 
 /// A set registered from the hot folder on this instance.
 #[derive(Clone, Debug)]
@@ -129,13 +198,56 @@ struct Installed {
 #[derive(Default)]
 struct State {
     by_set: HashMap<String, Installed>,
-    refusals: HashMap<String, String>,
     last_check: HashMap<String, i64>,
 }
 
 fn state() -> &'static Mutex<State> {
     static STATE: OnceLock<Mutex<State>> = OnceLock::new();
     STATE.get_or_init(|| Mutex::new(State::default()))
+}
+
+/// What this instance tells of its differences: the sets a record names that it refused to
+/// register, each with the reason, and - store mode - the sets it runs that the store held no
+/// record of when it was last read. Written under the state lock and read without it, so a health
+/// check never waits for a deployment or a reconcile (the Java maps are concurrent ones).
+#[derive(Default)]
+struct Report {
+    refusals: BTreeMap<String, String>,
+    unrecorded: BTreeSet<String>,
+}
+
+fn report() -> &'static RwLock<Report> {
+    static REPORT: OnceLock<RwLock<Report>> = OnceLock::new();
+    REPORT.get_or_init(|| RwLock::new(Report::default()))
+}
+
+fn with_report<T>(change: impl FnOnce(&mut Report) -> T) -> T {
+    change(&mut report().write().expect("hot deployment report poisoned"))
+}
+
+fn refusal_of(set_name: &str) -> Option<String> {
+    report()
+        .read()
+        .expect("hot deployment report poisoned")
+        .refusals
+        .get(set_name)
+        .cloned()
+}
+
+fn forget_refusal(set_name: &str) {
+    with_report(|report| report.refusals.remove(set_name));
+}
+
+fn is_unrecorded(set_name: &str) -> bool {
+    report()
+        .read()
+        .expect("hot deployment report poisoned")
+        .unrecorded
+        .contains(set_name)
+}
+
+fn forget_unrecorded(set_name: &str) {
+    with_report(|report| report.unrecorded.remove(set_name));
 }
 
 /// A set's record as read from `<id>.deployed.yaml`.
@@ -180,33 +292,82 @@ pub struct SetStatus {
     pub status: String,
 }
 
+/// What one pass over the deployment store did on this instance.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SyncResult {
+    /// The sets registered that this instance did not run.
+    pub loaded: Vec<String>,
+    /// The sets whose registered version was replaced by the store's.
+    pub replaced: Vec<String>,
+    /// The sets removed because the store holds no record of them - only a `sync` removes.
+    pub removed: Vec<String>,
+    /// The sets the store holds that this instance did not register, each with its reason.
+    pub refused: BTreeMap<String, String>,
+    /// The sets this instance runs and keeps although the store holds no record of them.
+    pub unknown: Vec<String>,
+}
+
 fn refused(status: i32, message: impl Into<String>) -> AppError {
     AppError::new(status, message)
 }
 
-/// Configure from the application's properties: the two switches, the folder and the throttle.
-/// Either switch on makes the folder live: it must be a writable `file:/` folder outside the
-/// Playground's temporary folder. A folder that cannot be used turns hot deployment off for this
-/// run, with an error.
+/// Configure from the application's properties: the switch, the durable copy, the folder and the
+/// throttle. The switch on makes the folder live: it must be a writable `file:/` folder outside
+/// the Playground's temporary folder. A folder that cannot be used, or a durable copy that is not
+/// there, turns hot deployment off for this run, with an error.
 pub fn configure() {
     let config = AppConfigReader::get_instance();
-    let stated = Stated::read(&|key| config.get(key));
-    configure_with(
-        stated.deploy,
-        stated.undeploy,
+    configure_from(&|key| config.get(key));
+}
+
+/// Configure from a configuration - the application's own, or a test's that sets the keys in a
+/// file.
+pub fn configure_from(get: &dyn Fn(&str) -> Option<ConfigValue>) {
+    let stated = Stated::read(get);
+    if let Some(retired) = &stated.retired {
+        log::warn!("{retired}");
+    }
+    let installed = installed_store();
+    if stated.on && stated.store_mode.eq_ignore_ascii_case(FOLDER_STORE) {
+        if let Some(store) = &installed {
+            log::warn!(
+                "A deployment store is installed ({}) and {STORE_KEY} is {FOLDER_STORE} - the folder \
+                 is the durable copy",
+                store.describe()
+            );
+        }
+    }
+    let no_store = if stated.on {
+        store_problem(&stated.store_mode, installed.is_some())
+    } else {
+        None
+    };
+    let store = if stated.store_mode.eq_ignore_ascii_case(REDIS_STORE) {
+        installed
+    } else {
+        None
+    };
+    apply(
+        stated.on,
         &stated.location,
         stated.throttle_ms,
+        store,
+        no_store,
     );
 }
 
-/// What a configuration states for hot deployment: the two switches, the folder and the throttle.
-/// Read through a lookup, so a test can state the keys in a configuration file of its own.
+/// What a configuration states for hot deployment: the switch, the durable copy, the folder and
+/// the throttle. Read through a lookup, so a test can state the keys in a configuration file of
+/// its own.
 #[derive(Debug, PartialEq, Eq)]
 struct Stated {
-    deploy: bool,
-    undeploy: bool,
+    on: bool,
     location: String,
     throttle_ms: i64,
+    /// The durable copy `graph.hot.store` names - `folder` when the key is not set.
+    store_mode: String,
+    /// The line for the log when the retired second switch is still set.
+    retired: Option<String>,
 }
 
 impl Stated {
@@ -214,13 +375,67 @@ impl Stated {
         let location = get(LOCATION_KEY)
             .map(|value| value.to_display_string())
             .unwrap_or_else(|| DEFAULT_LOCATION.to_string());
+        let on = switch_on(get, DEPLOY_KEY);
         Stated {
-            deploy: switch_on(get, DEPLOY_KEY),
-            undeploy: switch_on(get, UNDEPLOY_KEY),
+            on,
             location: location.trim().to_string(),
             throttle_ms: throttle_of(get),
+            store_mode: store_mode(get),
+            retired: retired_switch(get, on),
         }
     }
+}
+
+/// `graph.hot.undeploy` was the second switch through 4.12.33. The one switch governs deploy,
+/// undeploy and the list, so the retired key decides nothing; a configuration that still sets it
+/// is told so, with what that changes for this run. Returns the line for the log, or `None` when
+/// the retired key is not set.
+fn retired_switch(get: &dyn Fn(&str) -> Option<ConfigValue>, on: bool) -> Option<String> {
+    let value = get(RETIRED_UNDEPLOY_KEY)?;
+    let undeploy = value
+        .to_display_string()
+        .trim()
+        .eq_ignore_ascii_case("true");
+    let retired = format!(
+        "{RETIRED_UNDEPLOY_KEY} is retired - {DEPLOY_KEY} is the one switch for deploy and undeploy"
+    );
+    Some(if on && !undeploy {
+        format!("{retired}, so the undeploy entry is served{PLEASE_REMOVE}")
+    } else if !on && undeploy {
+        format!(
+            "{retired}, and it is off: no hot-deployed set is served and none can be \
+             removed{PLEASE_REMOVE}"
+        )
+    } else {
+        format!("{retired}{PLEASE_REMOVE}")
+    })
+}
+
+fn store_mode(get: &dyn Fn(&str) -> Option<ConfigValue>) -> String {
+    get(STORE_KEY)
+        .map(|value| value.to_display_string().trim().to_string())
+        .filter(|mode| !mode.is_empty())
+        .unwrap_or_else(|| FOLDER_STORE.to_string())
+}
+
+/// The durable copy is the folder, or the store an extension installs. The engine ships no store,
+/// so the store's name without its extension is a configuration that cannot run. Returns why the
+/// durable copy that `graph.hot.store` names cannot be used, or `None` when it can.
+fn store_problem(mode: &str, installed: bool) -> Option<String> {
+    if mode.eq_ignore_ascii_case(FOLDER_STORE) {
+        return None;
+    }
+    if !mode.eq_ignore_ascii_case(REDIS_STORE) {
+        return Some(format!(
+            "{STORE_KEY} is {FOLDER_STORE} or {REDIS_STORE}, not {mode}"
+        ));
+    }
+    (!installed).then(|| {
+        format!(
+            "{STORE_KEY}={REDIS_STORE} needs the {REDIS_EXTENSION} crate linked into the application, \
+             which installs the deployment store"
+        )
+    })
 }
 
 fn switch_on(get: &dyn Fn(&str) -> Option<ConfigValue>, key: &str) -> bool {
@@ -278,42 +493,58 @@ fn throttle_of(get: &dyn Fn(&str) -> Option<ConfigValue>) -> i64 {
     })
 }
 
-/// Configure explicitly (the test seam of [`configure`]); a new configuration forgets every set
-/// this instance had registered from the previous folder.
-pub fn configure_with(deploy: bool, undeploy: bool, location: &str, throttle_ms: i64) {
+/// Configure explicitly (the test seam of [`configure`]), with the installed store, if any, as the
+/// durable copy; a new configuration forgets every set this instance had registered from the
+/// previous folder.
+pub fn configure_with(on: bool, location: &str, throttle_ms: i64) {
+    apply(on, location, throttle_ms, installed_store(), None);
+}
+
+fn apply(
+    on: bool,
+    location: &str,
+    throttle_ms: i64,
+    store: Option<Arc<dyn DeploymentStore>>,
+    no_store: Option<String>,
+) {
     let mut st = state().lock().expect("hot deployment state poisoned");
     st.by_set.clear();
-    st.refusals.clear();
     st.last_check.clear();
-    if !deploy && !undeploy {
-        *settings()
-            .write()
-            .expect("hot deployment settings poisoned") = Settings::off();
+    with_report(|report| *report = Report::default());
+    SYNCED.store(false, Ordering::SeqCst);
+    graphs::set_pending(None);
+    if !on {
+        put_settings(Settings::off());
         graphs::set_refresh(None);
         return;
     }
-    if let Some(problem) = check_folder(location) {
+    if let Some(problem) = no_store.or_else(|| check_folder(location)) {
         log::error!("{OFF_FOR_THIS_RUN}{problem}");
-        *settings()
-            .write()
-            .expect("hot deployment settings poisoned") = Settings::off();
+        put_settings(Settings::off_because(problem));
         graphs::set_refresh(None);
         return;
     }
-    let folder = graph_set_loader::folder_of(location);
-    *settings()
-        .write()
-        .expect("hot deployment settings poisoned") = Settings {
-        deploy,
-        undeploy,
+    let described = store.as_ref().map(|store| store.describe());
+    put_settings(Settings {
         location: location.to_string(),
-        folder: Some(folder),
+        folder: Some(graph_set_loader::folder_of(location)),
         throttle_ms,
-    };
-    graphs::set_refresh(Some(check));
-    log::info!(
-        "Hot deployment folder ({LOCATION_KEY}) - {location}, deploy={deploy}, undeploy={undeploy}"
-    );
+        store,
+        problem: None,
+    });
+    match described {
+        None => {
+            graphs::set_refresh(Some(check));
+            log::info!("Hot deployment folder ({LOCATION_KEY}) - {location}");
+        }
+        Some(store) => {
+            // the store announces every change, so a lookup reads no record; until this instance
+            // has read the store, its registry is not complete and an unknown id is not yet a 404
+            graphs::set_refresh(None);
+            graphs::set_pending(Some(pending_reason));
+            log::info!("Hot deployment store {store} - working copy ({LOCATION_KEY}) {location}");
+        }
+    }
 }
 
 /// Return to the application's own configuration, forgetting every set a test registered from
@@ -351,21 +582,10 @@ fn check_folder(location: &str) -> Option<String> {
     }
 }
 
-/// True when either switch is on and the folder is usable.
+/// True when the switch is on and the folder and the durable copy are usable: a set may be deployed
+/// and undeployed through this instance.
 pub fn is_enabled() -> bool {
     current_settings().enabled()
-}
-
-/// True when a set may be deployed through this instance.
-pub fn can_deploy() -> bool {
-    let s = current_settings();
-    s.enabled() && s.deploy
-}
-
-/// True when a set may be undeployed through this instance.
-pub fn can_undeploy() -> bool {
-    let s = current_settings();
-    s.enabled() && s.undeploy
 }
 
 /// The hot folder as a path, or `None` when hot deployment is off.
@@ -376,6 +596,53 @@ pub fn folder() -> Option<PathBuf> {
 /// The hot folder as configured (`file:/...`).
 pub fn location() -> String {
     current_settings().location
+}
+
+/// Install the deployment store that takes the folder's place as the durable copy, or remove it
+/// with `None` (RFC-0021). An extension calls this before the graph models are compiled; the next
+/// configuration reads it.
+pub fn set_store(store: Option<Arc<dyn DeploymentStore>>) {
+    *store_slot().write().expect("deployment store poisoned") = store;
+}
+
+/// What the deployment store is, or `None` when the folder is the durable copy.
+pub fn store_description() -> Option<String> {
+    current_settings().store.map(|store| store.describe())
+}
+
+/// The sets a record names that this instance refused to register, each with the reason - a set
+/// the gate refuses here, or a record without its package.
+pub fn refusals() -> BTreeMap<String, String> {
+    report()
+        .read()
+        .expect("hot deployment report poisoned")
+        .refusals
+        .clone()
+}
+
+/// With a deployment store, the sets this instance runs that the store held no record of when
+/// this instance last read it: kept by the instance's own reconcile, removed by a sync.
+pub fn only_here() -> Vec<String> {
+    report()
+        .read()
+        .expect("hot deployment report poisoned")
+        .unrecorded
+        .iter()
+        .cloned()
+        .collect()
+}
+
+fn pending_reason() -> Option<String> {
+    let s = current_settings();
+    let store = s.store.as_ref()?;
+    if SYNCED.load(Ordering::SeqCst) {
+        return None;
+    }
+    Some(format!(
+        "this instance has not yet read its deployment store ({}) - its hot-deployed graphs are not \
+         registered yet, retry",
+        store.describe()
+    ))
 }
 
 /// Whether a graph is a private subgraph of a hot-deployed set — any graph of such a set but its
@@ -398,17 +665,20 @@ pub fn reconcile_all() {
         return;
     };
     if graph_set_loader::meets_unpack_folder(&folder) {
-        log::error!(
-            "{OFF_FOR_THIS_RUN}{LOCATION_KEY} {} is a manifest's 'unpack' folder, inside one or above one",
+        let problem = format!(
+            "{LOCATION_KEY} {} is a manifest's 'unpack' folder, inside one or above one",
             s.location
         );
-        *settings()
-            .write()
-            .expect("hot deployment settings poisoned") = Settings::off();
+        log::error!("{OFF_FOR_THIS_RUN}{problem}");
+        put_settings(Settings::off_because(problem));
         graphs::set_refresh(None);
         return;
     }
     graphs::add_deployed_location(&s.location);
+    if s.stored() {
+        start_from_store(&s, &folder);
+        return;
+    }
     let mut st = state().lock().expect("hot deployment state poisoned");
     remove_staging(&folder);
     let sets = recorded_sets(&folder);
@@ -422,7 +692,7 @@ pub fn reconcile_all() {
         );
     }
     log::info!(
-        "Hot deployment folder {} - {}",
+        "Hot deployment folder {} - {} deployed",
         s.location,
         count(st.by_set.len())
     );
@@ -499,7 +769,7 @@ fn reconcile(st: &mut State, s: &Settings, set_name: &str) {
             unregister(st, set_name, s);
             log::info!("Set {set_name} undeployed elsewhere - its record is gone");
         }
-        st.refusals.remove(set_name);
+        forget_refusal(set_name);
         return;
     };
     if st
@@ -528,7 +798,7 @@ fn reconcile(st: &mut State, s: &Settings, set_name: &str) {
         .and_then(|contents| check_ownership(set_name, &contents, s).map(|_| contents))
         .and_then(|contents| install(st, set_name, &contents, &agreed, s));
     if let Err(e) = outcome {
-        refuse(st, set_name, e.message());
+        refuse(set_name, e.message());
     }
 }
 
@@ -554,7 +824,7 @@ fn agreed_record(
         if st.by_set.contains_key(set_name) {
             unregister(st, set_name, s);
         }
-        refuse(st, set_name, "the package does not match its record");
+        refuse(set_name, "the package does not match its record");
     }
     attempt
 }
@@ -581,8 +851,12 @@ fn agreement(
     })
 }
 
-fn refuse(st: &mut State, set_name: &str, reason: &str) {
-    st.refusals.insert(set_name.to_string(), reason.to_string());
+fn refuse(set_name: &str, reason: &str) {
+    with_report(|report| {
+        report
+            .refusals
+            .insert(set_name.to_string(), reason.to_string())
+    });
     log::error!("Set {set_name} {NOT_DEPLOYED}{reason}");
 }
 
@@ -597,11 +871,8 @@ fn unregister(st: &mut State, set_name: &str, s: &Settings) {
 /// written last. The error carries the HTTP status (400, 409, 500, 503) and every reason.
 pub fn deploy(bytes: &[u8], expected_sha256: Option<&str>) -> Result<Deployment, AppError> {
     let s = current_settings();
-    if !s.enabled() || !s.deploy {
-        return Err(refused(
-            503,
-            format!("hot deploy is off on this engine ({DEPLOY_KEY})"),
-        ));
+    if !s.enabled() {
+        return Err(refused(503, s.off_reason()));
     }
     if bytes.is_empty() {
         return Err(refused(
@@ -626,6 +897,9 @@ pub fn deploy(bytes: &[u8], expected_sha256: Option<&str>) -> Result<Deployment,
     let folder = s.folder.clone().expect("enabled settings have a folder");
     let mut st = state().lock().expect("hot deployment state poisoned");
     check_ownership(&set_name, &contents, &s)?;
+    if s.stored() {
+        return deploy_through_store(&mut st, &s, &set_name, &contents, bytes, &sha256);
+    }
     if let Some(installed) = st.by_set.get(&set_name) {
         if installed.sha256 == sha256 {
             return Ok(Deployment {
@@ -645,15 +919,13 @@ pub fn deploy(bytes: &[u8], expected_sha256: Option<&str>) -> Result<Deployment,
         .to_string();
     let ids: Vec<String> = contents.graphs.iter().map(|(id, _)| id.clone()).collect();
     let deployed_at = now_iso();
-    let mut files = vec![format!("{set_name}{}", graph_set::EXTENSION)];
-    files.extend(ids.iter().map(|id| format!("{id}{JSON_EXT}")));
     let record = DeployRecord {
         set: set_name.clone(),
         version: version.clone(),
         sha256: sha256.clone(),
         deployed_at: deployed_at.clone(),
         graphs: ids.clone(),
-        files,
+        files: files_of(&set_name, &ids),
     };
     let record_bytes = record_text(&record).into_bytes();
     let agreed = Agreed {
@@ -671,11 +943,7 @@ pub fn deploy(bytes: &[u8], expected_sha256: Option<&str>) -> Result<Deployment,
         .map_err(|e| refused(500, format!("{CANNOT_WRITE}{e}")))?;
     log::info!(
         "Deployed set {set_name}{} - {} into {} (SHA-256 {sha256})",
-        if version.is_empty() {
-            String::new()
-        } else {
-            format!(" (version {version})")
-        },
+        version_note(&version),
         graph_count(ids.len()),
         s.location
     );
@@ -694,11 +962,8 @@ pub fn deploy(bytes: &[u8], expected_sha256: Option<&str>) -> Result<Deployment,
 /// is deleted first and then the files it named. 404 when the folder holds no such set.
 pub fn undeploy(graph_id: &str) -> Result<Deployment, AppError> {
     let s = current_settings();
-    if !s.enabled() || !s.undeploy {
-        return Err(refused(
-            503,
-            format!("hot undeploy is off on this engine ({UNDEPLOY_KEY})"),
-        ));
+    if !s.enabled() {
+        return Err(refused(503, s.off_reason()));
     }
     if !model_gate::is_valid_graph_id(graph_id) {
         return Err(refused(
@@ -708,6 +973,9 @@ pub fn undeploy(graph_id: &str) -> Result<Deployment, AppError> {
     }
     let folder = s.folder.clone().expect("enabled settings have a folder");
     let mut st = state().lock().expect("hot deployment state poisoned");
+    if s.stored() {
+        return undeploy_through_store(&mut st, &s, graph_id);
+    }
     let record_file = record_path(&folder, graph_id);
     let Some(record) = parse_record(&record_file) else {
         return Err(refused(
@@ -717,7 +985,7 @@ pub fn undeploy(graph_id: &str) -> Result<Deployment, AppError> {
     };
     let graphs_here = graphs::graphs_of_set(graph_id, &s.location);
     unregister(&mut st, graph_id, &s);
-    st.refusals.remove(graph_id);
+    forget_refusal(graph_id);
     std::fs::remove_file(&record_file)
         .map_err(|e| refused(500, format!("Unable to remove the set's files - {e}")))?;
     for name in &record.files {
@@ -746,13 +1014,21 @@ pub fn undeploy(graph_id: &str) -> Result<Deployment, AppError> {
 }
 
 /// The deployed sets as the folder records them, each reconciled first, with its status on this
-/// instance, by set name.
-pub fn list() -> Vec<SetStatus> {
+/// instance, by set name. With a deployment store the rows are the store's records - the same on
+/// every instance, and what a `sync` enforces - each with its status here, and after them the
+/// sets this instance alone runs.
+///
+/// 503 when hot deployment is off, with the reason a deployment gets, or when the deployment store
+/// cannot be reached - an empty list would read as an engine that has nothing deployed.
+pub fn list() -> Result<Vec<SetStatus>, AppError> {
     let s = current_settings();
-    let mut result = Vec::new();
     let Some(folder) = s.folder.clone() else {
-        return result;
+        return Err(refused(503, s.off_reason()));
     };
+    if s.stored() {
+        return list_from_store(&s, &folder);
+    }
+    let mut result = Vec::new();
     let mut st = state().lock().expect("hot deployment state poisoned");
     for set_name in recorded_sets(&folder) {
         reconcile(&mut st, &s, &set_name);
@@ -762,10 +1038,7 @@ pub fn list() -> Vec<SetStatus> {
             } else {
                 format!(
                     "{NOT_DEPLOYED}{}",
-                    st.refusals
-                        .get(&set_name)
-                        .cloned()
-                        .unwrap_or_else(|| "not registered on this instance".to_string())
+                    refusal_of(&set_name).unwrap_or_else(|| NOT_REGISTERED.to_string())
                 )
             };
             result.push(SetStatus {
@@ -778,7 +1051,519 @@ pub fn list() -> Vec<SetStatus> {
             });
         }
     }
-    result
+    Ok(result)
+}
+
+// ---------------------------------------------------------------------------------------------
+// With a deployment store (RFC-0021): the store is the durable copy and the folder this
+// instance's working copy. A set is loaded by writing the store's package and record into the
+// folder and running the folder's own reconcile, so the gate, the ownership rule and the one swap
+// are those of the folder mode.
+// ---------------------------------------------------------------------------------------------
+
+/// What bringing one set to the store's record did on this instance (Java `Loaded`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FromStore {
+    Current,
+    Loaded,
+    Replaced,
+    Refused,
+}
+
+fn store_of(s: &Settings) -> &Arc<dyn DeploymentStore> {
+    s.store.as_ref().expect("store mode has a store")
+}
+
+/// Start-up with a store: the working copy of a previous run is cleared, and the store is read
+/// once. When it cannot be reached the instance starts without its hot-deployed sets - the graphs
+/// of its manifests are served, and an unknown graph id answers 503 until
+/// [`reconcile_with_store`] has read the store.
+fn start_from_store(s: &Settings, folder: &Path) {
+    let store = store_of(s).describe();
+    let mut st = state().lock().expect("hot deployment state poisoned");
+    clear_working_copy(folder);
+    match sync_under_lock(&mut st, s, false) {
+        Ok(_) => log::info!(
+            "Hot deployment store {store} - {} deployed",
+            count(st.by_set.len())
+        ),
+        Err(e) => log::error!(
+            "Hot deployment store {store} cannot be reached - {e}. This instance starts without its \
+             hot-deployed sets; an unknown graph id answers 503 until the store is read"
+        ),
+    }
+}
+
+/// This instance's own reconcile: every set the store holds that this instance lacks, or runs at
+/// another digest, is loaded as a unit. It never removes - a set this instance runs that the store
+/// does not hold is kept and reported, since a deletion this instance missed and a store that lost
+/// the set look the same. A store's implementation calls this whenever its subscription is
+/// established. An error means the store cannot be reached, and nothing changed.
+pub fn reconcile_with_store() -> Result<SyncResult, Unavailable> {
+    let s = current_settings();
+    if !s.enabled() || !s.stored() {
+        return Ok(SyncResult::default());
+    }
+    let mut st = state().lock().expect("hot deployment state poisoned");
+    sync_under_lock(&mut st, &s, false)
+}
+
+/// The administrator's command: `sync` is announced to every instance, and this instance makes
+/// itself equal to the store - it loads as its own reconcile does, and it removes every
+/// hot-deployed set the store does not hold. 503 when hot deployment is off, has no store, or the
+/// store cannot be reached.
+pub fn sync() -> Result<SyncResult, AppError> {
+    let s = current_settings();
+    if !s.enabled() {
+        return Err(refused(503, s.off_reason()));
+    }
+    let Some(store) = s.store.clone() else {
+        return Err(refused(
+            503,
+            "this engine has no deployment store - sync makes an instance equal to one",
+        ));
+    };
+    let mut st = state().lock().expect("hot deployment state poisoned");
+    store
+        .announce_sync()
+        .and_then(|_| sync_under_lock(&mut st, &s, true))
+        .map_err(|e| refused(503, format!("{STORE_UNREACHABLE}{e}")))
+}
+
+/// An announcement from the store, confirmed against the store before anything moves - so an
+/// event that arrives twice, late, or from anything else that can publish ends in the state the
+/// store describes. `add` and `update` load the digest the store holds now; `delete` removes the
+/// set only when the store holds no record of it; `sync` makes this instance equal to the store.
+/// The set name is read for every operation but `sync`.
+pub fn on_event(op: &str, set_name: &str) {
+    let s = current_settings();
+    if !s.enabled() || !s.stored() {
+        return;
+    }
+    let mut st = state().lock().expect("hot deployment state poisoned");
+    let applied = match op {
+        "add" | "update" => confirm_load(&mut st, &s, set_name),
+        "delete" => confirm_removal(&mut st, &s, set_name),
+        "sync" => sync_under_lock(&mut st, &s, true).map(|_| ()),
+        _ => {
+            log::warn!("Deployment event '{op}' is not known and is ignored");
+            Ok(())
+        }
+    };
+    if let Err(e) = applied {
+        log::warn!(
+            "Deployment event {op} not applied - {STORE_UNREACHABLE}{e}; this instance reconciles \
+             when it reaches the store"
+        );
+    }
+}
+
+fn confirm_load(st: &mut State, s: &Settings, set_name: &str) -> Result<(), Unavailable> {
+    if !model_gate::is_valid_graph_id(set_name) {
+        return Ok(());
+    }
+    if let Some(record_text) = store_of(s).record_of(set_name)? {
+        load_from_store(st, s, set_name, &record_text)?;
+    }
+    Ok(())
+}
+
+fn confirm_removal(st: &mut State, s: &Settings, set_name: &str) -> Result<(), Unavailable> {
+    // a new deployment of that name may have overtaken the event: the store decides
+    let gone =
+        model_gate::is_valid_graph_id(set_name) && store_of(s).record_of(set_name)?.is_none();
+    if gone && (st.by_set.contains_key(set_name) || refusal_of(set_name).is_some()) {
+        remove_local(st, s, set_name);
+        log::info!(
+            "Set {set_name} undeployed - announced by {}",
+            store_of(s).describe()
+        );
+    }
+    Ok(())
+}
+
+/// One pass over the store - the caller holds the lock. `remove` is true for a sync, which removes
+/// what the store does not hold, and false for a reconcile.
+fn sync_under_lock(st: &mut State, s: &Settings, remove: bool) -> Result<SyncResult, Unavailable> {
+    let store = store_of(s);
+    let records = store.records()?;
+    let mut result = SyncResult::default();
+    for (set_name, record_text) in &records {
+        if !model_gate::is_valid_graph_id(set_name) {
+            log::warn!("Deployment store entry '{set_name}' is no set name and is ignored");
+            continue;
+        }
+        match load_from_store(st, s, set_name, record_text)? {
+            FromStore::Loaded => result.loaded.push(set_name.clone()),
+            FromStore::Replaced => result.replaced.push(set_name.clone()),
+            FromStore::Refused => {
+                let reason = refusal_of(set_name).unwrap_or_else(|| NOT_REGISTERED.to_string());
+                result.refused.insert(set_name.clone(), reason);
+            }
+            // this instance runs what the store holds
+            FromStore::Current => {}
+        }
+    }
+    let running: BTreeSet<String> = st.by_set.keys().cloned().collect();
+    for set_name in running {
+        if records.contains_key(&set_name) {
+            continue;
+        }
+        if remove {
+            remove_local(st, s, &set_name);
+            log::info!(
+                "Set {set_name} removed by sync - {} holds no record of it",
+                store.describe()
+            );
+            result.removed.push(set_name);
+        } else {
+            log::warn!(
+                "Set {set_name} runs on this instance and {} holds no record of it - it is kept; a \
+                 sync removes it",
+                store.describe()
+            );
+            result.unknown.push(set_name);
+        }
+    }
+    with_report(|report| {
+        report
+            .refusals
+            .retain(|set_name, _| records.contains_key(set_name));
+        report.unrecorded = result.unknown.iter().cloned().collect();
+    });
+    SYNCED.store(true, Ordering::SeqCst);
+    Ok(result)
+}
+
+/// Bring one set to the record the store holds - the caller holds the lock. The store's package
+/// and record become the working copy's, and the folder's reconcile registers them through the
+/// gate.
+fn load_from_store(
+    st: &mut State,
+    s: &Settings,
+    set_name: &str,
+    record_text: &str,
+) -> Result<FromStore, Unavailable> {
+    let record_bytes = record_text.as_bytes();
+    // the store holds a record of the set, whatever this instance makes of it
+    forget_unrecorded(set_name);
+    let before = st.by_set.contains_key(set_name);
+    let current = |st: &State| {
+        st.by_set
+            .get(set_name)
+            .is_some_and(|installed| installed.record_bytes == record_bytes)
+    };
+    if current(st) {
+        return Ok(FromStore::Current);
+    }
+    let Some(pack) = store_of(s).pack_of(set_name)? else {
+        refuse(
+            set_name,
+            "the store holds the set's record and not its package",
+        );
+        return Ok(FromStore::Refused);
+    };
+    let folder = s.folder.as_ref().expect("enabled settings have a folder");
+    let written = write_atomically(
+        &folder.join(format!("{set_name}{}", graph_set::EXTENSION)),
+        &pack,
+        folder,
+    )
+    .and_then(|_| write_atomically(&record_path(folder, set_name), record_bytes, folder));
+    if let Err(e) = written {
+        refuse(set_name, &format!("{CANNOT_WRITE}{e}"));
+        return Ok(FromStore::Refused);
+    }
+    reconcile(st, s, set_name);
+    if !current(st) {
+        with_report(|report| {
+            report
+                .refusals
+                .entry(set_name.to_string())
+                .or_insert_with(|| NOT_REGISTERED.to_string());
+        });
+        return Ok(FromStore::Refused);
+    }
+    Ok(if before {
+        FromStore::Replaced
+    } else {
+        FromStore::Loaded
+    })
+}
+
+/// A deployment with a store: the files are staged and gated here, the store takes the package
+/// and the record and announces the change, and only then do the files move into place and the
+/// registry swap. A store that cannot be reached is 503 and nothing changed, here or on any other
+/// instance; an instance that swapped first and then could not write would serve a set no other
+/// instance has.
+fn deploy_through_store(
+    st: &mut State,
+    s: &Settings,
+    set_name: &str,
+    contents: &Contents,
+    bytes: &[u8],
+    sha256: &str,
+) -> Result<Deployment, AppError> {
+    let store = store_of(s);
+    let folder = s.folder.clone().expect("enabled settings have a folder");
+    let version = contents
+        .manifest_field(VERSION_FIELD)
+        .unwrap_or_default()
+        .to_string();
+    let ids: Vec<String> = contents.graphs.iter().map(|(id, _)| id.clone()).collect();
+    let deployed_at = now_iso();
+    let mine = DeployRecord {
+        set: set_name.to_string(),
+        version: version.clone(),
+        sha256: sha256.to_string(),
+        deployed_at: deployed_at.clone(),
+        graphs: ids.clone(),
+        files: files_of(set_name, &ids),
+    };
+    let mine_text = record_text(&mine);
+    let staged = stage(set_name, contents, bytes, s)?;
+    let held_text = match store.commit(set_name, sha256, &mine_text, bytes, &ids) {
+        Ok(held_text) => held_text,
+        Err(CommitError::Unavailable(e)) => {
+            discard(&staged.staging);
+            return Err(refused(503, format!("{STORE_UNREACHABLE}{e}")));
+        }
+        Err(CommitError::Conflict(owners)) => {
+            // this instance's registry did not hold the owner yet: the store is where every
+            // upload passes
+            discard(&staged.staging);
+            return Err(refused(409, owned_elsewhere(&owners, &store.describe())));
+        }
+    };
+    forget_unrecorded(set_name);
+    // the store's record decides 'changed' and 'replaced' - this instance's view may be an event
+    // behind
+    let held = held_text
+        .as_deref()
+        .and_then(|text| record_of_text(&folder, text));
+    let same = held.as_ref().filter(|held| held.sha256 == sha256).cloned();
+    let runs_it = st
+        .by_set
+        .get(set_name)
+        .is_some_and(|installed| installed.sha256 == sha256);
+    if same.is_some() && runs_it {
+        discard(&staged.staging);
+    } else {
+        let (vouched, text) = match (&same, &held_text) {
+            (Some(held), Some(held_text)) => (held.clone(), held_text.clone()),
+            _ => (mine, mine_text),
+        };
+        let record_bytes = text.into_bytes();
+        let agreed = Agreed {
+            record: vouched,
+            record_bytes: record_bytes.clone(),
+            pack_bytes: bytes.to_vec(),
+            sha256: sha256.to_string(),
+        };
+        swap(st, set_name, contents, staged, &agreed, s)?;
+        write_atomically(&record_path(&folder, set_name), &record_bytes, &folder)
+            .map_err(|e| refused(500, format!("{CANNOT_WRITE}{e}")))?;
+    }
+    if let Some(held) = same {
+        return Ok(Deployment {
+            set: set_name.to_string(),
+            version: held.version,
+            sha256: sha256.to_string(),
+            graphs: held.graphs,
+            deployed_at: held.deployed_at,
+            replaced: None,
+            changed: false,
+        });
+    }
+    log::info!(
+        "Deployed set {set_name}{} - {} through {} (SHA-256 {sha256})",
+        version_note(&version),
+        graph_count(ids.len()),
+        store.describe()
+    );
+    Ok(Deployment {
+        set: set_name.to_string(),
+        version,
+        sha256: sha256.to_string(),
+        graphs: ids,
+        deployed_at,
+        replaced: held.map(|held| (held.version, held.sha256)),
+        changed: true,
+    })
+}
+
+fn owned_elsewhere(owners: &BTreeMap<String, String>, store: &str) -> String {
+    owners
+        .iter()
+        .map(|(id, owner)| format!("graph id {id} is owned by set {owner} in {store}"))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// An undeployment with a store: the store removes the record and the package and announces it,
+/// then this instance unregisters the set and removes its working copy. No marker of the deletion
+/// stays in the store.
+fn undeploy_through_store(
+    st: &mut State,
+    s: &Settings,
+    set_name: &str,
+) -> Result<Deployment, AppError> {
+    let store = store_of(s);
+    let folder = s.folder.clone().expect("enabled settings have a folder");
+    let removed_text = store
+        .remove(set_name)
+        .map_err(|e| refused(503, format!("{STORE_UNREACHABLE}{e}")))?;
+    let Some(removed_text) = removed_text else {
+        return Err(refused(
+            404,
+            format!("set {set_name} is not deployed in {}", store.describe()),
+        ));
+    };
+    let removed = record_of_text(&folder, &removed_text);
+    let graphs_here = graphs::graphs_of_set(set_name, &s.location);
+    remove_local(st, s, set_name);
+    log::info!(
+        "Undeployed set {set_name} - {} through {}",
+        graph_count(graphs_here.len()),
+        store.describe()
+    );
+    let Some(removed) = removed else {
+        return Ok(Deployment {
+            set: set_name.to_string(),
+            version: String::new(),
+            sha256: String::new(),
+            graphs: graphs_here,
+            deployed_at: String::new(),
+            replaced: None,
+            changed: true,
+        });
+    };
+    let ids = if graphs_here.is_empty() {
+        removed.graphs
+    } else {
+        graphs_here
+    };
+    Ok(Deployment {
+        set: set_name.to_string(),
+        version: removed.version,
+        sha256: removed.sha256,
+        graphs: ids,
+        deployed_at: removed.deployed_at,
+        replaced: None,
+        changed: true,
+    })
+}
+
+fn list_from_store(s: &Settings, folder: &Path) -> Result<Vec<SetStatus>, AppError> {
+    let records = store_of(s)
+        .records()
+        .map_err(|e| refused(503, format!("{STORE_UNREACHABLE}{e}")))?;
+    let mut result = Vec::new();
+    let st = state().lock().expect("hot deployment state poisoned");
+    for (set_name, record_text) in &records {
+        if let Some(stored) = record_of_text(folder, record_text) {
+            let status = status_here(&st, set_name, &stored.sha256);
+            result.push(SetStatus {
+                set: set_name.clone(),
+                version: stored.version,
+                sha256: stored.sha256,
+                deployed_at: stored.deployed_at,
+                graphs: stored.graphs,
+                status,
+            });
+        }
+    }
+    let running: BTreeSet<&String> = st.by_set.keys().collect();
+    for set_name in running {
+        if records.contains_key(set_name) {
+            continue;
+        }
+        let installed = &st.by_set[set_name];
+        result.push(SetStatus {
+            set: set_name.clone(),
+            version: installed.version.clone(),
+            sha256: installed.sha256.clone(),
+            deployed_at: installed.deployed_at.clone(),
+            graphs: installed.graphs.clone(),
+            status: ONLY_HERE.to_string(),
+        });
+    }
+    Ok(result)
+}
+
+fn status_here(st: &State, set_name: &str, sha256: &str) -> String {
+    let installed = st.by_set.get(set_name);
+    if installed.is_some_and(|installed| installed.sha256 == sha256) {
+        return DEPLOYED.to_string();
+    }
+    let reason = refusal_of(set_name).unwrap_or_else(|| match installed {
+        Some(installed) => format!(
+            "this instance runs another version (SHA-256 {})",
+            installed.sha256
+        ),
+        None => NOT_REGISTERED.to_string(),
+    });
+    format!("{NOT_DEPLOYED}{reason}")
+}
+
+/// Remove a set from this instance - the registry in one swap, then its working copy. The caller
+/// holds the lock.
+fn remove_local(st: &mut State, s: &Settings, set_name: &str) {
+    unregister(st, set_name, s);
+    with_report(|report| {
+        report.refusals.remove(set_name);
+        report.unrecorded.remove(set_name);
+    });
+    if let Some(folder) = s.folder.as_ref() {
+        remove_files(folder, set_name);
+    }
+}
+
+fn remove_files(folder: &Path, set_name: &str) {
+    let record_file = record_path(folder, set_name);
+    let record = parse_record(&record_file);
+    let removed = remove_if_there(&record_file).and_then(|_| {
+        record
+            .iter()
+            .flat_map(|record| record.files.iter())
+            .try_for_each(|name| delete_own_file(folder, name))
+    });
+    if let Err(e) = removed {
+        log::warn!("Unable to remove the files of set {set_name} - {e}");
+    }
+}
+
+fn remove_if_there(file: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// With a store the folder is a working copy: what a previous run of this instance left is removed
+/// before the store is read, so nothing is served that the store did not vouch for in this run.
+fn clear_working_copy(folder: &Path) {
+    remove_staging(folder);
+    for set_name in recorded_sets(folder) {
+        remove_files(folder, &set_name);
+    }
+}
+
+/// A record given as text - the store's - read as the folder's records are, or `None` when it
+/// cannot be read.
+fn record_of_text(folder: &Path, record_text: &str) -> Option<DeployRecord> {
+    let temp = folder.join(format!(".record-{}.yaml", uuid::Uuid::new_v4().simple()));
+    let record = match std::fs::write(&temp, record_text) {
+        Ok(()) => parse_record(&temp),
+        Err(e) => {
+            log::error!("Unable to read a deployment record of the store - {e}");
+            None
+        }
+    };
+    if let Err(e) = remove_if_there(&temp) {
+        log::warn!("Unable to remove {} - {e}", temp.display());
+    }
+    record
 }
 
 fn read_set(expected_name: Option<&str>, bytes: &[u8]) -> Result<Contents, AppError> {
@@ -843,7 +1628,7 @@ fn check_ownership(set_name: &str, contents: &Contents, s: &Settings) -> Result<
         if !own_version {
             reasons.push(format!(
                 "graph id {id} is owned by {}",
-                graph_set_loader::describe(&owner, set.as_ref())
+                owner_in_words(&owner, set.as_ref(), s)
             ));
         }
     }
@@ -854,8 +1639,27 @@ fn check_ownership(set_name: &str, contents: &Contents, s: &Settings) -> Result<
     }
 }
 
+/// The owner of a graph id, for a refusal. With a deployment store a hot-deployed set is named as
+/// the store's own refusal names it ([`owned_elsewhere`]), so that one refusal reads the same on
+/// an instance that has heard of the owner and on one that has not: the instance's folder is a
+/// working copy that an operator does not know by name. A set that this instance's last reconcile
+/// found without a record in the store is not said to be in the store. A manifest's graph, and
+/// every owner while the folder is the durable copy, are named as before.
+fn owner_in_words(owner: &str, set: Option<&DeployedSet>, s: &Settings) -> String {
+    match (set, s.store.as_ref()) {
+        (Some(set), Some(store)) if owner == s.location => {
+            if is_unrecorded(&set.name) {
+                format!("set {}, {ONLY_HERE}", set.name)
+            } else {
+                format!("set {} in {}", set.name, store.describe())
+            }
+        }
+        _ => graph_set_loader::describe(owner, set),
+    }
+}
+
 /// Stage the set's files in a folder of their own, gate them there, then move them into place
-/// and swap the registry — all or none. The record is the caller's to write (a deploy) or to
+/// and swap the registry - all or none. The record is the caller's to write (a deploy) or to
 /// leave alone (a reconcile).
 fn install(
     st: &mut State,
@@ -864,27 +1668,46 @@ fn install(
     agreed: &Agreed,
     s: &Settings,
 ) -> Result<(), AppError> {
-    let folder = s.folder.clone().expect("enabled settings have a folder");
-    let staging = folder.join(format!("{STAGING_PREFIX}{}", uuid::Uuid::new_v4().simple()));
-    let result = install_staged(st, set_name, contents, agreed, s, &folder, &staging);
-    let _ = std::fs::remove_dir_all(&staging);
-    result
+    let staged = stage(set_name, contents, &agreed.pack_bytes, s)?;
+    swap(st, set_name, contents, staged, agreed, s)
 }
 
-fn install_staged(
-    st: &mut State,
+/// A set's files, staged in a folder of their own and passed by the gate - nothing is in place
+/// yet.
+struct Staged {
+    staging: PathBuf,
+    models: Vec<(String, Value)>,
+    ids: Vec<String>,
+}
+
+/// The first half of an installation: the files are staged and gated. A set the gate refuses
+/// leaves nothing.
+fn stage(
     set_name: &str,
     contents: &Contents,
-    agreed: &Agreed,
+    pack: &[u8],
     s: &Settings,
-    folder: &Path,
+) -> Result<Staged, AppError> {
+    let folder = s.folder.clone().expect("enabled settings have a folder");
+    let staging = folder.join(format!("{STAGING_PREFIX}{}", uuid::Uuid::new_v4().simple()));
+    let staged = stage_in(set_name, contents, pack, &staging);
+    if staged.is_err() {
+        discard(&staging);
+    }
+    staged
+}
+
+fn stage_in(
+    set_name: &str,
+    contents: &Contents,
+    pack: &[u8],
     staging: &Path,
-) -> Result<(), AppError> {
+) -> Result<Staged, AppError> {
     let io = |e: std::io::Error| refused(500, format!("{CANNOT_WRITE}{e}"));
     std::fs::create_dir_all(staging).map_err(io)?;
     std::fs::write(
         staging.join(format!("{set_name}{}", graph_set::EXTENSION)),
-        &agreed.pack_bytes,
+        pack,
     )
     .map_err(io)?;
     for (id, model) in &contents.graphs {
@@ -899,7 +1722,41 @@ fn install_staged(
     if !failures.is_empty() {
         return Err(refused(400, failures.join("; ")));
     }
-    for entry in std::fs::read_dir(staging).map_err(io)? {
+    Ok(Staged {
+        staging: staging.to_path_buf(),
+        models,
+        ids,
+    })
+}
+
+/// The second half: the staged files move into place and the registry swaps once. With a
+/// deployment store the commit lies between the two halves.
+fn swap(
+    st: &mut State,
+    set_name: &str,
+    contents: &Contents,
+    staged: Staged,
+    agreed: &Agreed,
+    s: &Settings,
+) -> Result<(), AppError> {
+    let folder = s.folder.clone().expect("enabled settings have a folder");
+    let staging = staged.staging.clone();
+    let result = swap_staged(st, set_name, contents, staged, agreed, s, &folder);
+    discard(&staging);
+    result
+}
+
+fn swap_staged(
+    st: &mut State,
+    set_name: &str,
+    contents: &Contents,
+    staged: Staged,
+    agreed: &Agreed,
+    s: &Settings,
+    folder: &Path,
+) -> Result<(), AppError> {
+    let io = |e: std::io::Error| refused(500, format!("{CANNOT_WRITE}{e}"));
+    for entry in std::fs::read_dir(&staged.staging).map_err(io)? {
         let entry = entry.map_err(io)?;
         std::fs::rename(entry.path(), folder.join(entry.file_name())).map_err(io)?;
     }
@@ -907,7 +1764,7 @@ fn install_staged(
     let version = agreed.record.version.clone();
     graphs::replace_graphs(
         &previous,
-        models,
+        staged.models,
         &s.location,
         Some(DeployedSet {
             name: set_name.to_string(),
@@ -924,14 +1781,32 @@ fn install_staged(
         Installed {
             sha256: agreed.sha256.clone(),
             version,
-            graphs: ids,
+            graphs: staged.ids,
             deployed_at: agreed.record.deployed_at.clone(),
             record_bytes: agreed.record_bytes.clone(),
         },
     );
-    st.refusals.remove(set_name);
+    forget_refusal(set_name);
     st.last_check.insert(set_name.to_string(), now_millis());
     Ok(())
+}
+
+fn discard(staging: &Path) {
+    let _ = std::fs::remove_dir_all(staging);
+}
+
+fn files_of(set_name: &str, ids: &[String]) -> Vec<String> {
+    let mut files = vec![format!("{set_name}{}", graph_set::EXTENSION)];
+    files.extend(ids.iter().map(|id| format!("{id}{JSON_EXT}")));
+    files
+}
+
+fn version_note(version: &str) -> String {
+    if version.is_empty() {
+        String::new()
+    } else {
+        format!(" (version {version})")
+    }
 }
 
 /// A name becomes a path only when it is a set's package or a graph's file, inside the folder.
@@ -1096,6 +1971,8 @@ mod tests {
     use super::*;
 
     const NEVER_BOTH: &str = "a configuration key holds a value or other keys, never both";
+    const RETIRED: &str =
+        "graph.hot.undeploy is retired - graph.hot.deploy is the one switch for deploy and undeploy";
 
     /// A configuration file of the test's own, read as the engine reads one. Configuration names are
     /// hierarchical, so a key that a file sets under a switch replaces the switch's value with a map.
@@ -1127,7 +2004,7 @@ mod tests {
             "beside",
             "properties",
             &format!(
-                "{DEPLOY_KEY}=true\n{UNDEPLOY_KEY}=true\n{THROTTLE_KEY}=500\n\
+                "{DEPLOY_KEY}=true\n{THROTTLE_KEY}=500\n\
                  {LOCATION_KEY}=file:/tmp/hot-deploy-config-test\n"
             ),
         );
@@ -1135,10 +2012,11 @@ mod tests {
         assert_eq!(
             stated(&config),
             Stated {
-                deploy: true,
-                undeploy: true,
+                on: true,
                 location: "file:/tmp/hot-deploy-config-test".to_string(),
                 throttle_ms: 500,
+                store_mode: FOLDER_STORE.to_string(),
+                retired: None,
             }
         );
     }
@@ -1148,29 +2026,82 @@ mod tests {
         let config = file_with(
             "yaml",
             "yml",
-            &format!("{DEPLOY_KEY}: true\n{UNDEPLOY_KEY}: false\n{THROTTLE_KEY}: 500\n"),
+            &format!("{DEPLOY_KEY}: true\n{THROTTLE_KEY}: 500\n"),
         );
         assert_eq!(hidden(&config, DEPLOY_KEY), None);
         assert_eq!(
             stated(&config),
             Stated {
-                deploy: true,
-                undeploy: false,
+                on: true,
                 location: DEFAULT_LOCATION.to_string(),
                 throttle_ms: 500,
+                store_mode: FOLDER_STORE.to_string(),
+                retired: None,
             }
         );
     }
 
     #[test]
-    fn a_switch_alone_is_read_as_it_is_set() {
-        let config = file_with("alone", "properties", &format!("{DEPLOY_KEY}=true\n"));
-        assert_eq!(hidden(&config, DEPLOY_KEY), None);
-        assert_eq!(hidden(&config, UNDEPLOY_KEY), None);
-        let read = stated(&config);
-        assert!(read.deploy);
-        assert!(!read.undeploy);
+    fn the_one_switch_is_read_as_it_is_set() {
+        let on = file_with("on", "properties", &format!("{DEPLOY_KEY}=true\n"));
+        assert_eq!(hidden(&on, DEPLOY_KEY), None);
+        let read = stated(&on);
+        assert!(read.on);
+        assert_eq!(read.retired, None, "the retired switch is not set");
         assert_eq!(read.throttle_ms, 0);
+        let off = file_with("off", "properties", &format!("{DEPLOY_KEY}=false\n"));
+        assert!(!stated(&off).on);
+        let unset = file_with("unset", "properties", "some.other.key=1\n");
+        assert!(!stated(&unset).on);
+    }
+
+    #[test]
+    fn the_retired_undeploy_switch_off_no_longer_stops_an_undeploy() {
+        let config = file_with(
+            "retired-off",
+            "properties",
+            &format!("{DEPLOY_KEY}=true\n{RETIRED_UNDEPLOY_KEY}=false\n"),
+        );
+        let read = stated(&config);
+        assert!(read.on);
+        assert_eq!(
+            read.retired,
+            Some(format!(
+                "{RETIRED}, so the undeploy entry is served; please remove the key"
+            ))
+        );
+    }
+
+    #[test]
+    fn the_retired_undeploy_switch_on_no_longer_turns_hot_deployment_on() {
+        for text in [
+            format!("{RETIRED_UNDEPLOY_KEY}=true\n"),
+            format!("{DEPLOY_KEY}=false\n{RETIRED_UNDEPLOY_KEY}=true\n"),
+        ] {
+            let config = file_with("retired-on", "properties", &text);
+            let read = stated(&config);
+            assert!(!read.on, "{text}");
+            assert_eq!(
+                read.retired,
+                Some(format!(
+                    "{RETIRED}, and it is off: no hot-deployed set is served and none can be \
+                     removed; please remove the key"
+                )),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_retired_undeploy_switch_that_changes_nothing_is_still_reported() {
+        let reported = Some(format!("{RETIRED}; please remove the key"));
+        for text in [
+            format!("{DEPLOY_KEY}=true\n{RETIRED_UNDEPLOY_KEY}=true\n"),
+            format!("{DEPLOY_KEY}=false\n{RETIRED_UNDEPLOY_KEY}=false\n"),
+        ] {
+            let config = file_with("retired-same", "properties", &text);
+            assert_eq!(stated(&config).retired, reported, "{text}");
+        }
     }
 
     #[test]
@@ -1182,41 +2113,56 @@ mod tests {
         for (extension, text) in [
             (
                 "properties",
-                format!("{DEPLOY_KEY}=true\n{UNDEPLOY_KEY}=true\n{RETIRED_THROTTLE_KEY}=500\n"),
+                format!("{DEPLOY_KEY}=true\n{RETIRED_THROTTLE_KEY}=500\n"),
             ),
             (
                 "yml",
-                format!("{DEPLOY_KEY}: true\n{UNDEPLOY_KEY}: true\n{RETIRED_THROTTLE_KEY}: 500\n"),
+                format!("{DEPLOY_KEY}: true\n{RETIRED_THROTTLE_KEY}: 500\n"),
             ),
         ] {
             let config = file_with("retired", extension, &text);
             // the line names the switch, the key that hides it, and the name to use
             assert_eq!(hidden(&config, DEPLOY_KEY), Some(reported.clone()));
-            // the switch beside it is not hidden, and stays as it is set
-            assert_eq!(hidden(&config, UNDEPLOY_KEY), None);
-            let read = stated(&config);
-            assert!(!read.deploy, "{extension}");
-            assert!(read.undeploy, "{extension}");
+            assert!(!stated(&config).on, "{extension}");
         }
     }
 
     #[test]
-    fn any_key_under_a_switch_is_reported_by_name() {
+    fn any_key_under_the_switch_is_reported_by_name() {
         let config = file_with(
             "any",
             "properties",
-            &format!("{UNDEPLOY_KEY}=true\n{UNDEPLOY_KEY}.confirm=yes\n{UNDEPLOY_KEY}.audit=on\n"),
+            &format!("{DEPLOY_KEY}=true\n{DEPLOY_KEY}.confirm=yes\n{DEPLOY_KEY}.audit=on\n"),
         );
         assert_eq!(
-            hidden(&config, UNDEPLOY_KEY),
+            hidden(&config, DEPLOY_KEY),
             Some(format!(
-                "{UNDEPLOY_KEY} is OFF for this run - its value is hidden by {UNDEPLOY_KEY}.audit, \
-                 {UNDEPLOY_KEY}.confirm: {NEVER_BOTH}"
+                "{DEPLOY_KEY} is OFF for this run - its value is hidden by {DEPLOY_KEY}.audit, \
+                 {DEPLOY_KEY}.confirm: {NEVER_BOTH}"
             ))
         );
+        assert!(!stated(&config).on);
+    }
+
+    #[test]
+    fn the_sibling_keys_leave_the_switch_as_it_is_set() {
+        // the throttle and the durable copy are named beside the switch, never under it
+        let config = file_with(
+            "siblings",
+            "properties",
+            &format!("{DEPLOY_KEY}=true\n{THROTTLE_KEY}=100\n{STORE_KEY}={REDIS_STORE}\n"),
+        );
+        assert_eq!(hidden(&config, DEPLOY_KEY), None);
         let read = stated(&config);
-        assert!(!read.deploy);
-        assert!(!read.undeploy);
+        assert!(read.on);
+        assert_eq!(read.throttle_ms, 100);
+        assert_eq!(read.store_mode, REDIS_STORE);
+        for key in [THROTTLE_KEY, STORE_KEY, RETIRED_UNDEPLOY_KEY] {
+            assert!(
+                !key.starts_with(&format!("{DEPLOY_KEY}.")),
+                "{key} lies under the switch"
+            );
+        }
     }
 
     #[test]
@@ -1230,7 +2176,7 @@ mod tests {
                 config.get(key)
             }
         });
-        assert!(read.deploy);
+        assert!(read.on);
         assert_eq!(read.throttle_ms, 250);
     }
 
@@ -1249,5 +2195,56 @@ mod tests {
             }
         });
         assert_eq!(read.throttle_ms, 100);
+    }
+
+    #[test]
+    fn the_folder_is_the_durable_copy_by_default() {
+        let unset = file_with("store-unset", "properties", &format!("{DEPLOY_KEY}=true\n"));
+        assert_eq!(stated(&unset).store_mode, FOLDER_STORE);
+        let empty = file_with(
+            "store-empty",
+            "properties",
+            &format!("{DEPLOY_KEY}=true\n{STORE_KEY}=\n"),
+        );
+        assert_eq!(stated(&empty).store_mode, FOLDER_STORE);
+        // the folder needs no store, and one that is installed all the same is not a problem
+        assert_eq!(store_problem(FOLDER_STORE, false), None);
+        assert_eq!(store_problem("Folder", true), None);
+    }
+
+    #[test]
+    fn the_store_without_its_extension_says_why() {
+        assert_eq!(
+            store_problem(REDIS_STORE, false),
+            Some(format!(
+                "{STORE_KEY}=redis needs the mercury-minigraph-deploy-redis crate linked into the \
+                 application, which installs the deployment store"
+            ))
+        );
+        // the value is read as an optional service's condition is: without regard to case
+        assert_eq!(store_problem("Redis", true), None);
+        assert_eq!(store_problem(REDIS_STORE, true), None);
+    }
+
+    #[test]
+    fn a_store_the_engine_does_not_know_is_named() {
+        assert_eq!(
+            store_problem("nfs", true),
+            Some(format!("{STORE_KEY} is folder or redis, not nfs"))
+        );
+    }
+
+    #[test]
+    fn the_reason_for_off_follows_the_switch() {
+        assert_eq!(
+            Settings::off().off_reason(),
+            format!("hot deployment is off on this engine ({DEPLOY_KEY})")
+        );
+        assert_eq!(
+            Settings::off_because("the folder is read-only".to_string()).off_reason(),
+            format!(
+                "hot deployment is off on this engine ({DEPLOY_KEY}) - the folder is read-only"
+            )
+        );
     }
 }

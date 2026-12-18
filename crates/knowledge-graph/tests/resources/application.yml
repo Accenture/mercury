@@ -33,5 +33,4 @@ graph.model.automation: 'classpath:/graphs.yaml, classpath:/graphs-extra.yaml'
 # hot deployment of graph sets (RFC-0017; tests/hot_deployment.rs) - on, in a folder of the tests' own, never the
 # Playground's temporary folder above; the record-driven tests configure a scratch folder of their own per step
 graph.hot.deploy: true
-graph.hot.undeploy: true
 location.graph.deploy: 'file:/tmp/hot-deploy-unit-test-rust'

@@ -369,7 +369,8 @@ layers shipped; the two above have held through every re-verify.)*
   Java lock file names 8.4.4 since a dependency update that rebuilt no bundle.
   **Increment 247 (2026-12-18; #464, merge `d6252db2`, MERGED the same day; the twin of mercury-composable #746, squash `3425349d3`):** the bundle is rebuilt from the lock file, Vite 8.4.4 with Rolldown 1.5.1, and is `index-DXQ5RduE`; every chunk, the application's stylesheet and the
   entry page changed, and the two vendor stylesheets and the notices did not. A bundler update in the Java repository that rebuilds no bundle leaves both engines' copies behind the lock: read its merge for bundle files.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 37 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  **Increment 248 (2026-12-18; the twin of the bundle of mercury-composable #748 and #750):** the bundle is `index-CRxbUkyR`, deployed from the Java repository's `main` with this engine's half of RFC-0021 in one pull request: the Deploy view names one switch, names the store and has a Sync action, and of the 45 help pages `help deploy.md` changed. The starter template's scripts and their README are the Java repository's, byte for byte, and are copied with a bundle that reads the same answers ([[hot-deploy-store-twin]]).
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 38 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -380,7 +381,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-18 | uses: 13 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-18 | uses: 14 | tier: active | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -398,7 +399,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 19 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 20 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -444,7 +445,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-11 | uses: 7 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 8 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A configuration key holds a value or other keys, never both, and a key the engine reads is tested from a
   configuration file (the maintainer, 2026-12-17, in the Java repository: "parameter name in configuration
@@ -463,7 +464,7 @@ layers shipped; the two above have held through every re-verify.)*
   `kafka.health.timeout`), since a route is no configuration key. The configuration reference states the rule
   (*Naming a key*). The Java fact is `conv-config-key-value-or-parent`; the design it came out of is the Java
   register's RFC-0021, whose build has a twin here in the same sprint.
-  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-005326 -->
+  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-005326 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

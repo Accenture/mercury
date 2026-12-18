@@ -18,9 +18,9 @@
 //! nothing and a new version replacing the set as a unit, the main-graph rule, ownership refusals with the
 //! owner named, a refused upload leaving no file, undeploy removing the set and its files, the records
 //! restoring the sets at startup with a stray package ignored, another instance's deployment, replacement
-//! and undeployment seen at the next lookup, a tampered package unregistered, the switches governing deploy
-//! and undeploy separately, the hot folder and a manifest's unpack folder refusing each other, the one-swap
-//! registry; then the REST entries: the main graph served and the subgraphs hidden (graph and OpenAPI
+//! and undeployment seen at the next lookup, a tampered package unregistered, the one switch governing deploy,
+//! undeploy and the list, the configuration naming why hot deployment is off, the hot folder and a manifest's
+//! unpack folder refusing each other, the one-swap registry; then the REST entries: the main graph served and the subgraphs hidden (graph and OpenAPI
 //! endpoints), a subgraph reached from its own set and refused to another with the advisory saying so,
 //! refusals answering their status, the list and the undeploy entries.
 use std::collections::BTreeMap;
@@ -92,7 +92,7 @@ impl HotFolder {
     fn new() -> Self {
         let scratch = Scratch::new();
         let location = scratch.file("deploy");
-        hot_deployment::configure_with(true, true, &location, 0);
+        hot_deployment::configure_with(true, &location, 0);
         hot_deployment::reconcile_all();
         assert!(hot_deployment::is_enabled());
         HotFolder {
@@ -115,7 +115,7 @@ impl HotFolder {
     /// Another instance over the same folder: this instance forgets everything it registered from the folder,
     /// the files stay, and the registry no longer holds the set's graphs.
     fn become_another_instance(&self, ids: &[&str]) {
-        hot_deployment::configure_with(true, true, &self.location, 0);
+        hot_deployment::configure_with(true, &self.location, 0);
         for id in ids {
             graphs::remove_graph(id);
         }
@@ -345,15 +345,16 @@ async fn hot_deployment_end_to_end() {
     another_instances_deployment_replacement_and_undeployment_are_seen_at_the_next_lookup(&po)
         .await;
     a_package_that_no_longer_matches_its_record_is_unregistered(&po).await;
-    the_switches_govern_deploy_and_undeploy_separately();
+    one_switch_governs_deploy_undeploy_and_the_list();
+    the_configuration_names_why_hot_deployment_is_off();
     the_hot_folder_and_a_manifests_unpack_folder_refuse_each_other();
     replace_graphs_swaps_removals_and_additions_as_one_unit();
     // the REST entries, on the application's own folder
     hot_deployment::reset();
     hot_deployment::reconcile_all();
     assert!(
-        hot_deployment::can_deploy() && hot_deployment::can_undeploy(),
-        "the test application turns both on"
+        hot_deployment::is_enabled(),
+        "the test application turns hot deployment on"
     );
     a_deployed_set_serves_its_main_graph_and_hides_its_subgraphs(&po).await;
     a_subgraph_is_reached_from_its_own_set_and_refused_to_another_set(&po).await;
@@ -426,7 +427,7 @@ async fn a_set_deploys_in_one_step_and_the_endpoint_serves_its_main_graph(po: &P
     let response = run(po, "unit-hot-main").await;
     assert_eq!(200, response.status(), "{}", message(&response));
     assert_eq!(Value::from("the main graph"), *response.body());
-    let listed = hot_deployment::list();
+    let listed = hot_deployment::list().expect("the list");
     assert_eq!(1, listed.len());
     assert_eq!("deployed", listed[0].status);
     assert_eq!(deployment.sha256, listed[0].sha256);
@@ -684,7 +685,7 @@ async fn the_records_restore_the_sets_at_startup_and_a_stray_package_is_ignored(
         !graphs::graph_exists("unit-hot-stray"),
         "the records are the allowlist"
     );
-    let listed = hot_deployment::list();
+    let listed = hot_deployment::list().expect("the list");
     assert_eq!(1, listed.len());
     assert_eq!("unit-hot-restart", listed[0].set);
     assert_eq!("deployed", listed[0].status);
@@ -762,7 +763,7 @@ async fn a_package_that_no_longer_matches_its_record_is_unregistered(po: &PostOf
         graphs::get_graph("unit-hot-tampered").is_none(),
         "the record and the package disagree"
     );
-    let listed = hot_deployment::list();
+    let listed = hot_deployment::list().expect("the list");
     assert_eq!(1, listed.len());
     assert_eq!(
         "not deployed - the package does not match its record",
@@ -771,43 +772,138 @@ async fn a_package_that_no_longer_matches_its_record_is_unregistered(po: &PostOf
     assert_eq!(404, run(po, "unit-hot-tampered").await.status());
 }
 
-fn the_switches_govern_deploy_and_undeploy_separately() {
+fn one_switch_governs_deploy_undeploy_and_the_list() {
     let mut hot = HotFolder::new();
     let bytes = pack(
         "unit-hot-switch",
         Some("1"),
         &answers(&["unit-hot-switch", "x"]),
     );
+    // the switch on: a set is deployed, listed and removed through this instance
     hot.deploy(&bytes, &["unit-hot-switch"]);
-    // deploy off, undeploy on: the set keeps serving and can still be removed, but nothing new enters
-    hot_deployment::configure_with(false, true, &hot.location, 0);
-    hot_deployment::reconcile_all();
-    assert!(graphs::graph_exists("unit-hot-switch"));
-    assert!(!hot_deployment::can_deploy());
-    assert!(hot_deployment::can_undeploy());
-    let off = hot_deployment::deploy(&bytes, None).expect_err("deploy is off");
-    assert_eq!(503, off.status());
-    hot_deployment::undeploy("unit-hot-switch").expect("undeploy is on");
+    assert_eq!(1, hot_deployment::list().expect("the list").len());
+    hot_deployment::undeploy("unit-hot-switch").expect("the one switch serves the undeploy");
     assert!(!graphs::graph_exists("unit-hot-switch"));
-    // both off: the folder is never read and both calls answer 503
-    std::fs::write(hot.folder().join("unit-hot-switch.pack"), &bytes).expect("written");
-    hot_deployment::configure_with(false, false, &hot.location, 0);
+    // the switch off, as at a restart with the set in the folder: the folder is not read, so the set is not
+    // served, and nothing is deployed, removed or listed - the three calls answer 503 and name the switch
+    hot.deploy(&bytes, &["unit-hot-switch"]);
+    graphs::remove_graph("unit-hot-switch");
+    hot_deployment::configure_with(false, &hot.location, 0);
     assert!(!hot_deployment::is_enabled());
     hot_deployment::reconcile_all();
-    assert!(!graphs::graph_exists("unit-hot-switch"));
-    assert_eq!(
-        503,
-        hot_deployment::deploy(&bytes, None)
-            .expect_err("off")
-            .status()
+    assert!(
+        !graphs::graph_exists("unit-hot-switch"),
+        "the switch is off and the folder holds the set"
     );
+    let deploy_off = hot_deployment::deploy(&bytes, None).expect_err("off");
+    assert_eq!(503, deploy_off.status());
     assert_eq!(
-        503,
-        hot_deployment::undeploy("unit-hot-switch")
-            .expect_err("off")
-            .status()
+        "hot deployment is off on this engine (graph.hot.deploy)",
+        deploy_off.message()
     );
-    assert!(hot_deployment::list().is_empty());
+    let undeploy_off = hot_deployment::undeploy("unit-hot-switch").expect_err("off");
+    assert_eq!(503, undeploy_off.status());
+    assert_eq!(deploy_off.message(), undeploy_off.message());
+    let list_off = hot_deployment::list().expect_err("off");
+    assert_eq!(503, list_off.status());
+    assert_eq!(deploy_off.message(), list_off.message());
+    // the control: the same folder with the switch on again serves the set it records
+    hot_deployment::configure_with(true, &hot.location, 0);
+    hot_deployment::reconcile_all();
+    assert!(graphs::graph_exists("unit-hot-switch"));
+}
+
+/// A configuration file of the step's own, read as the engine reads one.
+fn configure_from_file(scratch: &Scratch, name: &str, text: &str) {
+    let file = scratch.path(name);
+    std::fs::write(&file, text).expect("the step's configuration file is written");
+    let config = platform_core::ConfigReader::load(&format!("file:{}", file.display()))
+        .expect("the step's configuration file is read");
+    hot_deployment::configure_from(&|key| config.get(key));
+}
+
+fn the_configuration_names_why_hot_deployment_is_off() {
+    let scratch = Scratch::new();
+    let deploy_key = hot_deployment::DEPLOY_KEY;
+    let location_key = hot_deployment::LOCATION_KEY;
+    let store_key = hot_deployment::STORE_KEY;
+    let off = format!("hot deployment is off on this engine ({deploy_key})");
+    let undeploy_refused =
+        || hot_deployment::undeploy("unit-hot-config-none").expect_err("no such set, or off");
+    // the one switch on: an undeploy is served - a set that is not deployed is 404, where a switch that is
+    // off is 503
+    configure_from_file(
+        &scratch,
+        "on.properties",
+        &format!("{deploy_key}=true\n{location_key}={}\n", scratch.file("on")),
+    );
+    assert!(hot_deployment::is_enabled());
+    assert_eq!(None, hot_deployment::store_description());
+    assert_eq!(404, undeploy_refused().status());
+    // the one switch off turns off the deploy and the undeploy, and the answer names the switch
+    configure_from_file(&scratch, "off.properties", &format!("{deploy_key}=false\n"));
+    assert!(!hot_deployment::is_enabled());
+    let refused = undeploy_refused();
+    assert_eq!(503, refused.status());
+    assert_eq!(off, refused.message());
+    // a folder that cannot be used is named in the answer
+    configure_from_file(
+        &scratch,
+        "refused.properties",
+        &format!("{deploy_key}=true\n{location_key}=classpath:/hot\n"),
+    );
+    assert!(!hot_deployment::is_enabled());
+    let refused = undeploy_refused();
+    assert_eq!(503, refused.status());
+    assert!(
+        refused
+            .message()
+            .starts_with(&format!("{off} - {location_key} must be a file:/ folder")),
+        "{}",
+        refused.message()
+    );
+    // the deploy and the list answer as the undeploy does: one status and one reason for the three
+    let deploy = hot_deployment::deploy(&[1], None).expect_err("off");
+    assert_eq!(503, deploy.status());
+    assert_eq!(refused.message(), deploy.message());
+    let list = hot_deployment::list().expect_err("off");
+    assert_eq!(503, list.status());
+    assert_eq!(refused.message(), list.message());
+    // the store's name without the crate that installs it: the entries are registered, since the switch is
+    // on, and their answer carries the reason
+    configure_from_file(
+        &scratch,
+        "redis.properties",
+        &format!(
+            "{deploy_key}=true\n{store_key}=redis\n{location_key}={}\n",
+            scratch.file("redis")
+        ),
+    );
+    assert!(!hot_deployment::is_enabled());
+    let refused = undeploy_refused();
+    assert_eq!(503, refused.status());
+    assert_eq!(
+        format!(
+            "{off} - {store_key}=redis needs the mercury-minigraph-deploy-redis crate linked into the \
+             application, which installs the deployment store"
+        ),
+        refused.message()
+    );
+    // a store the engine does not know
+    configure_from_file(
+        &scratch,
+        "nfs.properties",
+        &format!(
+            "{deploy_key}=true\n{store_key}=nfs\n{location_key}={}\n",
+            scratch.file("nfs")
+        ),
+    );
+    assert!(!hot_deployment::is_enabled());
+    assert_eq!(
+        format!("{off} - {store_key} is folder or redis, not nfs"),
+        undeploy_refused().message()
+    );
+    hot_deployment::reset();
 }
 
 fn the_hot_folder_and_a_manifests_unpack_folder_refuse_each_other() {
@@ -847,15 +943,10 @@ fn the_hot_folder_and_a_manifests_unpack_folder_refuse_each_other() {
     // the hot folder inside a manifest's unpack folder: hot deployment turns itself off for the run
     let unpack = hot.scratch.path("unpack");
     write_manifest(&unpack);
-    hot_deployment::configure_with(false, false, &hot.location, 0);
+    hot_deployment::configure_with(false, &hot.location, 0);
     compiler::compile_manifest(&manifest);
     assert!(graphs::graph_exists("unit-hot-unpack-graph"));
-    hot_deployment::configure_with(
-        true,
-        true,
-        &format!("file:{}", unpack.join("hot").display()),
-        0,
-    );
+    hot_deployment::configure_with(true, &format!("file:{}", unpack.join("hot").display()), 0);
     assert!(hot_deployment::is_enabled());
     hot_deployment::reconcile_all();
     assert!(
@@ -865,10 +956,10 @@ fn the_hot_folder_and_a_manifests_unpack_folder_refuse_each_other() {
     // the Playground's temporary folder is refused at configuration
     let temp = platform_core::AppConfigReader::get_instance()
         .get_property_or("location.graph.temp", "file:/tmp/graph");
-    hot_deployment::configure_with(true, true, &format!("{temp}/hot"), 0);
+    hot_deployment::configure_with(true, &format!("{temp}/hot"), 0);
     assert!(!hot_deployment::is_enabled());
     assert!(!Path::new(&temp.replace("file:", "")).join("hot").exists());
-    hot_deployment::configure_with(true, true, "classpath:/hot", 0);
+    hot_deployment::configure_with(true, "classpath:/hot", 0);
     assert!(!hot_deployment::is_enabled());
 }
 

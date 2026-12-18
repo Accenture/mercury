@@ -95,22 +95,48 @@ node scripts/deploy-graph-set.mjs --engine https://gateway.example.com/engine --
 node scripts/undeploy-graph-set.mjs --engine https://gateway.example.com/engine --graph settlement
 node scripts/undeploy-graph-set.mjs --engine https://gateway.example.com/engine --list
 node scripts/deploy-graph-set.mjs --file settlement.pack --digest
+node scripts/deploy-graph-set.mjs --engine https://gateway.example.com/engine --folder ./certified
+node scripts/deploy-graph-set.mjs --engine https://gateway.example.com/engine --sync
 ```
 
 | Flag | Meaning |
 |---|---|
 | `--engine <url>` | The engine's base URL, or the gateway's path in front of it; the entry's path is appended as given, so a gateway prefix such as `/engine` reaches the engine |
 | `--file <path>` | The graph set, `<set>.pack`, named after its main graph |
+| `--folder <dir>` | A folder of graph sets: every `<set>.pack` in it is deployed, in name order, one answer per set. A refused package does not stop the rest, and the exit code is `1` when any was refused. Not with `--file`, `--sha256` or `--digest` |
 | `--sha256 <hex>` | The digest the field's ledger holds, sent as `X-Graph-Set-SHA256`; the script checks the file against it before the upload, and the engine refuses other bytes |
 | `--header 'name: value'` | A transport header, repeatable - a gateway's token taken from the shell's environment, so it never sits in a command history as a literal |
 | `--digest` | Print the package's SHA-256 and exit: the ledger step, without an upload |
 | `--list` | Print the deployed sets the engine records and exit (either script) |
+| `--sync` | For an engine whose sets are held in a deployment store: make every instance equal to the store, print what the instance that took the call did, and exit |
 | `--graph <id>` | The main graph's id to undeploy, which is the set's name |
 
 The answer prints as the engine gives it, one JSON document on stdout. Exit codes: `0` on success; `1`
 on a refusal, with the engine's status and reasons on stderr (`refused (409): graph id x is owned by ...`;
-a 404 `Resource not found` means the entry is not served - hot deployment is off on this engine, `graph.hot.deploy`
-and `graph.hot.undeploy`, or the engine is older than the entries, or the base URL is wrong - and a 503 that a switch
-is on but the engine refused its folder for this run); `2` on a usage error.
+a 404 `Resource not found` means the entry is not served - hot deployment is off on this engine, `graph.hot.deploy`,
+or the engine is older than the entries, or the base URL is wrong - and a 503 `hot deployment is off on this engine`
+that the switch is on but the engine turned hot deployment off for this run, for the reason its message gives);
+`2` on a usage error.
 No prompt: a script in a pipeline runs unattended. Authentication is the gateway's: the scripts carry
 whatever headers they are given and nothing else.
+
+### With a deployment store
+
+An engine that runs with `graph.hot.store=redis` holds its hot-deployed sets in a store that every instance
+reads, in place of a folder that every instance mounts (RFC-0021; the `minigraph-deploy-redis` extension). The
+same scripts serve it, and three things are added.
+
+- **Seeding the store.** `--folder` deploys the certified packages - taken from the artifact store, or copied
+  from the volume before it is removed - in one run. One upload through the gateway is enough for each set:
+  whichever instance takes it writes the store, and the store announces it to the others. The line on stderr
+  for a refused package names its file (`refused (409) pricing.pack: ...`), and the last line counts
+  (`3 of 4 deployed from ./certified, 1 refused`).
+- **Sync.** `--sync` posts `POST /api/graph-set/sync`: every instance loads the sets it lacks and removes
+  every hot-deployed set the store holds no record of. Run `--list` first. The list is the store's records
+  and is what a sync enforces, so against a store that holds nothing a sync removes every hot-deployed set
+  from every instance. A set listed as `deployed on this instance only` is one the store holds no record
+  of: an undeploy answers 404 for it, and a sync removes it. On an engine whose sets are held in a folder
+  the entry is not served, and `--sync` says so.
+- **A 503 from the store.** `the deployment store cannot be reached - Redis at <host>:<port> - ...` means
+  that nothing changed, on this instance or another, and the call can be repeated once the store is reached
+  again. A pipeline retries on it; it does not retry on `hot deployment is off on this engine`.

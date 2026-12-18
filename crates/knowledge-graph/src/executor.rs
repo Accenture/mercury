@@ -1076,7 +1076,8 @@ fn get_graph_model(graph_id: &str) -> Result<Value, AppError> {
     // failed or unlisted graph answers 404 as if it does not exist
     match graphs::get_graph(graph_id) {
         Some(compiled) => Ok((*compiled).clone()),
-        None => Err(AppError::new(404, format!("{graph_id} not found"))),
+        // 404, or 503 while this instance has not yet read its deployment store (RFC-0021)
+        None => Err(graphs::not_found(format!("{graph_id} not found"))),
     }
 }
 

@@ -7211,3 +7211,71 @@ security bot patch". A deploy only: no engine source changed.
 Gates: `cargo test -p mercury-knowledge-graph --test home_page`; `cargo audit` (316 locked crates, no advisory,
 no yanked version; `Cargo.lock` is unchanged); the two documentation checks; `mkdocs build --strict`. The
 workspace's tests were not run again: no Rust source changed since Increment 246's run.
+
+## Increment 248 — hot deployment with a deployment store, the engine's half: the store seam, one switch, graph.hot.store, the sync entry (2026-12-18)
+
+The first of two increments that bring RFC-0021 of the Java repository's register to this engine, on the
+maintainer's word: "Start the Rust twin". The Java side was built and driven first, in his order, so that loose
+ends were found before this port: mercury-composable #747 (the seam), #748 (one switch and the store key), the
+engine parts of #749 (the sync entry, ownership across instances, what an instance tells of its differences)
+and of #750 (the list's 503), and #753 (one wording for an ownership refusal). The Redis store itself, with the
+guides and the claims, is the next increment.
+
+- **What was open.** This engine had the folder mode of hot deployment alone, behind two switches. In the folder
+  mode every instance of an application mounts one hot folder; RFC-0021 lets a store take the folder's place as
+  the durable copy, so that an instance's folder is its own working copy.
+- **`deployment_store.rs`, the port of the Java `DeploymentStore`.** A trait: the records and the packages the
+  store holds, a commit that writes a package with its record and announces `add` or `update` unless the store
+  already names the digest, and that refuses a graph id another set owns; a removal that announces `delete`; the
+  `sync` announcement. *Rust port:* its calls block, as the Java interface's do on a virtual thread.
+- **`hot_deployment.rs`.** `graph.hot.deploy` is the one switch for deploy, undeploy and the list;
+  `graph.hot.undeploy` is read only for the WARN that says what the run does. `graph.hot.store` names the durable
+  copy, `folder` or `redis`; `redis` without an installed store, and any other value, turn hot deployment off
+  for the run, and the reason is in the ERROR at startup and in every 503. With a store: a deployment is staged
+  and gated, committed, and only then swapped in (`stage` and `swap`, the two halves of the former `install`);
+  an undeployment is the store's; the list is the store's records with their status here, then the sets this
+  instance alone runs; `reconcile_with_store` loads and never removes, `sync` removes, `on_event` confirms an
+  announcement against the store; the start clears the working copy of a previous run and reads the store once.
+  The refusals and the sets without a record are kept beside the state, behind a lock of their own, so that a
+  health check reads them without waiting for a deployment (the Java maps are concurrent ones).
+- **`graphs.rs`.** A pending hook beside the refresh hook: while an instance has not read its store, a lookup
+  that finds no graph answers 503 with the reason and not 404 (`not_found`, used by the executor and by the
+  OpenAPI entry).
+- **`rest.rs` and `lib.rs`.** The three entries register on the one switch; `sync.graph.sets`
+  (`POST /api/graph-set/sync`) registers when `graph.hot.store` names a store; the list answers 503 with the
+  reason when hot deployment is off for the run and names the store when there is one. The four entries run on
+  the runtime's blocking pool: they read and write files, and with a store they call it.
+- **Configuration and resources.** The `rest.yaml` and `application.yml` of the Playground example, of the graph
+  starter template and of the crate's tests: one switch, the sync entry. The starter template's scripts and their
+  README are the Java repository's, byte for byte, as they were at 4.12.33. The Playground bundle
+  (`index-CRxbUkyR`), the entry page and the help pages are deployed from the Java repository's `main` with
+  `npm run release:rust` and are byte for byte the Java engine's, source maps apart; of the 45 help pages one
+  changed, `help deploy.md`.
+- **Guides.** The configuration reference: the one switch with its three entries and the sync entry, the retired
+  key with its table, `graph.hot.store`. The AI agent guide names one switch. The store's own section, the
+  health function and the claims come with the store.
+- **Tests.** `tests/hot_deployment_store.rs`, new: fifteen steps over a store double in one booted application,
+  the twin of the Java `HotDeploymentStoreTest` with the list and sync entries over HTTP. `tests/hot_deployment.rs`:
+  the two-switch step is `one_switch_governs_deploy_undeploy_and_the_list`, and a new step sets the keys in
+  configuration files and reads the three answers. `hot_deployment.rs` in-module: fifteen tests of the keys as
+  read from a file. Six rules were broken in turn in the source and each failed a suite at the assertion that
+  pins it: the owner named with the folder, a sync that removes nothing, no 503 before the store is read, a
+  delete taken without asking the store, an empty list when hot deployment is off, a set registered before its
+  commit. The source was written back and both suites pass.
+- **Also touched.** CHANGELOG Unreleased, `Added` item 1 and `Changed` items 1 and 2, with the upgrade notes.
+- **Not in this increment.** The Redis store (`extensions/minigraph-deploy-redis`), `graph.hot.namespace`, the
+  `graph.hot.redis.*` keys and `graph.deployment.health`; until then `graph.hot.store=redis` is refused with the
+  reason. The guide's section on the deployment store and the claims. The live drive of both engines on one
+  store.
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`;
+`cargo test --workspace --locked --offline` (172 suites, 893 tests passed, none failed, 11 ignored: the 884 of
+Increment 246, eight more in the module and the store suite); `cargo audit` (316 locked crates, no advisory, no
+yanked version; `Cargo.lock` is unchanged); the two documentation checks; `mkdocs build --strict`. After the
+workspace run no scratch folder of the store suite is left and the tests' hot folder is empty. Live, the
+Playground example from a copy of its binary, with the starter template's scripts: with the switch off, the four
+entries answer 404 and each script prints its hint; with `graph.hot.deploy=true` and the retired key set, the
+WARN is written, a folder of four packages deploys three and refuses the broken one, a deployed graph runs, a
+set is undeployed, a second undeployment answers 404 and names the folder, and `--sync` answers 404 with the
+script's hint for an engine that holds its sets in a folder; with `graph.hot.store=redis`, the ERROR is written
+at startup and the four entries answer 503 with the reason.

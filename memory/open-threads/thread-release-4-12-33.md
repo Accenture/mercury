@@ -7,4 +7,4 @@
   guides for the old count and puts what it finds to the maintainer before the cut.
   - origin: 2026-12-11-042726
   → serves: vision-mercury
-  <!-- id: release-4-12-33 | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: active | origin: 2026-12-11-042726 -->
+  <!-- id: release-4-12-33 | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: archive-candidate | origin: 2026-12-11-042726 -->
