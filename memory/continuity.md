@@ -97,14 +97,17 @@
   facade, `Platform::keep_running`, `group.protocol=auto`; 12 crates. Origin 2026-09-22-010413.md.) Prior: v4.12.12
   (2026-09-21 — the catch-up release 4.12.7 → 4.12.12 in one step, PR #296 → `983e7550`, tag → `1ef183cb`; Increments 118–124.)
 - **last_enabled:** 2026-07-15
-- **last_review:** 2026-12-18 | through 2026-12-18-012854.md (the maintainer's word, "run memory reviews", and
-  cadence - 16 sessions since the 2026-12-06 review, the 4.12.33 release and Increments 244 to 247: archived 5
-  faded facts after step 6 found no reliance (`playground-agent-graphs-twin`,
-  `fan-out-first-failure-decides-rust`, `redis-timeout-one-deadline-rust`, `math-text-value-one-value-rust`,
-  `flow-timeout-above-task-timeout-rust`); swept 11 completed threads; reactivated 0, superseded 0;
-  archive-verify pass; invariants due - 51 sessions against a cadence of 40 - and the gate
-  [[reverify-invariants-20261218]] raised; stalled threads none; contradictions none. Live facts 36 → 21;
-  continuity 617 → 512 lines, under the 600 limit again. Smoke test not run.)
+- **last_review:** 2026-12-18 | through 2026-12-18-211947.md (on the maintainer's word, "run memory reviews in
+  the Java and Rust repos", 9 sessions after the last - Increments 248 to 253: archived 1 faded fact after
+  step 6 found no reliance, `conv-yaml-1-2-2-rust`, whose rule is *Writing a YAML file* in the Configuration
+  Reference; kept 1 as a declaration gap and re-affirmed it, [[answer-later-frees-the-worker-rust]] (21 with
+  the review's log; Increment 243 changed the hand-over it states); swept 1 completed thread
+  (log-credential-hardening 23); reactivated 0, superseded 0; archive-verify pass; invariants not due again,
+  the gate [[reverify-invariants-20261218]] still open; stalled threads none; contradictions none. Live facts
+  26 → 24; continuity 573 → 560 lines. Smoke test not run.)
+  Prior: 2026-12-18 | through 2026-12-18-012854.md (the maintainer's word and cadence: 5 faded facts archived,
+  11 completed threads swept, the invariant gate [[reverify-invariants-20261218]] raised; live facts 36 → 21;
+  continuity 617 → 512 lines).
   Prior: 2026-12-06 | through 2026-12-06-051730.md (cadence and the maintainer's word: 1 faded fact archived,
   2 completed threads swept; live facts 33 → 30).
   Earlier reviews, each summarized in the session log named: 2026-12-01-015307 (2 faded facts archived, 2
@@ -236,7 +239,7 @@ layers shipped; the two above have held through every re-verify.)*
   Java shape, check what that shape needs from this engine, and measure the cheap alternative before building a
   seam; a throughput figure names the caller's shape. Not decided by the ADR: the HTTP client stays on its 500
   workers, and what a release of the route or a shutdown does with a pending answer has no test.
-  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: archive-candidate | origin: 2026-12-11-014042 -->
+  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-11-014042 -->
 
 - **The shipped producer template is idempotent and sends without a wait, and the publisher replaces a producer
   that the Kafka client has stopped (the maintainer, 2026-12-11; Increments 242 and 243, #455 merge `e19af8b3` and
@@ -427,22 +430,6 @@ layers shipped; the two above have held through every re-verify.)*
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
   <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 22 | tier: active | origin: 2026-11-24-044858 -->
-
-- **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
-  2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
-  where its behaviour is documented, so a flag of a `rest.yaml` entry is on for the text `true`
-  (`parse_flag`); `yes`/`no` as a boolean need no support, "because yes/no as boolean is not documented as
-  supported. It is just the Java YAML reader being more relaxed"; and, after reading both specifications, "In YAML
-  1.2, it drops some 1.1 quirks to make it compatible with JSON. Therefore, it makes sense to adhere to newer specs
-  v1.2.2", documented "so that developers and their AI assistants do not try to use the YAML 1.1 additional
-  syntax". The Java engine keeps SnakeYAML, a YAML 1.1 reader, for the moment; this engine's `yaml_serde` reads
-  YAML 1.2, and the language packs follow. **How to apply:** add no YAML 1.1 spelling to the reader (`yes`/`no`,
-  a leading-zero octal, base 60, underscores, the merge key); a page that shows YAML writes `true`/`false`, plain
-  decimal numbers and quoted text, as *Writing a YAML file* in the Configuration Reference says; "the Java engine
-  does it" is a reason only where a Java guide or a shipped file states the behaviour. The reader departs from the
-  core schema in two places, both the library's and unchanged: `0b101` is 5, and a number with a leading zero is
-  text.
-  <!-- id: conv-yaml-1-2-2-rust | created: 2026-11-29 | last_used: 2026-12-06 | uses: 2 | tier: archive-candidate | origin: 2026-11-30-065731 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen

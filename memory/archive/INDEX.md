@@ -165,3 +165,5 @@
 - release-4-12-31 — Release v4.12.31 - SHIPPED 2026-12-01 (UTC), the lock-step twin of Java 4.12.31. Release P… — faded — 2026-Q4.md
 - release-4-12-32 — Release v4.12.32 - RELEASED 2026-12-02, the thirteen crates on crates.io. The lock-step tw… — faded — 2026-Q4.md
 - rest-yaml-flag-text-true — A flag of a `rest.yaml` entry is on for the text `true`, as the Java engine reads it - Inc… — faded — 2026-Q4.md
+- conv-yaml-1-2-2-rust — A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML… — faded — 2026-Q4.md
+- log-credential-hardening — Credentials and personal data in the application log - this engine's part of the RFC-0019… — completed thread past archive_window — 2026-Q4.md
