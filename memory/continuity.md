@@ -341,7 +341,7 @@ layers shipped; the two above have held through every re-verify.)*
   Java shape, check what that shape needs from this engine, and measure the cheap alternative before building a
   seam; a throughput figure names the caller's shape. Not decided by the ADR: the HTTP client stays on its 500
   workers, and what a release of the route or a shutdown does with a pending answer has no test.
-  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-014042 -->
+  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: archive-candidate | origin: 2026-12-11-014042 -->
 
 - **The shipped producer template is idempotent and sends without a wait, and the publisher replaces a producer
   that the Kafka client has stopped (the maintainer, 2026-12-11; Increments 242 and 243, #455 merge `e19af8b3` and
@@ -369,7 +369,7 @@ layers shipped; the two above have held through every re-verify.)*
   start. Declared, not built: a record in the client's queue when the producer stopped is not sent again, and
   `kafka.health` does not show a stopped producer. The Java repository's templates stay as they are ("Docs are
   enough"): there the client is idempotent by default and continues by itself.
-  <!-- id: kafka-producer-idempotent-and-replaced-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: working | origin: 2026-12-11-024712 -->
+  <!-- id: kafka-producer-idempotent-and-replaced-rust | created: 2026-12-11 | last_used: 2026-12-11 | uses: 1 | tier: active | origin: 2026-12-11-024712 -->
 
 ## Conventions
 
@@ -471,8 +471,10 @@ layers shipped; the two above have held through every re-verify.)*
   member of a session typed, and it reached the file name as typed. A deploy that carries a fix with an engine half goes with that half in one pull request here.
   **Increment 246 (2026-12-18; #463, merge `c61cffa2`, MERGED the same day; the twin of mercury-composable #743, squash `8f600152b`):** the bundle is `index-BShdjTnS`, deployed from the Java fix branch before its merge and compared with the Java
   `main` after it: identical. Its help page `help deploy.md` names `graph.hot.throttle` ([[conv-config-key-value-or-parent-rust]]). It was built with Vite 8.3.5, the committed bundle's version, while the
-  Java lock file names 8.4.4 since a dependency update that rebuilt no bundle; the rebuild from the lock is the Java thread `bundle-rebuild-vite-8-4-4`, and its result is deployed here when it is done.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 36 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  Java lock file names 8.4.4 since a dependency update that rebuilt no bundle.
+  **Increment 247 (2026-12-18; the twin of mercury-composable #746):** the bundle is rebuilt from the lock file, Vite 8.4.4 with Rolldown 1.5.1, and is `index-DXQ5RduE`; every chunk, the application's stylesheet and the
+  entry page changed, and the two vendor stylesheets and the notices did not. A bundler update in the Java repository that rebuilds no bundle leaves both engines' copies behind the lock: read its merge for bundle files.
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 37 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
