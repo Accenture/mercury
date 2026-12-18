@@ -1,9 +1,14 @@
 # minigraph-deploy-redis
 
 The Redis **deployment store** for the hot deployment of graph sets — the Rust twin of the Java
-`extensions/minigraph-deploy-redis` module (RFC-0021 in the Java repository's register): the sets a running
-engine serves are held in Redis, in place of a hot folder that every instance of the application mounts. An
-instance's local folder becomes its own working copy, and its file system can be ephemeral.
+`extensions/minigraph-deploy-redis` module (RFC-0021 in the Java repository's register, decided there as
+ADR-0042): the sets a running engine serves are held in Redis, in place of a hot folder that every instance of
+the application mounts. An instance's local folder becomes its own working copy, and its file system can be
+ephemeral.
+
+**It is the recommended mode for production.** It follows the cloud-native principle that a pod's local storage is
+ephemeral, and the installation needs no network file system and no shared persistent volume. The engine's own
+folder mode, the default, is for local development and for tests.
 
 It is elective. Add the crate to a graph application and reference it from `main.rs`, so that the linker keeps
 its annotation inventory (the Java "include the jar" deployment story); one key then selects it:

@@ -24,15 +24,18 @@
     tests, the deployment store for production, since a pod's local storage stays ephemeral and needs no
     network file system and no shared persistent volume. The Java guides, the extension's README and the
     scripts' README say so.
-  - **Left:** on the maintainer's word, the twin of those texts here - the AI agent guide, the configuration
-    reference, the first-graph guide, the crate's README, and the copy of the starter scripts' README, which
-    is the Java repository's byte for byte. For a ruling there: a record removed in
-    the store by hand leaves the set's package and ownership entries, and a sync does not clear them; if the
-    Java engine changes, this engine follows. Not run on this engine: a Redis Cluster, a credential or TLS,
+  - **Increment 250, the recommendation's texts, on his word ("Do the Rust twin"), 2026-12-18:** the AI agent
+    guide, the configuration reference, the first-graph guide, the crate's README, the root README and the
+    getting-started guide say that the folder is for local development and tests and the deployment store for
+    production; the starter scripts' README is the Java repository's file, taken from the commit of
+    mercury-composable #755 while that was open. Raised as #467, open.
+  - **Left:** the merge of #467 and of mercury-composable #755, then one comparison of the
+    scripts' README with the Java `main`; after it this thread closes. For a ruling in the Java repository: a
+    record removed in the store by hand. Not run on this engine: a Redis Cluster, a credential or TLS,
     replicas and a failover.
   - **Decided in the port and stated where it is:** the trait's calls block, and the REST entries run on the
     runtime's blocking pool; the message for `graph.hot.store=redis` without a store names the crate, where the
     Java message names the extension on the classpath. The Redis store owns a runtime of one thread for its
     asynchronous client ([[blocking-trait-over-async-client-rust]]).
   → serves: vision-mercury
-  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 4 | tier: working | origin: 2026-12-18-062407 -->
+  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 5 | tier: working | origin: 2026-12-18-062407 -->

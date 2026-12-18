@@ -50,7 +50,8 @@ off until `otel.forwarding=true`, or `mercury-agent-loop` for `llm.run`, the age
 model turns through a language pack's `llm.chat` and calls a route for each tool, or
 `mercury-log-masking` for an elective filter that applies the rules of your `log-masking.yaml` to a
 line before the engine's logger writes it, or `mercury-minigraph-deploy-redis` to hold the hot-deployed graph
-sets in Redis in place of a shared folder (on crates.io from the release after 4.12.33).)
+sets in Redis in place of a shared folder - the recommended mode of hot deployment for production, where the
+folder is for local development and tests (on crates.io from the release after 4.12.33).)
 
 ## Quick start
 

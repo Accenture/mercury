@@ -432,7 +432,9 @@ allowlist, so a package copied into the folder by hand is ignored with a WARN an
 run time, as the manifest is at startup. Every instance over the same folder converges **on demand**: a registry lookup
 for a hot-deployed graph reads its set's record and reconciles the set when the record changed or is gone, a lookup for
 an unknown id checks whether a record of that name exists, and a restart re-registers every recorded set — no poll, no
-broadcast. Mount the folder as a persistent volume; real time is the volume's.
+broadcast. Mount the folder as a persistent volume; real time is the volume's. That is the folder mode, which suits
+local development and tests. **For production the recommendation is the [deployment store](#deployment-store)**, where
+no instance mounts a shared volume.
 
 **Two surfaces, both clients of the same entries.** In dev mode the Playground's **Tools → Graph set deployment** opens
 the packaging panel's **Deploy** view (`help deploy`): pack and deploy the assembled set in one step or a dropped `.pack`, the package's SHA-256 computed in
@@ -480,8 +482,14 @@ classpath; the design is RFC-0021 in the Java repository's register) the sets ar
 instance's folder is its own working copy, which may be ephemeral. Nothing else changes: the unit, the gate, the
 entries, the two surfaces and a task's provider on the node are the same.
 
+**Which mode to use.** The folder is for local development and for tests: one engine and one folder, with nothing
+else to run, which is why it is the default. **The deployment store is the recommendation for production.** It
+follows the cloud-native principle that a pod's local storage is ephemeral: an instance's folder is a working copy
+that it may lose, and the installation needs no network file system and no shared persistent volume.
+
 | | The folder (`graph.hot.store=folder`, the default) | A deployment store (`graph.hot.store=redis`) |
 |---|---|---|
+| Recommended for | local development and tests | production |
 | The durable copy | the hot folder, on a volume every instance mounts | two Redis hashes that never expire: the sets' records and their packages |
 | How another instance learns of a change | at its next lookup, from the folder's record | from the event, which it confirms against the store |
 | Read while a graph runs | the set's record, no more often than `graph.hot.throttle` | nothing |

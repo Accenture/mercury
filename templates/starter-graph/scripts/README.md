@@ -123,8 +123,10 @@ whatever headers they are given and nothing else.
 ### With a deployment store
 
 An engine that runs with `graph.hot.store=redis` holds its hot-deployed sets in a store that every instance
-reads, in place of a folder that every instance mounts (RFC-0021; the `minigraph-deploy-redis` extension). The
-same scripts serve it, and three things are added.
+reads, in place of a folder that every instance mounts (RFC-0021; the `minigraph-deploy-redis` extension). It is
+the recommended mode for production - a pod's local storage stays ephemeral, with no network file system and no
+shared persistent volume - and the folder is for local development and for tests. The same scripts serve it, and
+three things are added.
 
 - **Seeding the store.** `--folder` deploys the certified packages - taken from the artifact store, or copied
   from the volume before it is removed - in one run. One upload through the gateway is enough for each set:
