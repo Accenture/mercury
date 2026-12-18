@@ -14,12 +14,18 @@
     new connection itself after a drop; `graph.deployment.health`; the guide's section, the actuator guide's
     health function, the configuration reference and eleven claims (94). Eleven tests, the same suites against
     Redis 7.4.12 in a container, four controls, and two instances driven live on one Redis.
-  - **Left, in this order:** the live drive's row with both engines on one store, recorded in the Java
-    repository's test report; then the promotion of RFC-0021, which is the Java ledger's. Not run on this
-    engine: a Redis Cluster, a credential or TLS, replicas and a failover.
+  - **The live drive's row with both engines on one store, 2026-12-18:** one Java instance and one instance
+    of this engine on one Redis 7.4; each served, replaced and removed the other's sets and started from an
+    empty folder with them; packages, records, announcements, refusals and the health function's report of a
+    difference are the same from both. No defect of this engine. Recorded in the Java repository's test
+    report, mercury-composable #754, open.
+  - **Left:** the promotion of RFC-0021, which is the Java ledger's. For a ruling there: a record removed in
+    the store by hand leaves the set's package and ownership entries, and a sync does not clear them; if the
+    Java engine changes, this engine follows. Not run on this engine: a Redis Cluster, a credential or TLS,
+    replicas and a failover.
   - **Decided in the port and stated where it is:** the trait's calls block, and the REST entries run on the
     runtime's blocking pool; the message for `graph.hot.store=redis` without a store names the crate, where the
     Java message names the extension on the classpath. The Redis store owns a runtime of one thread for its
     asynchronous client ([[blocking-trait-over-async-client-rust]]).
   → serves: vision-mercury
-  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: working | origin: 2026-12-18-062407 -->
+  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 4 | tier: working | origin: 2026-12-18-062407 -->
