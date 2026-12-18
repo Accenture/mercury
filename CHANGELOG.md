@@ -57,6 +57,45 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
      removes nothing, no 503 before the store is read, a delete taken without asking the store, an empty list
      when hot deployment is off, a set served before its commit - and each failed a suite.
    - No behaviour change for an engine without a store, apart from the two items under *Changed*.
+2. **The Redis deployment store, `mercury-minigraph-deploy-redis` - hot deployment without a shared volume
+   (Increment 249; RFC-0021 in the Java repository's register).** The twin of the Java extension of
+   mercury-composable #749 and of the guides of #751. A new crate, linked into a graph application and selected
+   with `graph.hot.store=redis`: Redis then holds the durable copy of the hot-deployed sets, every change is
+   announced over Redis pub/sub, and an instance's hot folder is its own working copy, which may be ephemeral.
+   - **The store.** Two hashes that never expire for the sets' records and packages and a third for the
+     ownership of graph ids, in one hash slot of a Redis Cluster, and one channel:
+     `graphset:{<namespace>}:records`, `:packs`, `:owners` and `:events`. A deployment or an undeployment is one
+     script, which writes or removes the package and the record and publishes the event, so no change is left
+     unannounced; the script reads the store's record first, so the store decides whether an upload is an
+     `add`, an `update` or the bytes already deployed, and refuses a graph id another set owns. The keys, the
+     channel, the events and the two scripts are the Java extension's, character for character, so the Java and
+     the Rust instances of one application can share a store.
+   - **The subscription.** An instance subscribes until it is subscribed - at its start and after a connection
+     that dropped, with a delay that doubles up to half a minute - and reconciles whenever the subscription is
+     established. A Redis that is not there at the start does not stop the application.
+   - **`graph.deployment.health`** answers from the subscription's state and makes no call to Redis: 503 with
+     the reason for an instance that is not subscribed, one whose reconcile has not finished and one that
+     differs from the store. Name it in `optional.health.dependencies`.
+   - **Configuration.** `graph.hot.namespace`, the scope of the keys and the channel, the application's name
+     unless set; `graph.hot.redis.*`, the connection, each key falling back to its `redis.*` form and read when
+     a connection is opened.
+   - *Rust port:* the engine's store calls block and the `redis` crate is asynchronous, so the store runs its
+     Redis work on a runtime of its own, one thread, and a call waits for the answer there; the `redis` crate
+     does not subscribe again after its connection drops, so the subscriber opens a new connection itself.
+   - **Guides and claims.** The AI agent guide's section *Hot deployment without a shared volume*, with the
+     design rules that are declared rather than enforced; the actuator guide's `graph.deployment.health`; the
+     configuration reference's `graph.hot.namespace` and `graph.hot.redis.*`. Eleven claims join the registry,
+     each pinned by a test of this repository: the one switch and its 503, the eight of the deployment store
+     and the health function's. The getting-started guide and the README name the crate: the workspace
+     publishes fifteen crates from the next release on.
+   - **Tests.** The store's contract, the subscriber and an end-to-end suite with the engine, 11 tests. The test
+     double runs no Lua, so it answers the two scripts through a twin that the suites register; with
+     `MERCURY_TEST_REDIS=host:port` the same suites run against that server, where the scripts themselves
+     answer, and they pass on Redis 7.4. The double gained hashes, the hook for a script twin, and a relay
+     outage that ends; its relay now stores a link's handle under the lock it spawns the link under.
+   - No behaviour change for an application that does not link the crate, and none for one that links it and
+     leaves `graph.hot.store` at `folder`. Until this increment `graph.hot.store=redis` turned hot deployment
+     off for the run, since no store existed for this engine.
 
 ### Changed
 

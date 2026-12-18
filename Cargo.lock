@@ -1276,6 +1276,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "mercury-minigraph-deploy-redis"
+version = "4.12.33"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "log",
+ "mercury-event-script",
+ "mercury-knowledge-graph",
+ "mercury-platform-core",
+ "mercury-redis-connection",
+ "mercury-redis-test-double",
+ "mercury-test-support",
+ "redis",
+ "rmpv",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "mercury-minigraph-state-redis"
 version = "4.12.33"
 dependencies = [

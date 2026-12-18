@@ -1,0 +1,13 @@
+#
+# The application of this crate's end-to-end suite: hot deployment on, its sets held in Redis.
+# The suite sets the hot folder, the temporary folder and the Redis port of its run as overrides.
+#
+application.name: 'deploy-redis-test'
+info.app:
+  version: '1.0.0'
+  description: 'Hot deployment with the Redis deployment store'
+log.format: 'text'
+
+graph.hot.deploy: true
+graph.hot.store: redis
+graph.hot.namespace: 'unit-hot'
