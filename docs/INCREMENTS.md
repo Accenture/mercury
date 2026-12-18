@@ -7136,3 +7136,50 @@ snapshot's file lists only: no engine source changed.
   snapshot fails with "Broken relative link in references/arch-decisions/ADR.md -> ARCHIVE.md". `cargo fmt` and
   `cargo clippy --all-targets -- -D warnings` are clean for the crate; `scripts/check-llms-links.py` and
   `scripts/check-doc-claims.py` are OK.
+
+## Increment 246 — a key under graph.hot.deploy in a configuration file turned hot deploy off; the throttle is graph.hot.throttle (2026-12-18)
+
+The twin of mercury-composable #743, on the maintainer's word: "the parameter name fix also applies to the Rust
+twin". Configuration names are hierarchical, and the throttle of the hot folder was named under the deploy
+switch.
+
+- **What was open.** `ConfigReader` sets the dotted names of a `.properties` file and the keys of a YAML file
+  into one nested map, and `AppConfigReader` merges the application's files the same way. A key that is set
+  under a key that holds a value replaces the value with a map. `graph.hot.deploy.throttle`, set in a file
+  beside `graph.hot.deploy: true`, made the switch read as a map: `configure()` took it as off, the deploy
+  entry was not served and no line said why. In 4.12.31 to 4.12.33. The Playground example's `application.yml`
+  carried the key under the switch, commented out, and the configuration reference recommended it for a network
+  volume. Every test configured hot deployment through `configure_with`, and none through a file.
+- **The route.** `hot_deployment.rs`: `THROTTLE_KEY` is `graph.hot.throttle`, beside the switch.
+  `configure()` reads through `Stated::read`, which takes the lookup as a function, so a test hands it a file.
+  `hidden_switch` answers the ERROR for a switch whose value is a map: it names the switch and every key under
+  it, and says that the old throttle name is renamed. `throttle_of` reads the new name first, then the old name
+  with a WARN. The old name is still read because a `-Dkey=value` runtime argument is looked up by its whole
+  name before the files and never had the effect. The lines in the log are the Java engine's.
+- **The test.** Seven tests in the module, the twin of the Java `HotDeploymentConfigTest`. They write a
+  properties file and a YAML file to the temp folder and load each with `ConfigReader::load`. With
+  `THROTTLE_KEY` back at the old name, three of the seven fail: the switch reads as off in both file forms. That
+  run is also the first that shows the defect in this engine; until then it was read from the code.
+- **The bundle.** Deployed with `npm run release:rust` from the Java repository's fix branch: the help page
+  `help deploy.md` names the new key, so the application chunk and the entry page's one line changed. The copy
+  is byte for byte that branch's, source maps apart. It was built with Vite 8.3.5, the version of the committed
+  bundle, after a control build of the page as committed reproduced the committed chunk; the Java lock file
+  names 8.4.4 since a dependency update that rebuilt no bundle, and the rebuild from it is a thread there.
+- **Also touched.** The configuration reference: `graph.hot.throttle` with the rename, and a section *Naming a
+  key: a value or other keys, never both* above the YAML section. The Playground example's `application.yml`,
+  two comment lines. CHANGELOG Unreleased, `Fixed` item 1, with an upgrade note - ACTION, an installation that
+  sets the old name renames it.
+- **The other keys.** Scanned for a second pair, as the Java engine's were. Of the 193 dotted names that the
+  main sources define or look up, the only configuration key under a key that holds a value is the retired
+  name; the other names with a longer name under them are routes (`kafka.health` beside `kafka.health.timeout`)
+  or a group (`schema.registry`). Of 248 shipped configuration files, each read as a hierarchy of its own with
+  its commented-out keys, none holds a pair; the example's file as it was holds this one, the scan's control.
+- **Not in this increment.** No engine was started with the keys in its own `application.yml`; the tests load
+  a file through `ConfigReader`, and the runtime argument is a lookup function in the test. The client
+  templates of the Kafka crates pass a client's own names through the same reader; whether a pair of them
+  loses its shorter key here was not looked at.
+
+Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and
+`cargo test --workspace --locked --offline` (171 suites, 884 tests passed, none failed, 11 ignored), on the
+local toolchain, 1.98.1; the two documentation checks; `mkdocs build --strict`. `cargo audit` was not run: the
+tool is not on this machine, and `Cargo.lock` is unchanged.

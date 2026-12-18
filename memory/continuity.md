@@ -465,7 +465,10 @@ layers shipped; the two above have held through every re-verify.)*
   **Increment 244 (2026-12-11; #459, merge `cf0f70a2`, MERGED the same day; the twin of mercury-composable #735, squash `0af19129e`):** the bundle is `index-Do5xIvL9`, deployed from the Java repository's `main`. Its Schema panel saves a
   draft's OpenAPI document under a name by the rule for a graph id, and this engine's route writes the same name into `Content-Disposition` (`file_name_of` in `rest.rs`): a draft's name is free text that a
   member of a session typed, and it reached the file name as typed. A deploy that carries a fix with an engine half goes with that half in one pull request here.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-11 | uses: 35 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  **Increment 246 (2026-12-18; the twin of mercury-composable #743, squash `8f600152b`):** the bundle is `index-BShdjTnS`, deployed from the Java fix branch before its merge and compared with the Java
+  `main` after it: identical. Its help page `help deploy.md` names `graph.hot.throttle` ([[conv-config-key-value-or-parent-rust]]). It was built with Vite 8.3.5, the committed bundle's version, while the
+  Java lock file names 8.4.4 since a dependency update that rebuilt no bundle; the rebuild from the lock is the Java thread `bundle-rebuild-vite-8-4-4`, and its result is deployed here when it is done.
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 36 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -476,7 +479,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-11 | uses: 12 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-18 | uses: 13 | tier: active | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -494,7 +497,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-11 | uses: 18 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 19 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -541,6 +544,25 @@ layers shipped; the two above have held through every re-verify.)*
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
   <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-11 | uses: 7 | tier: active | origin: 2026-12-02-223744 -->
+
+- **A configuration key holds a value or other keys, never both, and a key the engine reads is tested from a
+  configuration file (the maintainer, 2026-12-17, in the Java repository: "parameter name in configuration
+  management is hierarchical", then "the parameter name fix also applies to the Rust twin"; Increment 246, the
+  twin of mercury-composable #743).** `ConfigReader` sets the dotted names of a `.properties` file and the keys
+  of a YAML file into one nested map, so a key set under a key that holds a value replaces the value with a
+  map. The released `graph.hot.deploy.throttle` lay under the `graph.hot.deploy` switch: in a file beside it
+  the switch read as off and no line said why, in 4.12.31 to 4.12.33. Every test had configured hot deployment
+  through `configure_with`, none through a file. The key is `graph.hot.throttle`; a switch that reads as a map
+  is an ERROR at startup that names the keys under it; the old name is still read as a runtime argument.
+  **How to apply:** before a new key is written into a guide or code, check it against the existing keys both
+  ways - does it lie under a key that holds a value, does it hold a value and have keys under it; a switch and
+  its options are siblings; a key the engine reads gets one test that sets it in a properties file or a YAML
+  file through `ConfigReader::load`; a `-Dkey=value` runtime argument is looked up by its whole name before
+  the files and does not show the conflict; a route may share a prefix with a key (`kafka.health`,
+  `kafka.health.timeout`), since a route is no configuration key. The configuration reference states the rule
+  (*Naming a key*). The Java fact is `conv-config-key-value-or-parent`; the design it came out of is the Java
+  register's RFC-0021, whose build has a twin here in the same sprint.
+  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-005326 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

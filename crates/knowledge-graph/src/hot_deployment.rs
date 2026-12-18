@@ -51,7 +51,11 @@ use crate::{graph_set_loader, model_gate};
 pub const DEPLOY_KEY: &str = "graph.hot.deploy";
 pub const UNDEPLOY_KEY: &str = "graph.hot.undeploy";
 pub const LOCATION_KEY: &str = "location.graph.deploy";
-pub const THROTTLE_KEY: &str = "graph.hot.deploy.throttle";
+pub const THROTTLE_KEY: &str = "graph.hot.throttle";
+/// The throttle's name through 4.12.33. It lay under the deploy switch, and in a configuration file
+/// it replaced the switch's value: names are hierarchical, so a key holds a value or other keys,
+/// never both.
+pub const RETIRED_THROTTLE_KEY: &str = "graph.hot.deploy.throttle";
 pub const DEFAULT_LOCATION: &str = "file:/tmp/deploy";
 pub const RECORD_EXTENSION: &str = ".deployed.yaml";
 const JSON_EXT: &str = ".json";
@@ -186,22 +190,92 @@ fn refused(status: i32, message: impl Into<String>) -> AppError {
 /// run, with an error.
 pub fn configure() {
     let config = AppConfigReader::get_instance();
-    let deploy = config
-        .get_property_or(DEPLOY_KEY, "false")
-        .trim()
-        .eq_ignore_ascii_case("true");
-    let undeploy = config
-        .get_property_or(UNDEPLOY_KEY, "false")
-        .trim()
-        .eq_ignore_ascii_case("true");
-    let location = config.get_property_or(LOCATION_KEY, DEFAULT_LOCATION);
-    let throttle = config
-        .get_property_or(THROTTLE_KEY, "0")
-        .trim()
-        .parse::<i64>()
-        .unwrap_or(0)
-        .max(0);
-    configure_with(deploy, undeploy, location.trim(), throttle);
+    let stated = Stated::read(&|key| config.get(key));
+    configure_with(
+        stated.deploy,
+        stated.undeploy,
+        &stated.location,
+        stated.throttle_ms,
+    );
+}
+
+/// What a configuration states for hot deployment: the two switches, the folder and the throttle.
+/// Read through a lookup, so a test can state the keys in a configuration file of its own.
+#[derive(Debug, PartialEq, Eq)]
+struct Stated {
+    deploy: bool,
+    undeploy: bool,
+    location: String,
+    throttle_ms: i64,
+}
+
+impl Stated {
+    fn read(get: &dyn Fn(&str) -> Option<ConfigValue>) -> Self {
+        let location = get(LOCATION_KEY)
+            .map(|value| value.to_display_string())
+            .unwrap_or_else(|| DEFAULT_LOCATION.to_string());
+        Stated {
+            deploy: switch_on(get, DEPLOY_KEY),
+            undeploy: switch_on(get, UNDEPLOY_KEY),
+            location: location.trim().to_string(),
+            throttle_ms: throttle_of(get),
+        }
+    }
+}
+
+fn switch_on(get: &dyn Fn(&str) -> Option<ConfigValue>, key: &str) -> bool {
+    let value = get(key);
+    if let Some(hidden) = hidden_switch(value.as_ref(), key) {
+        log::error!("{hidden}");
+        return false;
+    }
+    value.is_some_and(|value| {
+        value
+            .to_display_string()
+            .trim()
+            .eq_ignore_ascii_case("true")
+    })
+}
+
+/// Configuration names are hierarchical: a key holds a value or other keys, never both. A key that
+/// a configuration file sets under a switch replaces the switch's value with a map, and the switch
+/// reads as off. Returns what hides the switch's value, for the log, or `None` when nothing does.
+fn hidden_switch(value: Option<&ConfigValue>, key: &str) -> Option<String> {
+    let Some(ConfigValue::Map(under)) = value else {
+        return None;
+    };
+    let names: Vec<String> = under.keys().map(|name| format!("{key}.{name}")).collect();
+    let renamed = if names.iter().any(|name| name == RETIRED_THROTTLE_KEY) {
+        format!(" - {RETIRED_THROTTLE_KEY} is renamed {THROTTLE_KEY}")
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "{key} is OFF for this run - its value is hidden by {}: a configuration key holds a value \
+         or other keys, never both{renamed}",
+        names.join(", ")
+    ))
+}
+
+fn throttle_of(get: &dyn Fn(&str) -> Option<ConfigValue>) -> i64 {
+    let value = get(THROTTLE_KEY).or_else(|| {
+        // the retired name is read where it can still be given: as a runtime argument
+        let retired = get(RETIRED_THROTTLE_KEY);
+        if retired.is_some() {
+            log::warn!(
+                "{RETIRED_THROTTLE_KEY} is renamed {THROTTLE_KEY} - please use the new name"
+            );
+        }
+        retired
+    });
+    value.map_or(0, |value| {
+        value
+            .to_display_string()
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(0)
+            .max(0)
+    })
 }
 
 /// Configure explicitly (the test seam of [`configure`]); a new configuration forgets every set
@@ -1015,4 +1089,165 @@ fn count(n: usize) -> String {
 
 fn graph_count(n: usize) -> String {
     format!("{n} graph{}", if n == 1 { "" } else { "s" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NEVER_BOTH: &str = "a configuration key holds a value or other keys, never both";
+
+    /// A configuration file of the test's own, read as the engine reads one. Configuration names are
+    /// hierarchical, so a key that a file sets under a switch replaces the switch's value with a map.
+    /// Through 4.12.33 the throttle lay under the deploy switch; the integration tests configure hot
+    /// deployment through [`configure_with`], which reads no key at all.
+    fn file_with(name: &str, extension: &str, text: &str) -> ConfigReader {
+        // under the process's own temporary folder, which is removed when the process exits
+        let file = test_support::temp_path(&format!("hot-deploy-config-{name}.{extension}"));
+        std::fs::write(&file, text).expect("the test's configuration file is written");
+        let reader = ConfigReader::load(&format!("file:{}", file.display()))
+            .expect("the test's configuration file is read");
+        let _ = std::fs::remove_file(&file);
+        reader
+    }
+
+    fn stated(config: &ConfigReader) -> Stated {
+        Stated::read(&|key| config.get(key))
+    }
+
+    fn hidden(config: &ConfigReader, key: &str) -> Option<String> {
+        hidden_switch(config.get(key).as_ref(), key)
+    }
+
+    #[test]
+    fn the_throttle_set_beside_the_switch_leaves_hot_deploy_on() {
+        // the file names the throttle by the engine's own constant, so this fails for any name
+        // under the switch
+        let config = file_with(
+            "beside",
+            "properties",
+            &format!(
+                "{DEPLOY_KEY}=true\n{UNDEPLOY_KEY}=true\n{THROTTLE_KEY}=500\n\
+                 {LOCATION_KEY}=file:/tmp/hot-deploy-config-test\n"
+            ),
+        );
+        assert_eq!(hidden(&config, DEPLOY_KEY), None);
+        assert_eq!(
+            stated(&config),
+            Stated {
+                deploy: true,
+                undeploy: true,
+                location: "file:/tmp/hot-deploy-config-test".to_string(),
+                throttle_ms: 500,
+            }
+        );
+    }
+
+    #[test]
+    fn the_same_keys_in_a_yaml_file() {
+        let config = file_with(
+            "yaml",
+            "yml",
+            &format!("{DEPLOY_KEY}: true\n{UNDEPLOY_KEY}: false\n{THROTTLE_KEY}: 500\n"),
+        );
+        assert_eq!(hidden(&config, DEPLOY_KEY), None);
+        assert_eq!(
+            stated(&config),
+            Stated {
+                deploy: true,
+                undeploy: false,
+                location: DEFAULT_LOCATION.to_string(),
+                throttle_ms: 500,
+            }
+        );
+    }
+
+    #[test]
+    fn a_switch_alone_is_read_as_it_is_set() {
+        let config = file_with("alone", "properties", &format!("{DEPLOY_KEY}=true\n"));
+        assert_eq!(hidden(&config, DEPLOY_KEY), None);
+        assert_eq!(hidden(&config, UNDEPLOY_KEY), None);
+        let read = stated(&config);
+        assert!(read.deploy);
+        assert!(!read.undeploy);
+        assert_eq!(read.throttle_ms, 0);
+    }
+
+    #[test]
+    fn the_retired_throttle_name_in_a_file_hides_the_switch_and_is_reported() {
+        let reported = format!(
+            "{DEPLOY_KEY} is OFF for this run - its value is hidden by {RETIRED_THROTTLE_KEY}: \
+             {NEVER_BOTH} - {RETIRED_THROTTLE_KEY} is renamed {THROTTLE_KEY}"
+        );
+        for (extension, text) in [
+            (
+                "properties",
+                format!("{DEPLOY_KEY}=true\n{UNDEPLOY_KEY}=true\n{RETIRED_THROTTLE_KEY}=500\n"),
+            ),
+            (
+                "yml",
+                format!("{DEPLOY_KEY}: true\n{UNDEPLOY_KEY}: true\n{RETIRED_THROTTLE_KEY}: 500\n"),
+            ),
+        ] {
+            let config = file_with("retired", extension, &text);
+            // the line names the switch, the key that hides it, and the name to use
+            assert_eq!(hidden(&config, DEPLOY_KEY), Some(reported.clone()));
+            // the switch beside it is not hidden, and stays as it is set
+            assert_eq!(hidden(&config, UNDEPLOY_KEY), None);
+            let read = stated(&config);
+            assert!(!read.deploy, "{extension}");
+            assert!(read.undeploy, "{extension}");
+        }
+    }
+
+    #[test]
+    fn any_key_under_a_switch_is_reported_by_name() {
+        let config = file_with(
+            "any",
+            "properties",
+            &format!("{UNDEPLOY_KEY}=true\n{UNDEPLOY_KEY}.confirm=yes\n{UNDEPLOY_KEY}.audit=on\n"),
+        );
+        assert_eq!(
+            hidden(&config, UNDEPLOY_KEY),
+            Some(format!(
+                "{UNDEPLOY_KEY} is OFF for this run - its value is hidden by {UNDEPLOY_KEY}.audit, \
+                 {UNDEPLOY_KEY}.confirm: {NEVER_BOTH}"
+            ))
+        );
+        let read = stated(&config);
+        assert!(!read.deploy);
+        assert!(!read.undeploy);
+    }
+
+    #[test]
+    fn the_retired_throttle_name_is_still_read_as_a_runtime_argument() {
+        // a runtime argument is read by its whole name before the files, so it never hid the switch
+        let config = file_with("argument", "properties", &format!("{DEPLOY_KEY}=true\n"));
+        let read = Stated::read(&|key| {
+            if key == RETIRED_THROTTLE_KEY {
+                Some(ConfigValue::Text("250".to_string()))
+            } else {
+                config.get(key)
+            }
+        });
+        assert!(read.deploy);
+        assert_eq!(read.throttle_ms, 250);
+    }
+
+    #[test]
+    fn the_new_name_wins_over_the_retired_one() {
+        let config = file_with(
+            "wins",
+            "properties",
+            &format!("{DEPLOY_KEY}=true\n{THROTTLE_KEY}=100\n"),
+        );
+        let read = Stated::read(&|key| {
+            if key == RETIRED_THROTTLE_KEY {
+                Some(ConfigValue::Text("250".to_string()))
+            } else {
+                config.get(key)
+            }
+        });
+        assert_eq!(read.throttle_ms, 100);
+    }
 }

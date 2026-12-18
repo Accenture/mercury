@@ -15,6 +15,27 @@ the design rationale in [`draft-design-specs/`](draft-design-specs/).
 
 Each change merged to `main` after v4.12.33 is listed here; it moves under its release heading when the version is cut.
 
+### Fixed
+
+1. **A key set under `graph.hot.deploy` in a configuration file turned hot deploy off - the throttle is renamed
+   `graph.hot.throttle`.** Configuration names are hierarchical: the reader builds one tree from every file, so a
+   key holds a value or other keys, never both. The throttle of the hot folder was named
+   `graph.hot.deploy.throttle`, under the deploy switch. Set in `application.properties` or `application.yml`
+   beside `graph.hot.deploy: true`, it replaced the switch's value with a group: the switch read as off, the
+   deploy entry was not served, and no line said why. The Playground example's `application.yml` carried the key
+   under the switch, commented out, and the configuration reference recommended it for a network volume. In
+   4.12.31 to 4.12.33. The key is now `graph.hot.throttle`, beside the switch. A key set under
+   `graph.hot.deploy` or `graph.hot.undeploy` is reported at startup with an ERROR that names the switch and the
+   key, and the old name is still read where it never had the effect, as a `-D` runtime argument, with a WARN.
+   No test had set the key from a file; seven tests of `hot_deployment.rs` do, in a properties file and in a
+   YAML file, and with the old name back under the switch three of them fail. The configuration reference
+   states the rule for every key (*Naming a key*), and the Playground's help page names the new key. The twin
+   of mercury-composable #743, with the same key, the same lines in the log and the same bundle.
+   **Upgrade note - ACTION:** an installation that sets `graph.hot.deploy.throttle` renames it
+   `graph.hot.throttle`. In a configuration file the old name turns hot deploy off, as before, and now with an
+   ERROR in the log; as a runtime argument it keeps working, with a WARN. An installation that never set the
+   throttle changes nothing.
+
 ### Security
 
 1. **A draft's OpenAPI document is saved under a file name that follows the rule for a graph id (Increment 244;
