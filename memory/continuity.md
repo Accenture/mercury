@@ -291,7 +291,7 @@ layers shipped; the two above have held through every re-verify.)*
   suite that takes `MERCURY_TEST_REDIS` detects the topology of the server it names. The Java fact is
   `redis-clients-regular-and-cluster`, and the rollout's thread, `redis-clients-both-topologies`, is in the
   Java repository's memory. Relates [[blocking-trait-over-async-client-rust]].
-  <!-- id: redis-clients-regular-and-cluster-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-201353 -->
+  <!-- id: redis-clients-regular-and-cluster-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-201353 -->
 
 ## Conventions
 
@@ -520,8 +520,11 @@ layers shipped; the two above have held through every re-verify.)*
   subscribe again after a drop, so a subscriber reconnects itself. The test double runs no Lua: a suite
   registers a twin of its scripts (`start_resp_double_with_scripts`), pins each script's digest so that the
   twin and the text cannot part unseen, and runs the same steps against a server named by
-  `MERCURY_TEST_REDIS=host:port`, where the scripts themselves run. Relates [[hot-deploy-store-twin]].
-  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-165009 -->
+  `MERCURY_TEST_REDIS=host:port`, where the scripts themselves run. What the task and the worker write and a
+  third party reads - the subscriber's `Status` - is one value under one lock, read once, and it counts the
+  subscriptions so that a step that ends late changes nothing (Increment 253): held in three places, a read
+  between two writes found an unhealthy instance with no reason. Relates [[hot-deploy-store-twin]].
+  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: active | origin: 2026-12-18-165009 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

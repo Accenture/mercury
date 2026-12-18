@@ -44,6 +44,7 @@ use crate::store::RedisDeploymentStore;
 const FIRST_DELAY: Duration = Duration::from_millis(1000);
 const LONGEST_DELAY: Duration = Duration::from_millis(30000);
 const NOT_STARTED: &str = "the subscription is not started";
+const CLOSED: &str = "the subscription is closed";
 
 /// What the subscriber drives: the engine, or a test's recorder.
 pub(crate) trait Target: Send + Sync + 'static {
@@ -57,17 +58,38 @@ pub(crate) trait Target: Send + Sync + 'static {
 }
 
 enum Work {
-    Reconcile,
+    /// The reconcile that follows the subscription of this count.
+    Reconcile(u64),
     Event(Vec<u8>),
+}
+
+/// What the instance knows of its subscription, held as one value: a reader sees the parts
+/// together, so an instance that is not subscribed or not reconciled always has its reason.
+#[derive(Clone)]
+struct Status {
+    /// The count of the subscriptions so far: a reconcile that was started for an earlier one
+    /// changes nothing when it ends.
+    subscription: u64,
+    /// True while the channel is subscribed on a live connection.
+    subscribed: bool,
+    /// True once the reconcile that follows this subscription has finished.
+    reconciled: bool,
+    /// Why the instance is not subscribed or not reconciled; `None` exactly when it is both.
+    problem: Option<String>,
+}
+
+impl Status {
+    /// True while the given subscription is the one that is established.
+    fn is_live(&self, given: u64) -> bool {
+        self.subscribed && self.subscription == given
+    }
 }
 
 struct State {
     store: Arc<RedisDeploymentStore>,
     target: Arc<dyn Target>,
     closed: AtomicBool,
-    subscribed: AtomicBool,
-    reconciled: AtomicBool,
-    problem: Mutex<Option<String>>,
+    status: Mutex<Status>,
 }
 
 /// The subscription of one instance. It lives as long as the application and is closed at its
@@ -85,9 +107,12 @@ impl DeploymentSubscriber {
                 store,
                 target,
                 closed: AtomicBool::new(false),
-                subscribed: AtomicBool::new(false),
-                reconciled: AtomicBool::new(false),
-                problem: Mutex::new(Some(NOT_STARTED.to_string())),
+                status: Mutex::new(Status {
+                    subscription: 0,
+                    subscribed: false,
+                    reconciled: false,
+                    problem: Some(NOT_STARTED.to_string()),
+                }),
             }),
             work: Mutex::new(None),
             following: Mutex::new(None),
@@ -114,23 +139,26 @@ impl DeploymentSubscriber {
     }
 
     /// True while the channel is subscribed on a live connection.
+    #[cfg(test)]
     pub(crate) fn is_subscribed(&self) -> bool {
-        self.state.subscribed.load(Ordering::SeqCst)
+        self.state.status().subscribed
     }
 
     /// True once the reconcile that follows the latest subscription has finished.
+    #[cfg(test)]
     pub(crate) fn is_reconciled(&self) -> bool {
-        self.state.reconciled.load(Ordering::SeqCst)
+        self.state.status().reconciled
     }
 
-    /// Why the instance is not subscribed or not reconciled; `None` when it is both.
+    /// Why the instance is not subscribed or not reconciled; `None` when it is both. The one
+    /// read that says whether the instance is healthy: the answer and its reason are one value.
     pub(crate) fn problem(&self) -> Option<String> {
-        self.state.problem.lock().expect("problem").clone()
+        self.state.status().problem
     }
 
     pub(crate) fn close(&self) {
         if !self.state.closed.swap(true, Ordering::SeqCst) {
-            self.state.subscribed.store(false, Ordering::SeqCst);
+            self.state.lost(CLOSED);
             if let Some(following) = self.following.lock().expect("following").take() {
                 following.abort();
             }
@@ -151,17 +179,42 @@ impl State {
         self.closed.load(Ordering::SeqCst)
     }
 
-    fn say(&self, problem: Option<String>) {
-        *self.problem.lock().expect("problem") = problem;
+    /// What the instance knows now, as one value.
+    fn status(&self) -> Status {
+        self.status.lock().expect("status").clone()
     }
 
     fn lost(&self, how: &str) {
-        self.subscribed.store(false, Ordering::SeqCst);
-        self.reconciled.store(false, Ordering::SeqCst);
-        self.say(Some(format!(
-            "not subscribed to {} - {how}",
+        let problem = format!("not subscribed to {} - {how}", self.store.describe());
+        let mut status = self.status.lock().expect("status");
+        status.subscribed = false;
+        status.reconciled = false;
+        status.problem = Some(problem);
+    }
+
+    /// A subscription is established: its count, for the reconcile that follows it.
+    fn established(&self) -> u64 {
+        let problem = format!(
+            "subscribed to {}, and the reconcile that follows is not finished",
             self.store.describe()
-        )));
+        );
+        let mut status = self.status.lock().expect("status");
+        status.subscription += 1;
+        status.subscribed = true;
+        status.reconciled = false;
+        status.problem = Some(problem);
+        status.subscription
+    }
+
+    /// What a reconcile found, kept only while the subscription that it follows is the live one:
+    /// a reconcile that ends after its subscription was lost, or after a later one was
+    /// established, changes nothing.
+    fn found(&self, subscription: u64, reconciled: bool, problem: Option<String>) {
+        let mut status = self.status.lock().expect("status");
+        if status.is_live(subscription) {
+            status.reconciled = reconciled;
+            status.problem = problem;
+        }
     }
 
     /// The worker: a reconcile and each event, in the order they arrived.
@@ -171,26 +224,27 @@ impl State {
                 return;
             }
             match work {
-                Work::Reconcile => self.reconcile(),
+                Work::Reconcile(subscription) => self.reconcile(subscription),
                 Work::Event(message) => self.handle(&message),
             }
         }
     }
 
-    fn reconcile(&self) {
+    fn reconcile(&self, subscription: u64) {
         let mut delay = FIRST_DELAY;
-        while !self.closed() && self.subscribed.load(Ordering::SeqCst) {
+        while !self.closed() && self.status().is_live(subscription) {
             match self.target.reconcile() {
                 Ok(()) => {
-                    self.reconciled.store(true, Ordering::SeqCst);
-                    self.say(None);
+                    self.found(subscription, true, None);
                     return;
                 }
                 Err(e) => {
                     let store = self.store.describe();
-                    self.say(Some(format!(
-                        "subscribed to {store} and not reconciled - {e}"
-                    )));
+                    self.found(
+                        subscription,
+                        false,
+                        Some(format!("subscribed to {store} and not reconciled - {e}")),
+                    );
                     log::warn!(
                         "Deployment store {store} is subscribed and cannot be read - {e}; trying again"
                     );
@@ -244,7 +298,7 @@ async fn follow(state: Arc<State>, work: Sender<Work>) {
         let mut pubsub = match subscribe(&state).await {
             Ok(pubsub) => pubsub,
             Err(reason) => {
-                state.say(Some(format!("not subscribed to {store} - {reason}")));
+                state.lost(&reason);
                 if !reported {
                     reported = true;
                     log::warn!(
@@ -259,13 +313,9 @@ async fn follow(state: Arc<State>, work: Sender<Work>) {
         };
         delay = FIRST_DELAY;
         reported = false;
-        state.subscribed.store(true, Ordering::SeqCst);
-        state.reconciled.store(false, Ordering::SeqCst);
-        state.say(Some(format!(
-            "subscribed to {store}, and the reconcile that follows is not finished"
-        )));
+        let subscription = state.established();
         log::info!("Subscribed to {} - reconciling", state.store.channel());
-        if work.send(Work::Reconcile).is_err() {
+        if work.send(Work::Reconcile(subscription)).is_err() {
             return;
         }
         {
@@ -359,6 +409,25 @@ mod tests {
                 .lock()
                 .expect("events")
                 .push(format!("{op}|{set}|{origin}"));
+        }
+    }
+
+    /// A target whose every reconcile waits until the test lets it end.
+    struct Held {
+        entered: AtomicUsize,
+        end: Mutex<Receiver<()>>,
+    }
+
+    impl Target for Held {
+        fn reconcile(&self) -> Result<(), Unavailable> {
+            self.entered.fetch_add(1, Ordering::SeqCst);
+            // a test that is over has dropped its sender, which ends the wait too
+            let _ = self.end.lock().expect("end").recv();
+            Ok(())
+        }
+
+        fn event(&self, _op: &str, _set: &str, _origin: &str) {
+            // the test that holds a reconcile publishes no event
         }
     }
 
@@ -461,6 +530,75 @@ mod tests {
 
         subscriber.close();
         assert!(!subscriber.is_subscribed());
+        store.close();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_reconcile_that_ends_after_its_subscription_was_lost_changes_nothing() {
+        let (redis_port, _store, _journal) = start_resp_double("7.4.0").await;
+        let proxy = BounceProxy::start(redis_port).await;
+        let port = proxy.port();
+        let store = Arc::new(RedisDeploymentStore::new(
+            move || settings(port),
+            "unit-held",
+            "here",
+        ));
+        let (end, ended) = std::sync::mpsc::channel();
+        let held = Arc::new(Held {
+            entered: AtomicUsize::new(0),
+            end: Mutex::new(ended),
+        });
+        let subscriber = DeploymentSubscriber::new(store.clone(), held.clone());
+        let entered = |count: usize| {
+            let held = held.clone();
+            move || held.entered.load(Ordering::SeqCst) == count
+        };
+
+        subscriber.start();
+        assert!(until(entered(1)).await, "the first reconcile");
+        // the connection drops while that reconcile runs: not subscribed, and it says why
+        proxy.outage().await;
+        assert!(until(|| !subscriber.is_subscribed()).await);
+        let problem = subscriber.problem().unwrap_or_default();
+        assert!(
+            problem.starts_with("not subscribed to redis graphset:{unit-held} - "),
+            "{problem}"
+        );
+        // it returns, so a second reconcile waits behind the first, which now ends
+        proxy.restore();
+        assert!(until(|| subscriber.is_subscribed()).await);
+        end.send(()).expect("the first reconcile ends");
+        assert!(until(entered(2)).await, "the second reconcile");
+        // the first reconcile followed a subscription that is gone, so it changed nothing: the
+        // instance is not reconciled until the reconcile of the live subscription has finished,
+        // and it still says why
+        assert!(!subscriber.is_reconciled());
+        assert_eq!(
+            Some(
+                "subscribed to redis graphset:{unit-held}, and the reconcile that follows is not \
+                 finished"
+                    .to_string()
+            ),
+            subscriber.problem()
+        );
+        end.send(()).expect("the second reconcile ends");
+        assert!(
+            until(|| subscriber.is_reconciled()).await,
+            "{:?}",
+            subscriber.problem()
+        );
+        assert_eq!(None, subscriber.problem());
+
+        // a subscriber that is closed is not subscribed, and says so
+        subscriber.close();
+        assert!(!subscriber.is_subscribed());
+        assert_eq!(
+            Some(
+                "not subscribed to redis graphset:{unit-held} - the subscription is closed"
+                    .to_string()
+            ),
+            subscriber.problem()
+        );
         store.close();
     }
 

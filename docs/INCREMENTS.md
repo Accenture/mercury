@@ -7505,3 +7505,42 @@ every record suspended before the failover resumed after it; the queue push of s
 suites on the pair's primary, and five times on a cluster node. What a read-only replica answers to a plain write,
 a script, a queued write and an `EXEC` was asked of a Redis 7.4.12, and for a script of a Redis 6.2.11 too. The
 probes are scratch tests, copied into a crate for one run and removed; none is in the tree.
+
+## Increment 253 — the deployment store's health answer always carries its reason (2026-12-18)
+
+The twin of mercury-composable #760, on the maintainer's word ("Fix it") for a finding of Increment 252: the
+health function of the deployment store could answer its first 503 after a cut without the reason.
+
+- **The cause.** The subscriber held what it knows in three places - two flags and the problem's text - and
+  the health function read them one after the other. `lost()` cleared the flags before it wrote the problem,
+  so a read between found an instance that is not subscribed and no reason, and the function answered its
+  fallback, `the reconcile is not finished`.
+- **One value.** `Status` holds the count of the subscriptions, the two flags and the problem under one lock:
+  `lost`, `established` and `found` each change it in one step, and the problem is there exactly while the
+  instance is not subscribed or not reconciled. The health function reads `problem()` once and has no
+  fallback text. `is_subscribed` and `is_reconciled` are left to the tests.
+- **A reconcile that ends late changes nothing.** The worker's `Work::Reconcile` carries the count of the
+  subscription it follows, and `found` keeps a result only while that subscription is the live one. Before, a
+  reconcile that ended after its subscription was lost marked the instance reconciled and cleared the
+  problem: with a later subscription established, before that one's reconcile had finished; with none yet,
+  the instance answered the fallback text until it was subscribed again (the second by reading).
+- **A subscriber that is closed** says `not subscribed to ... - the subscription is closed`.
+- **The test.** `a_reconcile_that_ends_after_its_subscription_was_lost_changes_nothing` holds each reconcile:
+  the first is entered, the relay takes Redis away and brings it back, the first ends, and when the second is
+  entered the instance is not reconciled and says that the reconcile that follows is not finished.
+- **Also touched.** CHANGELOG Unreleased: `Added` item 2, the health function's entry and the count of the
+  tests, since the store is unreleased.
+- **Not in this increment.** The Java engine's half is mercury-composable #760. No guide changes: the actuator
+  guide's table of the function's answers stands.
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`; `cargo
+test --workspace --locked --offline` (178 suites, 914 tests passed, none failed, 11 ignored: the 913 of Increment
+252 and the new one); `cargo audit` (317 locked crates, no advisory); `scripts/check-doc-claims.py` (94 claims
+pinned on both sides); `scripts/check-llms-links.py` (40 references); `scripts/check-test-reports.py` (13 reports);
+`mkdocs build --strict`; the contract provider's tests. The controls, each on the code as it was: the new test
+fails, the instance being reconciled while the reconcile of the live subscription is held; and a scratch test,
+copied in for one run and removed, read the three places from four threads as the health function did while the
+relay dropped the connection 200 times - 1,405 of 1,378,275 reads that found the instance unhealthy found no
+reason. The same hammer on the Java engine, through its health function: 3,214 of 1.18 million 503 answers without
+a reason before, none of 1.23 million after. Not run: the suites against a server in a container; the change
+touches no Redis call.
