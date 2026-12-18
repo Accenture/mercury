@@ -28,8 +28,8 @@
     guide, the configuration reference, the first-graph guide, the crate's README, the root README and the
     getting-started guide say that the folder is for local development and tests and the deployment store for
     production; the starter scripts' README is the Java repository's file, taken from the commit of
-    mercury-composable #755 while that was open. Raised as one pull request.
-  - **Left:** the merge of that pull request and of mercury-composable #755, then one comparison of the
+    mercury-composable #755 while that was open. Raised as #467, open.
+  - **Left:** the merge of #467 and of mercury-composable #755, then one comparison of the
     scripts' README with the Java `main`; after it this thread closes. For a ruling in the Java repository: a
     record removed in the store by hand. Not run on this engine: a Redis Cluster, a credential or TLS,
     replicas and a failover.
