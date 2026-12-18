@@ -1001,6 +1001,60 @@ on its classpath), or with any other value, the engine turns hot deployment off 
 which, and a deploy, an undeploy and the list answer 503 with the same reason. The value is read without regard to
 case.
 
+**With `redis`** (the `mercury-minigraph-deploy-redis` crate, which builds on `mercury-redis-connection`):
+
+- The store is two Redis hashes that never expire and a third for ownership, in one hash slot of a Redis Cluster:
+  `graphset:{<namespace>}:records` (set name to the set's record), `graphset:{<namespace>}:packs` (set name to the
+  package's bytes) and `graphset:{<namespace>}:owners` (graph id to the set that owns it). A deployment or an
+  undeployment is one script: it writes or removes the package and the record and publishes the event, so no
+  change is left unannounced.
+- Every change is published on the channel `graphset:{<namespace>}:events` with its operation - `add`, `update`,
+  `delete` or `sync` - and each instance confirms the operation against the store before it acts. An instance
+  subscribes until it is subscribed, and reconciles whenever its subscription is established: it loads what it
+  lacks or runs at another version, and it never removes. `delete` and `sync` are the two removals.
+- A request for a graph reads nothing from the store. Until an instance has read the store for the first time,
+  an unknown graph id answers 503 and not 404; a bundled graph is served throughout.
+- When Redis cannot be reached, a deploy, an undeploy, the list and a sync answer 503 with the reason, and the
+  instance keeps serving what it has.
+- `POST /api/graph-set/sync` is the administrator's command: every instance loads as its own reconcile does and
+  removes every hot-deployed set the store holds no record of. Read `GET /api/graph-set/deployed` first, since
+  the list is what a sync enforces.
+- The crate registers the health function `graph.deployment.health`. Name it in
+  `optional.health.dependencies`, so that a Redis outage is reported and does not fail `/health`: it reports an
+  instance that is not subscribed, one that has not finished the reconcile after its subscription, and one that
+  differs from the store.
+- The keys, the channel, the events and the two scripts are the Java extension's, so the Java and the Rust
+  instances of one application can share a store.
+
+This Redis is the system of record for the deployments: it must persist, and it must not evict a key that has no
+expiry (an `allkeys-*` eviction policy does). The procedures, what happens when Redis is not there, and the design
+rules that are declared rather than enforced are in the
+[AI agent guide](knowledge-graph/ai-agent-guide.md#deployment-store); the health function's answers are in the
+[actuator guide](actuators-and-http-client.md#graph-deployment-health).
+
+#### `graph.hot.namespace`
+
+| Type | Default |
+|---|---|
+| string | the application's name (`application.name`) |
+
+The scope of the store's keys and channel, read with `graph.hot.store=redis`: the `<namespace>` of
+`graphset:{<namespace>}:records`. The instances of one application share one namespace, and two graph applications
+on one Redis do not deploy each other's sets. A name without a brace or a blank; with any other value no store is
+installed, with an ERROR. (*Rust port*: the Java default also reads `spring.application.name`, which this engine
+does not.)
+
+#### `graph.hot.redis.*`
+
+The connection of the deployment store, read with `graph.hot.store=redis`: `graph.hot.redis.host`,
+`graph.hot.redis.port`, `graph.hot.redis.username`, `graph.hot.redis.password`, `graph.hot.redis.ssl`,
+`graph.hot.redis.database`, `graph.hot.redis.timeout.ms`, `graph.hot.redis.cluster.detect`,
+`graph.hot.redis.cluster.mode` and `graph.hot.redis.cluster.nodes` - the same keys, types and defaults as
+[`soa.redis.*`](#soa-redis). Each key falls back to its un-prefixed `redis.*` form when it is absent, so an
+application that already configures Redis configures nothing more. The settings are read when a connection is
+opened, not when the application starts, so a credential that the application publishes after its start is used.
+Read by `extensions/minigraph-deploy-redis`.
+
 #### `graph.hot.throttle`
 
 | Type | Default |

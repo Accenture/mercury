@@ -144,6 +144,34 @@ Return a string or a map from the `health` branch when the dependency is fine; r
 `Err(AppError::new(status, message))` when it is not. The `href` in the `info` branch should
 tell the operator where the dependency lives (its URL or connection target).
 
+### A check that reports from state it already holds — `graph.deployment.health` {#graph-deployment-health}
+
+A health function is called on every `GET /health`, so one that tests its dependency with a blocking call waits out
+the dependency's timeout during an outage, and so does the probe that called it. A function can instead report from
+state the application already keeps. `graph.deployment.health` is written that way. The `mercury-minigraph-deploy-redis`
+crate registers it for an engine whose hot-deployed graph sets are held in Redis
+([the deployment store](knowledge-graph/ai-agent-guide.md#deployment-store)): the engine's subscription to the store
+is kept up by a thread of its own, and the check answers from the subscription's state and makes no call to Redis.
+
+```yaml
+optional.health.dependencies: 'graph.deployment.health'
+```
+
+It is healthy while the instance is subscribed and reconciled, and 503 with the reason once the subscription is cut:
+
+| State of the instance | Its entry in `/health` |
+|---|---|
+| Subscribed, and the reconcile that follows a subscription has finished | `200`, `{"status": "subscribed and reconciled", "store": "redis graphset:{<namespace>}"}` |
+| Not subscribed: Redis cannot be reached, or the connection dropped | `503`, `not subscribed to redis graphset:{<namespace>} - <reason>` |
+| Subscribed, the reconcile that follows not finished, or failed | `503`, `subscribed to redis graphset:{<namespace>}, and the reconcile that follows is not finished`, or `... and not reconciled - <reason>` |
+| Differs from the store: a set it refused, or one it runs that the store held no record of when it last read the store | `503`, `this instance differs from redis graphset:{<namespace>} - ...; read GET /api/graph-set/deployed, then POST /api/graph-set/sync` |
+
+Name it among the **optional** dependencies. An instance that has lost Redis still serves every graph it has, so the
+outage is to be reported and is not to fail `/health`: with the function in the mandatory list an orchestrator's probe
+would restart instances that are doing their work. The difference in the last row is as of the instance's last pass
+over the store - a reconcile at a subscription, or a sync - while `GET /api/graph-set/deployed` reads the store at
+the call.
+
 ## The async HTTP client (`async.http.request`)
 
 Outbound HTTP is a built-in composable function: build an `AsyncHttpRequest`, send it to the

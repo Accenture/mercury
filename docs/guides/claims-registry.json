@@ -843,6 +843,118 @@
       "quote": "A producer that stops again within a minute of having been put in place is not replaced until the minute has passed",
       "test": "crates/minimalist-kafka::producer_recovery::a_producer_that_stops_again_at_once_waits_for_the_interval",
       "since": "4.12.33+"
+    },
+    {
+      "id": "hot-deploy-one-switch",
+      "claim": "graph.hot.deploy is the one switch of hot deployment: on, a set is deployed, listed and removed through the engine; off, the hot folder is not read, a set the folder holds is not served, and a deploy, an undeploy and the list are each refused with 503 and the switch's name.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md",
+        "docs/guides/configuration-reference.md"
+      ],
+      "quote": "behind `graph.hot.deploy`, the one switch for the three",
+      "test": "crates/knowledge-graph::hot_deployment::one_switch_governs_deploy_undeploy_and_the_list",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "hot-deploy-off-for-run-503-with-reason",
+      "claim": "With the switch on and the hot folder refused, the engine turns hot deployment off for the run, and a deploy, an undeploy and the list are each refused with 503 and one message, which names the switch and the reason.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md",
+        "docs/guides/configuration-reference.md"
+      ],
+      "quote": "the three answer 503 with the reason",
+      "test": "crates/knowledge-graph::hot_deployment::the_configuration_names_why_hot_deployment_is_off",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-commit-before-served",
+      "claim": "With a deployment store a deployment is committed to the store - the package, the record and the announcement - while the set is not yet served, and is registered after it; the same bytes again write and announce nothing, and another version is announced as an update and names the record it replaced.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "A change is committed to the store before it is served",
+      "test": "crates/knowledge-graph::hot_deployment_store::a_deployment_is_committed_to_the_store_before_it_is_served",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-unreachable-leaves-nothing",
+      "claim": "A deployment while the deployment store cannot be reached is refused with 503 and leaves nothing: no graph registered, no file in the instance's folder, no record and no announcement. A set that is served keeps being served, and an undeploy, the list and a sync are refused with 503 too.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "a store that cannot be reached refuses the call and leaves nothing behind",
+      "test": "crates/knowledge-graph::hot_deployment_store::a_store_that_cannot_be_reached_refuses_and_leaves_nothing",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-reconcile-never-removes",
+      "claim": "An instance's own reconcile with the deployment store loads a set it lacks and replaces one it runs at another version, and removes nothing: a set it runs that the store holds no record of is kept, served and reported.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "an instance's own reconcile loads and never removes",
+      "test": "crates/knowledge-graph::hot_deployment_store::an_instances_own_reconcile_loads_and_never_removes",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-sync-equals-store",
+      "claim": "A sync is announced through the deployment store and makes the instance that takes it equal to the store: it loads the sets it lacks, replaces the ones it runs at another version, and removes every hot-deployed set the store holds no record of, its files included.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "a sync makes every instance equal to the store",
+      "test": "crates/knowledge-graph::hot_deployment_store::a_sync_makes_the_instance_equal_to_the_store",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-event-confirmed",
+      "claim": "An announcement is confirmed against the deployment store before anything moves: a delete is ignored while the store holds a record of the set, an add for a set the store does not hold and an operation nobody knows do nothing, an update loads the record the store holds, and an event that arrives while the store cannot be reached changes nothing and raises nothing.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "an instance confirms it against the store before anything moves",
+      "test": "crates/knowledge-graph::hot_deployment_store::an_announcement_is_confirmed_against_the_store",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-503-until-read",
+      "claim": "An instance that started while its deployment store could not be reached serves the graphs of its manifests and answers 503 for an unknown graph id until it has read the store; from then on an unknown id is 404, during a later outage too.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "until an instance has read the store, an unknown graph id answers 503 and not 404",
+      "test": "crates/knowledge-graph::hot_deployment_store::an_unknown_id_is_503_until_the_store_is_read_and_404_after",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-owner-on-every-instance",
+      "claim": "With the Redis deployment store one hot-deployed set owns a graph id on every instance: a set that holds an id another instance's set owns is refused with 409 and the owner named, also on an instance whose own registry has not heard of the owner, and nothing of it is written to the store.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "one hot-deployed set owns an id on every instance",
+      "test": "extensions/minigraph-deploy-redis::redis_hot_deployment::a_graph_id_another_set_owns_in_the_store_is_refused_by_the_store",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-store-owner-one-wording",
+      "claim": "With a deployment store an ownership refusal has one text wherever it is decided: an instance that runs the owner refuses from its own registry in the words of the store's refusal, naming the owner set and the store and not the instance's folder, and an instance that has not heard of the owner gets the same text from the store. A set that the instance's last reconcile found without a record in the store is named as deployed on this instance only, not as the store's.",
+      "pages": [
+        "docs/guides/knowledge-graph/ai-agent-guide.md"
+      ],
+      "quote": "The refusal reads the same wherever it is decided",
+      "test": "crates/knowledge-graph::hot_deployment_store::an_ownership_refusal_reads_the_same_wherever_it_is_decided",
+      "since": "4.12.34+"
+    },
+    {
+      "id": "deployment-health-follows-subscription",
+      "claim": "graph.deployment.health answers 200 with the store's name while the instance is subscribed and reconciled, 503 with the reason once its subscription is cut, and 200 again when it has joined again; its info answer names the service and the store.",
+      "pages": [
+        "docs/guides/actuators-and-http-client.md"
+      ],
+      "quote": "It is healthy while the instance is subscribed and reconciled, and 503 with the reason once the subscription is cut",
+      "test": "extensions/minigraph-deploy-redis::redis_hot_deployment::the_health_function_follows_the_subscription",
+      "since": "4.12.34+"
     }
   ]
 }

@@ -381,7 +381,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-18 | uses: 14 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-18 | uses: 15 | tier: active | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -399,7 +399,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 20 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 21 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A YAML file is YAML 1.2.2: the family adheres to it, and this engine takes no form of YAML 1.1 (the maintainer,
   2026-11-29; #432, #433, mercury-composable #690).** The rulings, in order: this engine follows the Java engine
@@ -419,7 +419,7 @@ layers shipped; the two above have held through every re-verify.)*
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
-  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
+  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. Increment 249 added `mercury-minigraph-deploy-redis`: 30 and fifteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
   carry no version, so the gate passes each published crate with `-p` - the members whose `publish` is not
   `false`, read from `cargo metadata --no-deps` - to `cargo package --locked --offline`, from the committed tree
   and with the build verification on (a minute and a half). The memory files are outside every package and do not
@@ -445,7 +445,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 8 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 9 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A configuration key holds a value or other keys, never both, and a key the engine reads is tested from a
   configuration file (the maintainer, 2026-12-17, in the Java repository: "parameter name in configuration
@@ -465,6 +465,21 @@ layers shipped; the two above have held through every re-verify.)*
   (*Naming a key*). The Java fact is `conv-config-key-value-or-parent`; the design it came out of is the Java
   register's RFC-0021, whose build has a twin here in the same sprint.
   <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-005326 -->
+
+- **A blocking trait over an asynchronous client owns a runtime of its own, and code that runs a Redis script
+  is tested against the double with a twin of the script and against a real server (2026-12-18, Increment
+  249, the Redis deployment store).** The engine's `DeploymentStore` calls block, and they come from the
+  engine's start, from the blocking pool behind a REST entry and from a worker thread; the `redis` crate is
+  asynchronous. `RedisDeploymentStore` owns a runtime of one thread, posts each call's work there and waits
+  for the answer on a channel. **How to apply:** nothing that runs on such a runtime calls a blocking method
+  of its owner, which would wait for itself: the subscriber's task hands a reconcile and each event to a
+  worker thread, and the worker calls the engine. The owner closes the runtime with `shutdown_background`,
+  since a runtime dropped inside another runtime panics. The `redis` crate's pub/sub connection does not
+  subscribe again after a drop, so a subscriber reconnects itself. The test double runs no Lua: a suite
+  registers a twin of its scripts (`start_resp_double_with_scripts`), pins each script's digest so that the
+  twin and the text cannot part unseen, and runs the same steps against a server named by
+  `MERCURY_TEST_REDIS=host:port`, where the scripts themselves run. Relates [[hot-deploy-store-twin]].
+  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-165009 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 

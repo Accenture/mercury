@@ -1,0 +1,34 @@
+[package]
+name = "mercury-minigraph-deploy-redis"
+description = "The hot-deployed graph sets of a MiniGraph application held in Redis - the deployment store of hot deployment (import from the application, never the engine)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["redis", "hot-deploy", "graph", "deployment", "mercury"]
+categories = ["database", "asynchronous"]
+
+[lib]
+name = "minigraph_deploy_redis"
+
+[dependencies]
+mercury-platform-core = { version = "4.12.33", path = "../../crates/platform-core" }
+mercury-knowledge-graph = { version = "4.12.33", path = "../../crates/knowledge-graph" }
+mercury-redis-connection = { version = "4.12.33", path = "../redis-connection" }
+async-trait = "0.1"
+log = "0.4"
+rmpv = { version = "1", features = ["with-serde"] }
+serde_json = "1.0.157"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# rt-multi-thread: the store serves the engine's blocking calls from a runtime of its own
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "macros", "sync"] }
+redis = { version = "1.5.0", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp"] }
+
+[dev-dependencies]
+mercury-redis-test-double = { path = "../redis-test-double" }
+mercury-event-script = { path = "../../crates/event-script" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
+sha2 = "0.10"
+# one temporary folder per test process, removed when the process exits (dev-only)
+mercury-test-support = { path = "../../crates/test-support" }

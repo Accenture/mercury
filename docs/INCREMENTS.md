@@ -7279,3 +7279,71 @@ WARN is written, a folder of four packages deploys three and refuses the broken 
 set is undeployed, a second undeployment answers 404 and names the folder, and `--sync` answers 404 with the
 script's hint for an engine that holds its sets in a folder; with `graph.hot.store=redis`, the ERROR is written
 at startup and the four entries answer 503 with the reason.
+
+## Increment 249 — the Redis deployment store: `mercury-minigraph-deploy-redis`, with the guides, the health function and eleven claims (2026-12-18)
+
+The second of the two increments that bring RFC-0021 of the Java repository's register to this engine, after
+Increment 248 merged (#465): the twin of the Java extension `extensions/minigraph-deploy-redis` (mercury-composable
+#749) and of the guides of #751. With it `graph.hot.store=redis` has a store on this engine.
+
+- **The crate, `extensions/minigraph-deploy-redis`.** `RedisDeploymentStore` implements the engine's
+  `DeploymentStore` over the Redis foundation crate: the hashes `graphset:{<namespace>}:records`, `:packs` and
+  `:owners`, the channel `:events`, and the two scripts, `COMMIT` and `REMOVE`. The scripts were taken from the
+  Java source by a program and a test pins their digests, so they are the Java extension's text. The connection
+  is opened at the first command, from settings read then. `DeploymentStoreSetup` installs the store at
+  `#[before_application]` sequence 4; `DeploymentSubscription` starts the subscription as a main application;
+  `DeploymentHealth` is the route `graph.deployment.health`; all three register on `graph.hot.store=redis`.
+- **Two things decided in the port, stated in the crate's documentation and in its README.** The engine's store
+  calls block and the `redis` crate is asynchronous, so the store owns a runtime of one thread, and a call
+  posts its work there and waits; a call may come from the engine's start, from the blocking pool behind a REST
+  entry or from the subscriber's worker. And the `redis` crate does not subscribe again after its connection
+  drops, as Lettuce does, so the subscriber opens a new connection itself, at once and then with the delay that
+  doubles from one second to thirty. A reconcile and each event go to one worker thread, in the order they
+  arrived, which is free to block in the engine.
+- **The test double.** It runs no Lua. It gained the hashes (`HSET`, `HGET`, `HGETALL`, `HDEL`) and a hook:
+  a suite registers a twin of its client's scripts, which the double calls for an `EVAL` under the lock of the
+  key space. The crate's twin answers the two scripts by their exact text and no other. The relay gained an
+  outage that ends (`outage`, `restore`), and it now spawns a link and stores its handle under one lock, so a
+  `bounce` cannot fall between the two - the second window that the thread
+  `redis-bounce-test-unanswered-command` names.
+- **Tests, 11.** `tests/redis_deployment_store.rs`, eight: the twin of the Java `RedisDeploymentStoreTest`, and
+  the digests of the scripts. `src/subscriber.rs`, two, over a recorder in the engine's place: every event in
+  order and a reconcile at every subscription; trying again until Redis is there, and after it came back.
+  `tests/redis_hot_deployment.rs`, one booted application with seven steps, the twin of the Java
+  `RedisHotDeploymentTest`: a second store object is another instance, and the instance under test reaches Redis
+  through the relay. With `MERCURY_TEST_REDIS=host:port` the three run against that server.
+- **Guides.** The Java text, placed in the pages of this repository: the AI agent guide's section on the
+  deployment store with its six design rules, the actuator guide's `graph.deployment.health`, the configuration
+  reference's bullets for `redis`, `graph.hot.namespace` and `graph.hot.redis.*`, one sentence in the
+  first-graph guide, the crate's README and its row in `system/AGENTS.md`. Two differences, each with its
+  reason where it is: the crate linked into the application for the extension on the classpath, and no
+  `spring.application.name` in the default of the namespace. The configuration example is YAML, as the page's
+  other examples are.
+- **Claims.** Eleven join the registry, 94 in all: `hot-deploy-one-switch` and
+  `hot-deploy-off-for-run-503-with-reason`, the eight of the deployment store, and
+  `deployment-health-follows-subscription`. Nine are pinned by tests of Increment 248, two by this crate's
+  end-to-end suite.
+- **Also touched.** CHANGELOG Unreleased, `Added` item 2. The workspace has 30 members, fifteen of them
+  published; the getting-started guide and the README count and name the fifteenth, which is on crates.io
+  from the next release.
+- **Not in this increment.** The live drive of a Java and a Rust instance on one store, which is recorded in
+  the Java repository's test report. A Redis Cluster, a Redis with a credential or TLS, replicas and a failover
+  were not run on this engine. The Playground example does not link the crate, as the Java example does not
+  hold the extension.
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`; `cargo
+test --workspace --locked --offline` (176 suites, 904 tests passed, none failed, 11 ignored: the 893 of Increment 248
+and this crate's eleven); `cargo audit` (317 locked crates, no advisory, no yanked version; `Cargo.lock` gains the new
+member and no other crate); the two documentation checks; `mkdocs build --strict`. The crate's three suites also pass
+against Redis 7.4.12 in a container, and leave no `graphset:*` key there. Four negative controls, each restored and
+the suites passing again: no reconcile at a subscription fails the subscriber's tests; a conflict taken for a commit
+fails the store's suite; a difference from the store that the health function does not report, and the store installed
+after the engine has read its copy, each fail the end-to-end suite. Live, two instances of a scratch application - the
+starter graph template with the crate linked - on one Redis 7.4.12, with
+`optional.health.dependencies=graph.deployment.health`: `/health` answers `UP` with the dependency at 200; a folder of
+four packages deployed through the first instance deploys three and refuses the broken one, and the second serves the
+three; an undeployment through the second answers 404 on the first; a record removed in Redis leaves both serving, the
+list saying that the store holds no record of the set, and `--sync` removes it on both; with Redis stopped the
+dependency answers 503 and names the cause while `/health` stays 200, a deployed graph still runs, a deployment and
+the list answer 503 with the reason; about five seconds after Redis is back both instances are subscribed and
+reconciled, and a set deployed through one is served by the other.

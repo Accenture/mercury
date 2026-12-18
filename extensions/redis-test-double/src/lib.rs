@@ -31,6 +31,8 @@
 //! |---|---|
 //! | strings | `SET` (with `NX`/`XX`, `EX`/`PX`, `KEEPTTL`), `SETEX`, `GET`, `MGET`, `GETDEL`, `TTL`, `DEL`, `EXPIRE`, `EXISTS` |
 //! | lists | `RPUSH`, `LPUSH`, `LPOP`, `LLEN` (an emptied list deletes its key, as a real server does) |
+//! | hashes | `HSET`, `HGET`, `HGETALL`, `HDEL` (an emptied hash deletes its key, as a real server does) |
+//! | scripts | `EVAL`, answered by a twin the suite registers - see [`start_resp_double_with_scripts`] |
 //! | pub/sub | `SUBSCRIBE`, `UNSUBSCRIBE`, `PUBLISH` (out-of-band `message` push frames) |
 //! | transactions | `MULTI`, `EXEC`, `DISCARD` with per-connection queueing |
 //! | housekeeping | `PING`, `INFO server`, `FLUSHALL`, and tolerant handshake chatter |
@@ -43,8 +45,8 @@
 //! command name is recorded in a journal, so a suite can PROVE which commands
 //! went over the wire.
 
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -62,11 +64,11 @@ pub struct StoredValue {
 }
 
 impl StoredValue {
-    /// The string payload, or `None` when this key holds a list.
+    /// The string payload, or `None` when this key holds a list or a hash.
     pub fn text(&self) -> Option<&[u8]> {
         match &self.data {
             StoredData::Text(value) => Some(value),
-            StoredData::List(_) => None,
+            StoredData::List(_) | StoredData::Hash(_) => None,
         }
     }
 }
@@ -76,6 +78,7 @@ impl StoredValue {
 pub enum StoredData {
     Text(Vec<u8>),
     List(VecDeque<Vec<u8>>),
+    Hash(BTreeMap<Vec<u8>, Vec<u8>>),
 }
 
 pub type SharedStore = Arc<Mutex<HashMap<Vec<u8>, StoredValue>>>;
@@ -95,7 +98,7 @@ static CONNECTION_IDS: AtomicU64 = AtomicU64::new(0);
 /// Returns the port, the shared store (so a suite can inspect wire-visible
 /// state), and the command journal.
 pub async fn start_resp_double(version: &str) -> (u16, SharedStore, CommandJournal) {
-    start_with(version, None).await
+    start_with(version, None, None).await
 }
 
 /// [`start_resp_double`] in `requirepass` mode, like a real server whose
@@ -109,12 +112,89 @@ pub async fn start_resp_double_with_password(
     version: &str,
     password: &str,
 ) -> (u16, SharedStore, CommandJournal) {
-    start_with(version, Some(password.to_string())).await
+    start_with(version, Some(password.to_string()), None).await
+}
+
+/// What a script twin is called with: the text of the script as the client sent it, then the keys
+/// and the arguments of the `EVAL`.
+pub struct ScriptCall<'a> {
+    pub script: &'a [u8],
+    pub keys: &'a [Vec<u8>],
+    pub args: &'a [Vec<u8>],
+}
+
+/// The server as a script sees it: the hashes of the key space and the channels. A twin runs
+/// under the lock of the key space, as a script runs alone on a real server.
+pub struct ScriptServer<'a> {
+    map: &'a mut HashMap<Vec<u8>, StoredValue>,
+    subscribers: &'a Subscribers,
+}
+
+impl ScriptServer<'_> {
+    /// `HGET`: the field's value, or `None`.
+    pub fn hget(&mut self, key: &[u8], field: &[u8]) -> Option<Vec<u8>> {
+        match &live_entry(self.map, key)?.data {
+            StoredData::Hash(hash) => hash.get(field).cloned(),
+            _ => None,
+        }
+    }
+
+    /// `HGETALL`: every field with its value.
+    pub fn hgetall(&mut self, key: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
+        match live_entry(self.map, key).map(|entry| &entry.data) {
+            Some(StoredData::Hash(hash)) => {
+                hash.iter().map(|(f, v)| (f.clone(), v.clone())).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// `HSET` of one field.
+    pub fn hset(&mut self, key: &[u8], field: &[u8], value: &[u8]) {
+        if let Some(hash) = hash_for_write(self.map, key) {
+            hash.insert(field.to_vec(), value.to_vec());
+        }
+    }
+
+    /// `HDEL` of one field; an emptied hash deletes its key.
+    pub fn hdel(&mut self, key: &[u8], field: &[u8]) {
+        delete_fields(self.map, key, &[field.to_vec()]);
+    }
+
+    /// `PUBLISH`: the number of subscribers the message reached.
+    pub fn publish(&mut self, channel: &[u8], payload: &[u8]) -> i64 {
+        deliver(self.subscribers, channel, payload)
+    }
+}
+
+/// What a script twin answers.
+pub enum ScriptReply {
+    /// Lua's `false` or `nil`.
+    Nil,
+    /// One string.
+    Bulk(Vec<u8>),
+    /// A table of strings.
+    Array(Vec<Vec<u8>>),
+}
+
+/// A twin of the scripts a suite's client sends. The double runs no Lua: a suite whose client
+/// sends `EVAL` registers a function that answers each script as the script itself would, and
+/// that suite runs against a real server as well, where the script itself answers.
+pub type ScriptTwin = Arc<dyn Fn(&ScriptCall, &mut ScriptServer) -> ScriptReply + Send + Sync>;
+
+/// [`start_resp_double`] with a twin for the `EVAL` commands of the suite's client. Without a
+/// twin an `EVAL` answers an error.
+pub async fn start_resp_double_with_scripts(
+    version: &str,
+    scripts: ScriptTwin,
+) -> (u16, SharedStore, CommandJournal) {
+    start_with(version, None, Some(scripts)).await
 }
 
 async fn start_with(
     version: &str,
     required_password: Option<String>,
+    scripts: Option<ScriptTwin>,
 ) -> (u16, SharedStore, CommandJournal) {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("addr").port();
@@ -134,6 +214,7 @@ async fn start_with(
             let subscribers = subscribers.clone();
             let version = version.clone();
             let required_password = required_password.clone();
+            let scripts = scripts.clone();
             tokio::spawn(async move {
                 serve_connection(
                     socket,
@@ -142,6 +223,7 @@ async fn start_with(
                     subscribers,
                     version,
                     required_password,
+                    scripts,
                 )
                 .await
             });
@@ -165,6 +247,8 @@ struct Connection {
     /// Whether this connection has authenticated (always true without
     /// `requirepass`).
     authenticated: bool,
+    /// The twin that answers `EVAL`, if the suite registered one.
+    scripts: Option<ScriptTwin>,
 }
 
 async fn serve_connection(
@@ -174,6 +258,7 @@ async fn serve_connection(
     subscribers: Subscribers,
     version: String,
     required_password: Option<String>,
+    scripts: Option<ScriptTwin>,
 ) {
     let (mut reader, mut writer) = socket.into_split();
     // every frame leaves through this lane, so a PUBLISH from another
@@ -196,6 +281,7 @@ async fn serve_connection(
         subscribed: HashSet::new(),
         authenticated: required_password.is_none(),
         required_password,
+        scripts,
     };
     let mut buffer: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 4096];
@@ -409,7 +495,7 @@ fn dispatch(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
                 match live_entry(&mut map, key) {
                     Some(entry) => match &entry.data {
                         StoredData::Text(value) => reply.extend(bulk(value)),
-                        StoredData::List(_) => reply.extend(null_bulk()),
+                        StoredData::List(_) | StoredData::Hash(_) => reply.extend(null_bulk()),
                     },
                     None => reply.extend(null_bulk()),
                 }
@@ -431,7 +517,7 @@ fn dispatch(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
             let live = match live_entry(&mut map, &args[1]) {
                 Some(entry) => match &entry.data {
                     StoredData::Text(value) => Some(value.clone()),
-                    StoredData::List(_) => return wrong_type(),
+                    StoredData::List(_) | StoredData::Hash(_) => return wrong_type(),
                 },
                 None => None,
             };
@@ -517,10 +603,77 @@ fn dispatch(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
         "LLEN" if args.len() == 2 => match live_entry(&mut map, &args[1]) {
             Some(entry) => match &entry.data {
                 StoredData::List(list) => integer(list.len() as i64),
-                StoredData::Text(_) => wrong_type(),
+                StoredData::Text(_) | StoredData::Hash(_) => wrong_type(),
             },
             None => integer(0),
         },
+        "HSET" if args.len() >= 4 && args.len().is_multiple_of(2) => {
+            let Some(hash) = hash_for_write(&mut map, &args[1]) else {
+                return wrong_type();
+            };
+            let mut added = 0;
+            for pair in args[2..].chunks(2) {
+                if hash.insert(pair[0].clone(), pair[1].clone()).is_none() {
+                    added += 1;
+                }
+            }
+            integer(added)
+        }
+        "HGET" if args.len() == 3 => match live_entry(&mut map, &args[1]).map(|e| &e.data) {
+            Some(StoredData::Hash(hash)) => match hash.get(&args[2]) {
+                Some(value) => bulk(value),
+                None => null_bulk(),
+            },
+            Some(_) => wrong_type(),
+            None => null_bulk(),
+        },
+        "HGETALL" if args.len() == 2 => match live_entry(&mut map, &args[1]).map(|e| &e.data) {
+            Some(StoredData::Hash(hash)) => {
+                let mut reply = format!("*{}\r\n", hash.len() * 2).into_bytes();
+                for (field, value) in hash {
+                    reply.extend(bulk(field));
+                    reply.extend(bulk(value));
+                }
+                reply
+            }
+            Some(_) => wrong_type(),
+            None => b"*0\r\n".to_vec(),
+        },
+        "HDEL" if args.len() >= 3 => match delete_fields(&mut map, &args[1], &args[2..]) {
+            Some(removed) => integer(removed),
+            None => wrong_type(),
+        },
+        // the double runs no Lua: a script is answered by the twin its suite registered
+        "EVAL" if args.len() >= 3 => {
+            let Some(twin) = connection.scripts.clone() else {
+                return b"-ERR the double runs no Lua and this suite registered no twin of its scripts\r\n"
+                    .to_vec();
+            };
+            let keys: usize = String::from_utf8_lossy(&args[2]).parse().unwrap_or(0);
+            if args.len() < 3 + keys {
+                return b"-ERR Number of keys can't be greater than number of args\r\n".to_vec();
+            }
+            let call = ScriptCall {
+                script: &args[1],
+                keys: &args[3..3 + keys],
+                args: &args[3 + keys..],
+            };
+            let mut server = ScriptServer {
+                map: &mut map,
+                subscribers: &connection.subscribers,
+            };
+            match twin(&call, &mut server) {
+                ScriptReply::Nil => null_bulk(),
+                ScriptReply::Bulk(value) => bulk(&value),
+                ScriptReply::Array(values) => {
+                    let mut reply = format!("*{}\r\n", values.len()).into_bytes();
+                    for value in &values {
+                        reply.extend(bulk(value));
+                    }
+                    reply
+                }
+            }
+        }
         "DEL" => {
             let mut removed = 0;
             for key in &args[1..] {
@@ -585,11 +738,16 @@ fn unsubscribe(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
 /// A lane whose connection has gone is dropped here (belt and braces with
 /// [`release_subscriptions`]).
 fn publish(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
-    let channel = String::from_utf8_lossy(&args[1]).to_string();
-    let frame = message_frame(&args[1], &args[2]);
-    let mut registry = connection.subscribers.lock().expect("subscribers");
+    integer(deliver(&connection.subscribers, &args[1], &args[2]))
+}
+
+/// Push one message to every subscriber of the channel; the number it reached.
+fn deliver(subscribers: &Subscribers, channel: &[u8], payload: &[u8]) -> i64 {
+    let name = String::from_utf8_lossy(channel).to_string();
+    let frame = message_frame(channel, payload);
+    let mut registry = subscribers.lock().expect("subscribers");
     let mut delivered = 0;
-    if let Some(lanes) = registry.get_mut(&channel) {
+    if let Some(lanes) = registry.get_mut(&name) {
         lanes.retain(|(_, lane)| match lane.send(frame.clone()) {
             Ok(()) => {
                 delivered += 1;
@@ -598,10 +756,54 @@ fn publish(args: &[Vec<u8>], connection: &mut Connection) -> Vec<u8> {
             Err(_) => false,
         });
         if lanes.is_empty() {
-            registry.remove(&channel);
+            registry.remove(&name);
         }
     }
-    integer(delivered)
+    delivered
+}
+
+/// The hash at this key for a write: created when the key is absent or expired, `None` when the
+/// key holds another type.
+fn hash_for_write<'a>(
+    map: &'a mut HashMap<Vec<u8>, StoredValue>,
+    key: &[u8],
+) -> Option<&'a mut BTreeMap<Vec<u8>, Vec<u8>>> {
+    if live_entry(map, key).is_none() {
+        map.insert(
+            key.to_vec(),
+            StoredValue {
+                data: StoredData::Hash(BTreeMap::new()),
+                expires_at: None,
+            },
+        );
+    }
+    match &mut map.get_mut(key)?.data {
+        StoredData::Hash(hash) => Some(hash),
+        _ => None,
+    }
+}
+
+/// Remove fields of the hash at this key - the number removed, `None` when the key holds another
+/// type. An emptied hash deletes its key, as a real server does.
+fn delete_fields(
+    map: &mut HashMap<Vec<u8>, StoredValue>,
+    key: &[u8],
+    fields: &[Vec<u8>],
+) -> Option<i64> {
+    let Some(entry) = live_entry(map, key) else {
+        return Some(0);
+    };
+    let StoredData::Hash(hash) = &mut entry.data else {
+        return None;
+    };
+    let removed = fields
+        .iter()
+        .filter(|field| hash.remove(*field).is_some())
+        .count() as i64;
+    if hash.is_empty() {
+        map.remove(key);
+    }
+    Some(removed)
 }
 
 /// The entry for this key when it is present and unexpired; an expired key is
@@ -671,7 +873,8 @@ fn message_frame(channel: &[u8], payload: &[u8]) -> Vec<u8> {
 /// dropped, the port back at once) or a **full outage** (reconnects refused).
 /// Shared by the crates that prove their bounce-recovery behaviour: the Redis
 /// foundation's lifecycle-aware retry and the sync-over-async store's
-/// idempotent-only retry both drive their client through it. It can also hold
+/// idempotent-only retry both drive their client through it; the deployment
+/// store's subscriber is driven through an outage that ends. It can also hold
 /// back the server's replies ([`BounceProxy::delay_replies`]) - the wire shape
 /// of a slow server or a slow network, for the tests of a command's deadline.
 pub struct BounceProxy {
@@ -680,6 +883,7 @@ pub struct BounceProxy {
     stop_accepting: watch::Sender<bool>,
     acceptor: Mutex<Option<JoinHandle<()>>>,
     reply_delay_ms: Arc<AtomicU64>,
+    outage: Arc<AtomicBool>,
 }
 
 impl BounceProxy {
@@ -693,6 +897,8 @@ impl BounceProxy {
         let live = links.clone();
         let reply_delay_ms = Arc::new(AtomicU64::new(0));
         let reply_delay = reply_delay_ms.clone();
+        let outage = Arc::new(AtomicBool::new(false));
+        let down = outage.clone();
         let acceptor = tokio::spawn(async move {
             loop {
                 tokio::select! {
@@ -703,8 +909,13 @@ impl BounceProxy {
                         else {
                             continue;
                         };
-                        let link = tokio::spawn(relay(inbound, outbound, reply_delay.clone()));
-                        live.lock().expect("links").push(link);
+                        // spawned and stored under one lock, with the outage flag read there: a
+                        // bounce or an outage either finds this link or comes before it
+                        let mut links = live.lock().expect("links");
+                        if down.load(Ordering::SeqCst) {
+                            continue;
+                        }
+                        links.push(tokio::spawn(relay(inbound, outbound, reply_delay.clone())));
                     }
                 }
             }
@@ -715,6 +926,7 @@ impl BounceProxy {
             stop_accepting,
             acceptor: Mutex::new(Some(acceptor)),
             reply_delay_ms,
+            outage,
         }
     }
 
@@ -744,6 +956,23 @@ impl BounceProxy {
             // sockets with it; a task that already finished resolves at once
             let _ = link.await;
         }
+    }
+
+    /// Sever every live link and close each new connection as soon as it arrives, until
+    /// [`BounceProxy::restore`] - an outage that ends, which [`BounceProxy::refuse`] is not. A
+    /// client's connection is accepted and closed at once, so it fails as it would against a
+    /// server that is not there.
+    pub async fn outage(&self) {
+        {
+            let _links = self.links.lock().expect("links");
+            self.outage.store(true, Ordering::SeqCst);
+        }
+        self.bounce().await;
+    }
+
+    /// End an [`BounceProxy::outage`]: new connections are relayed again.
+    pub fn restore(&self) {
+        self.outage.store(false, Ordering::SeqCst);
     }
 
     /// Sever the links AND refuse reconnects — a full outage. The listener is

@@ -35,6 +35,7 @@ functions they call use this port's Rust API.
 | `crates/knowledge-graph` | Active Knowledge Graph engine + playground |
 | `crates/*-macros` | the `#[preload]` / `#[main_application]` / plugin attribute macros |
 | `extensions/minigraph-state-redis` | Redis store for graph workflow suspension |
+| `extensions/minigraph-deploy-redis` | Redis deployment store for hot-deployed graph sets, in place of a shared folder |
 | `system/ai-contract-provider` | AI discovery app serving this operational contract |
 | `examples/` | runnable apps: hello-world, hello-flow, minigraph-playground |
 

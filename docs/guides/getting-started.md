@@ -167,7 +167,7 @@ Spring-specific key names are retired in the Rust port (`APP_PROFILES_ACTIVE`,
 
 ## Use from crates.io
 
-The fourteen library crates publish under `mercury-`prefixed package names, while the lib
+The fifteen library crates publish under `mercury-`prefixed package names, while the lib
 (code-facing) names stay short:
 
 ```toml
@@ -184,9 +184,12 @@ Playground example declare exactly those two. Cargo has no transitive classpath,
 declare cannot be named in code, but everything it registers (`#[preload]` functions, resource roots)
 still links. The macro crates (`mercury-platform-macros`, `mercury-event-script-macros`,
 `mercury-knowledge-graph-macros`) are pulled in automatically; add
-`mercury-minigraph-state-redis` for the Redis suspend/resume state store, or
+`mercury-minigraph-state-redis` for the Redis suspend/resume state store,
 `mercury-distributed-cache` for the opt-in Redis L2 cache
-([Distributed Cache](distributed-cache.md)).
+([Distributed Cache](distributed-cache.md)), or `mercury-minigraph-deploy-redis` to hold the hot-deployed
+graph sets in Redis in place of a shared folder
+([the deployment store](knowledge-graph/ai-agent-guide.md#deployment-store); on crates.io from the release
+after 4.12.33).
 
 ## Next steps
 

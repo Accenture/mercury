@@ -21,6 +21,9 @@ members = [
     # the opt-in L2 distributed cache (v1.cache.redis) over the foundation
     "extensions/distributed-cache",
     "extensions/minigraph-state-redis",
+    # the hot-deployed graph sets of an application held in Redis, in place of a folder every instance
+    # mounts - the twin of the Java extensions/minigraph-deploy-redis
+    "extensions/minigraph-deploy-redis",
     "extensions/sync-over-async",
     # the ready-made OpenTelemetry OTLP/HTTP trace forwarder (distributed.trace.forwarder),
     # opt-in by otel.forwarding=true

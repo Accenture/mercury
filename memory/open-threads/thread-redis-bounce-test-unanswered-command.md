@@ -20,8 +20,9 @@
     image downloaded; or a test double and a test that say, when the test fails, which attempt timed out,
     whether the relay accepted a second link and which commands the double saw, so that the next failure
     names the step.
-  - A second window was seen by reading and is not this failure: the acceptor stores a link's handle after
-    it spawns the relay, so a `bounce` in between severs nothing, and the test would then fail on its count of
-    drops, not on a timeout.
+  - A second window was seen by reading and is not this failure: the acceptor stored a link's handle after
+    it spawned the relay, so a `bounce` in between severed nothing, and the test would then fail on its count of
+    drops, not on a timeout. Closed in Increment 249: the acceptor spawns the link and stores its handle under
+    one lock. The failure above is not explained by it and stays open.
   → serves: vision-mercury
-  <!-- id: redis-bounce-test-unanswered-command | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: working | origin: 2026-12-18-161829 -->
+  <!-- id: redis-bounce-test-unanswered-command | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: working | origin: 2026-12-18-161829 -->

@@ -8,14 +8,18 @@
     /api/graph-set/sync`, the list's 503 and its `store`, 503 for an unknown graph id until the store is read,
     one wording for an ownership refusal; the starter scripts, the bundle and the help pages from the Java
     repository's `main`.
-  - **Left, in this order:** the Redis store, `extensions/minigraph-deploy-redis` (the crate
-    `mercury-minigraph-deploy-redis`), with the keys and channel of the Java extension so that both engines can
-    share one store, its subscriber and `graph.deployment.health`; the guide's section on the deployment store,
-    the actuator guide's health function and the claims; then the live drive's row with both engines on one
-    store, recorded in the Java repository's test report; then the promotion of RFC-0021, which is the Java
-    ledger's.
+  - **Increment 249, the Redis store (raised as one pull request, 2026-12-18):** the crate
+    `mercury-minigraph-deploy-redis` in `extensions/minigraph-deploy-redis`, with the hashes, the channel and
+    the two scripts of the Java extension, so both engines can share one store; its subscriber, which opens a
+    new connection itself after a drop; `graph.deployment.health`; the guide's section, the actuator guide's
+    health function, the configuration reference and eleven claims (94). Eleven tests, the same suites against
+    Redis 7.4.12 in a container, four controls, and two instances driven live on one Redis.
+  - **Left, in this order:** the live drive's row with both engines on one store, recorded in the Java
+    repository's test report; then the promotion of RFC-0021, which is the Java ledger's. Not run on this
+    engine: a Redis Cluster, a credential or TLS, replicas and a failover.
   - **Decided in the port and stated where it is:** the trait's calls block, and the REST entries run on the
     runtime's blocking pool; the message for `graph.hot.store=redis` without a store names the crate, where the
-    Java message names the extension on the classpath.
+    Java message names the extension on the classpath. The Redis store owns a runtime of one thread for its
+    asynchronous client ([[blocking-trait-over-async-client-rust]]).
   → serves: vision-mercury
-  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: working | origin: 2026-12-18-062407 -->
+  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: working | origin: 2026-12-18-062407 -->

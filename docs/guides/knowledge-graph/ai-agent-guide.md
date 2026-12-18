@@ -418,7 +418,11 @@ of its own, never by containment; a composable function, by contrast, is reused 
 |---|---|
 | `POST /api/graph-set/deploy` | the `.pack` as `application/octet-stream`; an optional `X-Graph-Set-SHA256` header is the digest the field's ledger holds, and the engine refuses other bytes; the set is read strictly, staged, gated and registered all or none — a set is registered, replaced or removed as a unit, in one swap; the answer carries the set, its version, its digest, its graphs, what it replaced, and an advisory (never a refusal): the `task` routes the set names — known here, unknown, or remote through `server.url` — and the `graph.extension` targets outside the set — known, unknown, or another set's private subgraph |
 | `POST /api/graph-set/undeploy/{graph-id}` | the set named by its main graph leaves the registry in one swap; its record is deleted first, then its files; a bundled graph is 404 — removing one is a rebuild |
-| `GET /api/graph-set/deployed` | the folder's records with a status per set |
+| `GET /api/graph-set/deployed` | the deployed sets with a status per set: the folder's records, or with a [deployment store](#deployment-store) the store's |
+
+With the switch off the entries are not served and answer 404, as any unknown path does. With the switch on and hot
+deployment turned off for the run - a folder that is refused, a store that is not installed - the three answer 503 with
+the reason.
 
 A re-upload of the same set name replaces the set all or none; the same bytes again change nothing. The strict read
 refuses a *malformed* package, not an altered one - bytes changed inside a string value still read as a well-formed set
@@ -437,6 +441,8 @@ deployed sets listed with an undeploy behind a confirmation, and the switch name
 For an engine without the Playground, the starter template's `scripts/deploy-graph-set.mjs` and
 `scripts/undeploy-graph-set.mjs` — zero dependencies, `--engine`, `--file`, `--sha256`, `--header` for a gateway's
 token, `--digest`, `--list`, `--graph`; the answer printed as the engine gives it; exit codes a pipeline can read.
+With a deployment store the view names the store and has a Sync action, and the deploy script gains `--folder` and
+`--sync` ([below](#deployment-store)).
 
 **A task's provider on the node.** With no user-defined function in the engine, a hot-deployed graph that needs more
 than `graph.math` and `graph.data.mapper` calls a custom composable function in a language-pack sidecar or container —
@@ -464,6 +470,93 @@ the static map, so the engine's artifact stops changing when graphs do. The desi
 a **suspended** run resumes on the model current at resume time (a replaced set must keep its checkpoint aliases, an
 undeployed set answers 404); an **asynchronous** extension that started before an undeploy finishes on the copy it took,
 and a late `for_each` iteration can meet 404 and route to its handler.
+
+### Hot deployment without a shared volume — the deployment store {#deployment-store}
+
+Hot deployment as described above keeps the deployed sets in a folder, so every instance of the application mounts the
+same one - in a cluster, a network file system. With `graph.hot.store=redis` and the `mercury-minigraph-deploy-redis` crate
+linked into the application (*Rust port*: the Java engine finds its `minigraph-deploy-redis` extension on the
+classpath; the design is RFC-0021 in the Java repository's register) the sets are held in Redis instead, every change is announced over Redis pub/sub, and each
+instance's folder is its own working copy, which may be ephemeral. Nothing else changes: the unit, the gate, the
+entries, the two surfaces and a task's provider on the node are the same.
+
+| | The folder (`graph.hot.store=folder`, the default) | A deployment store (`graph.hot.store=redis`) |
+|---|---|---|
+| The durable copy | the hot folder, on a volume every instance mounts | two Redis hashes that never expire: the sets' records and their packages |
+| How another instance learns of a change | at its next lookup, from the folder's record | from the event, which it confirms against the store |
+| Read while a graph runs | the set's record, no more often than `graph.hot.throttle` | nothing |
+| An instance that starts | re-registers every set the folder records | reads the store before it serves |
+| The installation provides | a persistent volume | a Redis that persists |
+
+**A change is committed to the store before it is served.** A deployment is staged and gated on the instance that takes
+the upload, then written to the store with its event in one step, then registered; an undeployment removes the store's
+record and package with its event, then unregisters. So a store that cannot be reached refuses the call and leaves
+nothing behind, and no change is left unannounced. The store decides what an upload is - an `add`, an `update`, or the
+bytes already deployed - and it refuses a set that holds a graph id another set owns (409), so one hot-deployed set owns
+an id on every instance, also on one that has not heard of the owner yet. The refusal reads the same wherever it is
+decided - by the store, or by the registry of an instance that runs the owner:
+`graph id <id> is owned by set <owner> in redis graphset:{<namespace>}`.
+
+**An instance follows the store.** The event names its operation - `add`, `update`, `delete` or `sync` - and an instance
+confirms it against the store before anything moves, so an event that arrives twice, late or out of order ends in the
+state the store describes. An instance subscribes until it is subscribed and reconciles whenever its subscription is
+established: an instance's own reconcile loads and never removes - it loads what it lacks or runs at another version,
+and it keeps a set the store holds no record of, because a deletion it missed and a store that lost the set look the
+same. `delete` and `sync` are the two removals.
+
+**The sync entry.** `POST /api/graph-set/sync` is the administrator's command, served when `graph.hot.store` names a
+store: the call reaches one instance, which announces it, and a sync makes every instance equal to the store - each
+loads as its own reconcile does and removes every hot-deployed set the store holds no record of. The answer is the
+receiving instance's own result: what it loaded, replaced, removed and refused. **Read the list first:** with a store,
+`GET /api/graph-set/deployed` answers the store's records - the same on every instance - followed by the sets this
+instance alone still runs, marked `deployed on this instance only`, and that list is what a sync enforces.
+
+**When Redis is not there:**
+
+| Situation | What happens |
+|---|---|
+| A deploy, an undeploy, the list or a sync | refused, 503 with the reason, which names the configured host and port; nothing changed, and the call can be repeated |
+| Redis stops while instances run | each keeps serving what it has; its subscriber tries again with a delay that doubles up to half a minute, and a reconcile follows the recovery |
+| An instance starts while Redis is down | it starts and serves the graphs of its manifests |
+| An unknown graph id on that instance | until an instance has read the store, an unknown graph id answers 503 and not 404 - a load balancer or a caller can try again - and 404 from then on, during a later outage too |
+
+**Health.** The crate registers `graph.deployment.health`. It answers from the subscription's state and makes no
+call to Redis, so it never waits on an outage, and it reports three conditions: an instance that is not subscribed, one
+whose reconcile after the subscription has not finished, and one that differs from the store. Name it in
+`optional.health.dependencies`, not the mandatory list: a Redis outage is then reported while `/health` stays 200, and
+the orchestrator does not restart an instance that is still serving its graphs
+([actuator guide](../actuators-and-http-client.md#graph-deployment-health)).
+
+**The surfaces.** `scripts/deploy-graph-set.mjs --folder <dir>` deploys every `.pack` of a folder in name order, tries
+all of them and exits 1 when any was refused; `--sync` posts the sync; `--list` reads the list. The Playground's Deploy
+view names the store and has a Sync action behind a confirmation that shows the list. **Moving from the folder to a
+store:** one upload per set through the gateway is enough, since whichever instance takes it writes the store - so
+`--folder` over the certified packages, from the artifact store or from a copy of the hot folder taken before the volume
+is removed, seeds the store in one run.
+
+**Design rules, declared rather than enforced:**
+
+1. **An instance that missed a `delete` keeps the set** until a sync or its own restart. Its reconcile cannot tell a
+   deletion it missed from a store that lost the set, so it keeps the set and reports it; a sync is the remedy.
+2. **A lost store instructs nothing.** A Redis that comes back empty removes no set from any instance. A sync against
+   it removes every hot-deployed set from every instance, which is why the list is read first; recovery is the pipeline
+   deploying the certified packages again.
+3. **The window after a deploy.** With the folder, an instance that did not take the upload finds the record at its
+   next request. With a store it answers 404 for a new set, or runs the previous version, until its event arrives -
+   milliseconds in the ordinary case. A pipeline that deploys and at once calls the graph through a load balancer can
+   meet it, and no call to the store is made on the request path to close it.
+4. **This Redis is the system of record for the deployments.** It must persist, be replicated, and never evict a key
+   without an expiry (an `allkeys-*` eviction policy does) - more than a cache or a store of suspended runs asks of
+   the same Redis. Write access to the keys is the installation's perimeter, as write access to the volume is with
+   the folder; on a Redis shared with other applications an access rule on the `graphset:` prefix is the
+   installation's to set.
+5. **A change published in the moment an instance's connection broke** reaches that instance at its reconnection for
+   an `add` or an `update`, and at the next sync for a `delete`.
+6. The rules of hot deployment above stand: a suspended run across a replace or an undeploy, and an asynchronous
+   extension that started before one.
+
+The keys - `graph.hot.store`, `graph.hot.namespace`, `graph.hot.redis.*` - are in the
+[configuration reference](../configuration-reference.md).
 
 ### Declare the contract {#contract-schema}
 
