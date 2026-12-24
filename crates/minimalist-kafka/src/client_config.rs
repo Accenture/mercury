@@ -65,6 +65,9 @@ pub const DEFAULT_TASK_TTL_MS: u64 = 30_000;
 const ENABLE_AUTO_COMMIT: &str = "enable.auto.commit";
 const QUEUED_MIN_MESSAGES: &str = "queued.min.messages";
 const MAX_POLL_INTERVAL_MS: &str = "max.poll.interval.ms";
+/// The one security setting whose name begins with none of the security
+/// prefixes.
+const CERTIFICATE_VERIFICATION: &str = "enable.ssl.certificate.verification";
 /// The client's own `max.poll.interval.ms` default (identical to the Java client's).
 const KAFKA_DEFAULT_MAX_POLL_INTERVAL_MS: u64 = 300_000;
 /// The property's upper bound in this client (24 h) — an absurd envelope saturates here.
@@ -158,24 +161,33 @@ pub fn health_probe_config() -> Result<ClientConfig, AppError> {
         consumer.remove("group.protocol");
         consumer
     } else {
-        let producer = producer_client_config()?;
-        // positive filter: only the connection/security surface crosses over
-        // (the Java module filters the producer template to consumer-valid
-        // keys; the probe needs nothing beyond how to reach the cluster)
-        let mut probe = ClientConfig::new();
-        for (key, value) in producer.config_map() {
-            if key == "bootstrap.servers"
-                || key == "client.id"
-                || key.starts_with("security.")
-                || key.starts_with("sasl.")
-                || key.starts_with("ssl.")
-            {
-                probe.set(key, value);
-            }
-        }
-        probe
+        probe_of_producer(&producer_client_config()?)
     };
     Ok(config)
+}
+
+/// What a health probe takes from a producer's template: how the cluster is
+/// reached and nothing else. A positive filter, so only the connection and
+/// security surface crosses over (the Java module filters the producer
+/// template to consumer-valid keys). The switch for the verification of the
+/// server's certificate is part of that surface, though its name begins like
+/// no other security setting: without it the probe of a template that
+/// switches the verification off would verify, and report a cluster as down
+/// that the producer reaches.
+fn probe_of_producer(producer: &ClientConfig) -> ClientConfig {
+    let mut probe = ClientConfig::new();
+    for (key, value) in producer.config_map() {
+        if key == "bootstrap.servers"
+            || key == "client.id"
+            || key == CERTIFICATE_VERIFICATION
+            || key.starts_with("security.")
+            || key.starts_with("sasl.")
+            || key.starts_with("ssl.")
+        {
+            probe.set(key, value);
+        }
+    }
+    probe
 }
 
 /// The per-binding delivery-mode overlay (Java `applyDeliveryMode`) — the one
@@ -464,6 +476,41 @@ mod tests {
         );
         assert!(config.get("key.serializer").is_none());
         assert!(config.get("sasl.jaas.config").is_none());
+    }
+
+    /// The probe of an application that only produces takes how the cluster is
+    /// reached from the producer's template, and nothing else. The switch for
+    /// the certificate's verification is kept, and the settings of a producer
+    /// whose names begin the same way are not.
+    #[test]
+    fn the_probe_of_a_producer_keeps_the_certificate_switch() {
+        let mut producer = ClientConfig::new();
+        for (key, value) in [
+            ("bootstrap.servers", "b:9093"),
+            ("client.id", "inbox"),
+            ("security.protocol", "SSL"),
+            ("ssl.endpoint.identification.algorithm", "none"),
+            (CERTIFICATE_VERIFICATION, "false"),
+            ("enable.idempotence", "true"),
+            ("acks", "all"),
+            ("linger.ms", "0"),
+        ] {
+            producer.set(key, value);
+        }
+        let probe = probe_of_producer(&producer);
+        let mut kept: Vec<&str> = probe.config_map().keys().map(String::as_str).collect();
+        kept.sort_unstable();
+        assert_eq!(
+            vec![
+                "bootstrap.servers",
+                "client.id",
+                CERTIFICATE_VERIFICATION,
+                "security.protocol",
+                "ssl.endpoint.identification.algorithm",
+            ],
+            kept
+        );
+        assert_eq!(Some("false"), probe.get(CERTIFICATE_VERIFICATION));
     }
 
     /// The delivery-mode overlay pins the commit contract; only an EXPLICIT

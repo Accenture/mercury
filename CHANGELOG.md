@@ -307,6 +307,18 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    refused script by its version. **Upgrade note - READ:** a write that a read-only replica refuses replies
    503 where it replied 500 with the server's text, and is sent again once: an application that pointed a
    writing client at a replica on purpose gets the 503 and one reconnect a second.
+5. **The health probe of an application that only produces takes the template's
+   `enable.ssl.certificate.verification` (Increment 255; the twin of mercury-python #122 and mercury-nodejs
+   #177).** `kafka.health` of `mercury-minimalist-kafka` builds its probe from the consumer's template, and
+   from the producer's when the application only produces. From the producer's template it takes how the
+   cluster is reached and nothing else, by the names of the keys: `bootstrap.servers`, `client.id`, and the
+   keys that begin with `security.`, `sasl.` and `ssl.`. The switch for the verification of the server's
+   certificate begins with none of them. A producer whose template switched the verification off reached its
+   cluster while the probe verified, so `/health` reported a working cluster as down. In 4.12.12 to 4.12.33.
+   The probe now takes the switch. An application with a consumer was not affected: its probe takes the
+   consumer's whole template. The filter is a function of its own, and
+   `the_probe_of_a_producer_keeps_the_certificate_switch` holds what it keeps and what it leaves out.
+   **Upgrade note:** no action.
 
 ### Security
 
