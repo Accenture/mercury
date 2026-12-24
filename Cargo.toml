@@ -34,6 +34,10 @@ members = [
     # the agent loop of RFC-0011 (llm.run): model turns through a language pack's llm.chat, tool calls
     # through the catalog's routes - the twin of the Java extensions/agent-loop
     "extensions/agent-loop",
+    # the engine side of the ask-a-person protocol of RFC-0022 (ask.person, ask.answer, notify.person): a
+    # question published to a topic with a signed resume link, a reply verified on the graph's own
+    # endpoint - the twin of the Java extensions/ask-person
+    "extensions/ask-person",
     # the API playground: Swagger UI in a Mercury page, loading a graph's OpenAPI document from a
     # MiniGraph application - the twin of the Java extensions/api-playground (publish = false)
     "extensions/api-playground",

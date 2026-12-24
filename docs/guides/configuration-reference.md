@@ -1239,6 +1239,68 @@ The cache connects through the plain `redis.*` namespace above, on **one shared 
 built lazily on the first call (a late-published credential is picked up on retry). See the
 [Distributed Cache](distributed-cache.md) guide. Read by `extensions/distributed-cache`.
 
+## Ask a person (`extensions/ask-person`) {#ask-person}
+
+The opt-in `ask-person` extension crate (`mercury-ask-person`) is the engine side of the ask-a-person protocol
+of RFC-0022, which is open: a graph publishes a question for a person to a topic with a signed resume link, and
+verifies the reply. Its three functions - `ask.person`, `ask.answer` and `notify.person` - register when an
+application links the crate. The crate's `README.md` is its reference.
+
+#### `ask.token.key`
+
+| Type | Default |
+|---|---|
+| string | — |
+
+The signing text of the resume token (HMAC-SHA256 under its UTF-8 bytes). **Required:** `ask.person` issues no
+token without it and fails with a status 500 that names the key. Every engine instance of an installation shares
+it. Keep it out of the configuration files: `ask.token.key: ${ASK_TOKEN_KEY}`.
+
+#### `ask.token.previous-key`
+
+| Type | Default |
+|---|---|
+| string | — |
+
+A signing text that still verifies a token, for a rotation: move the current text here, set the new one in
+`ask.token.key`, and remove this key once the questions issued under it have expired.
+
+#### `ask.resume.url`
+
+| Type | Default |
+|---|---|
+| string (URL) | `http://127.0.0.1:${rest.server.port}/api/graph/{graph_id}` |
+
+The graph's REST endpoint as a gateway reaches it; `{graph_id}` is replaced by the graph that asks. It is the URL
+of the resume link in a question. A URL that holds a user id and a password is refused.
+
+#### `ask.topic.question`
+
+| Type | Default |
+|---|---|
+| string | `ask-person` |
+
+The topic that a question is published to when the node names none.
+
+#### `ask.topic.notify`
+
+| Type | Default |
+|---|---|
+| string | `notify-person` |
+
+The topic that an answer and a notification are published to when the node names none.
+
+#### `ask.publish.route`
+
+| Type | Default |
+|---|---|
+| string (route) | `simple.kafka.notification` |
+
+The function that publishes: it receives the topic in a `topic` header and the message as a JSON body, and
+answers when the record is acknowledged. The default is the `mercury-minimalist-kafka` crate's function, which
+the application adds as a dependency of its own. An installation without Kafka names a function with the same
+contract. Read by `extensions/ask-person`.
+
 ## API playground (`extensions/api-playground`) {#api-playground}
 
 The API playground is an application of this repository, not a crate: Swagger UI in a

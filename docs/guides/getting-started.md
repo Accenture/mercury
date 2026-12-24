@@ -167,7 +167,7 @@ Spring-specific key names are retired in the Rust port (`APP_PROFILES_ACTIVE`,
 
 ## Use from crates.io
 
-The fifteen library crates publish under `mercury-`prefixed package names, while the lib
+The sixteen library crates publish under `mercury-`prefixed package names, while the lib
 (code-facing) names stay short:
 
 ```toml

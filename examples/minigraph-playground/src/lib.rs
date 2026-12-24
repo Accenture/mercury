@@ -30,6 +30,17 @@ use platform_core::{
 /// The agent loop's route, `llm.run` - a function of the `agent-loop` extension that the agent demo
 /// graphs name as their task; naming it here keeps the extension's annotation inventory linked.
 pub const AGENT_LOOP_ROUTE: &str = agent_loop::LLM_RUN;
+/// The three routes of the ask-a-person protocol (RFC-0022, open) - functions of the `ask-person`
+/// extension that the hold path of the contract-review, order-assistant-next and plan-assistant-next
+/// graphs names as its tasks; naming them here keeps the extension's annotation inventory linked.
+pub const ASK_PERSON_ROUTES: [&str; 3] = [
+    ask_person::ASK_PERSON,
+    ask_person::ASK_ANSWER,
+    ask_person::NOTIFY_PERSON,
+];
+/// The route the `ask-person` extension publishes through by default - a function of
+/// `minimalist-kafka`; naming it here keeps that library's annotation inventory linked.
+pub const ASK_PUBLISH_ROUTE: &str = minimalist_kafka::NOTIFICATION_ROUTE;
 /// The route of the AI-token streaming relay (`POST /api/llm/stream` in `rest.yaml`).
 pub const LLM_STREAM_RELAY_ROUTE: &str = "llm.stream.relay";
 /// The AI node the relay forwards to - a function on the LLM helper app, reached

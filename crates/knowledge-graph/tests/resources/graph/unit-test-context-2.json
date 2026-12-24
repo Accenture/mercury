@@ -1,0 +1,62 @@
+{
+  "nodes": [
+    {
+      "alias": "root",
+      "types": [
+        "Root"
+      ],
+      "properties": {
+        "name": "unit-test-context-2",
+        "purpose": "a graph.task fan-out: each element's request carries its position as x-iteration-index"
+      }
+    },
+    {
+      "alias": "fan-out",
+      "types": [
+        "Task"
+      ],
+      "properties": {
+        "skill": "graph.task",
+        "task": "v1.graph.context",
+        "for_each": [
+          "input.body.items -> model.item"
+        ],
+        "input": [
+          "model.item -> item"
+        ],
+        "output": [
+          "result -> output.body.results"
+        ]
+      }
+    },
+    {
+      "alias": "end",
+      "types": [
+        "End"
+      ],
+      "properties": {}
+    }
+  ],
+  "connections": [
+    {
+      "source": "root",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "fan-out"
+    },
+    {
+      "source": "fan-out",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "end"
+    }
+  ]
+}

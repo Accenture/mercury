@@ -1,0 +1,25 @@
+#
+# ask-person tests (Java parity: the module's own src/test/resources/application.properties)
+#
+application.name: 'ask-person-test'
+info.app:
+  version: '1.0.0'
+  description: 'Ask a person (ask.person, ask.answer, notify.person) tests'
+log.format: 'text'
+#
+# Every key of the extension is set here, in a file, so that the platform test reads each as the application
+# does: a key that lay under another key that holds a value would not read as a value.
+#
+# The two signing texts are references. The test gives each a value of its own for the run, so that no
+# signing text is written in a file - as an application reads its own from the environment.
+#
+ask.token.key: '${ask.test.signing.text}'
+ask.token.previous-key: '${ask.test.previous.text}'
+ask.resume.url: 'https://graphs.example.com/api/graph/{graph_id}'
+ask.topic.question: 'questions-test'
+ask.topic.notify: 'answers-test'
+#
+# The publisher is a route name: the platform test binds a recorder to it, as an installation without Kafka
+# binds a publisher of its own.
+#
+ask.publish.route: 'test.ask.publisher'

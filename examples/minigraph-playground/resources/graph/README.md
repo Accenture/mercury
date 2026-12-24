@@ -130,6 +130,62 @@ curl -s -X POST http://127.0.0.1:8085/api/graph/plan-assistant \
 owner told, a resume without an answer re-advising without telling the channels again, the answer written into the plan,
 and the acknowledgement and the outcome delivered as advices.
 
+### `contract-review`, `order-assistant-next` and `plan-assistant-next` - ask a person on a topic
+
+Three graphs on the hold path of RFC-0022, which is open: the graph publishes one question to a Kafka topic with a
+signed resume link, suspends, and takes the reply on its own endpoint, where `ask.answer` verifies it. They stand
+beside `order-assistant` and `plan-assistant` until the protocol is proven by its live drive. The models are the
+Java example's, byte for byte, and the draft guide is that repository's `docs/guides/ask-a-person-protocol.md`.
+The functions are the `extensions/ask-person` crate's.
+
+- **`contract-review`** is deterministic - no model. A clause that differs from the template goes to the
+  contract's owner as one question with two items, a choice and a text, mapped from a dataset node. It is the
+  smallest graph that asks.
+- **`order-assistant-next`** is the order assistant: the refund, a marked write, becomes one yes-or-no item whose
+  context holds the call. The question is screened `human`, so an answer of kind `ai` is refused.
+- **`plan-assistant-next`** is the planning assistant: the model's question for the owner becomes one choice
+  item, its options as values and labels. The question is screened `both`.
+
+The hold path is the same in the three: `ask` (`ask.person`), the `hold` checkpoint, `suspend`; a resumed run
+continues at `answer` (`ask.answer`), and `settle` routes on its result. The `gate` on the resume node's fresh path
+answers 409 `already-answered` to a reply that finds nothing waiting. A refused reply gets the refusal's status and
+reason and the run holds again. An accepted answer is published to the notify topic before the graph continues,
+and the outcome follows as a notification. A loop that fails after an accepted answer ends the run and is
+reported: these graphs do not ask again, because the loop runs an approved call before the next model turn.
+
+No gateway reads the topics yet, so a run is driven by hand. It needs Redis, a broker and the signing text:
+
+```bash
+# Redis and a broker: the helpers of the Java repository (mercury-composable) serve both
+java -jar helpers/redis-standalone/target/redis-standalone-<version>.jar            # 127.0.0.1:6379
+java -jar helpers/kafka-standalone/target/kafka-standalone-<version>-exec.jar       # 127.0.0.1:9092
+export ASK_TOKEN_KEY='a long random text'
+cargo run -p minigraph-playground -- -Dkafka.producer.enabled=true
+
+# 1. the clause - the graph asks and suspends
+curl -s -X POST http://127.0.0.1:8085/api/graph/contract-review -H 'content-type: application/json' \
+  -H 'x-correlation-id: contract101' \
+  -d '{"contract": "C-2041", "clause": 14, "supplier_wording": "The liability is limited to the contract value."}'
+# -> {"type": "waiting", "question_id": "3f91...", "expires_at": "2026-12-25T23:48:11Z", "cid": "contract101", "run": "fresh"}
+
+# 2. read the question from the topic "ask-person" with any Kafka client: its "resume" object is the request that
+#    answers it - the URL, the X-Correlation-Id header and the X-Resume-Token header
+curl -s -X POST http://127.0.0.1:8085/api/graph/contract-review -H 'content-type: application/json' \
+  -H 'x-correlation-id: contract101' -H 'x-resume-token: v1.eyJjIjoi...' \
+  -d '{"answers": [{"id": "wording", "value": "supplier"}, {"id": "note", "value": "Accepted as drafted"}],
+       "answered_by": {"kind": "human", "id": "jane.doe", "via": "curl"}}'
+# -> {"type": "decided", "wording": "supplier", "note": "Accepted as drafted", "answered_by": {...}, "run": "resume"}
+```
+
+The topic `notify-person` then holds the answer and the notification. The same reply sent again is answered 409.
+The application's Kafka producer is off by default (`kafka.producer.enabled=false`), so that it starts without a
+broker; without the switch the first request is answered 503, "the question could not be published to topic
+'ask-person'". The two assistants are driven the same way, with the LLM helper as for the shipped graphs.
+
+`tests/ask_protocol_graphs.rs` runs the three graphs without a broker
+(`cargo test -p minigraph-playground --test ask_protocol_graphs`): the stand-in of `tests/common/ask_publisher.rs`
+is bound to `ask.publish.route` and records what is published, and the test plays the gateway.
+
 ### `diagram-assistant` - an MCP server's tool in the catalog
 
 The same agent loop with one tool that reaches an MCP server: the catalog row `render_diagram` maps to `diagram.render`,

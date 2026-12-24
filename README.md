@@ -51,7 +51,9 @@ model turns through a language pack's `llm.chat` and calls a route for each tool
 `mercury-log-masking` for an elective filter that applies the rules of your `log-masking.yaml` to a
 line before the engine's logger writes it, or `mercury-minigraph-deploy-redis` to hold the hot-deployed graph
 sets in Redis in place of a shared folder - the recommended mode of hot deployment for production, where the
-folder is for local development and tests (on crates.io from the release after 4.12.33).)
+folder is for local development and tests (on crates.io from the release after 4.12.33), or `mercury-ask-person`
+for `ask.person`, `ask.answer` and `notify.person`, the engine side of the ask-a-person protocol of RFC-0022,
+which is open (on crates.io from the release after 4.12.33).)
 
 ## Quick start
 

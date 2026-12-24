@@ -73,6 +73,12 @@ impl EntryPoint for PlaygroundApp {
             minigraph_playground::order_book::REFUND_ISSUE_ROUTE,
             minigraph_playground::diagram::DIAGRAM_RENDER_ROUTE
         );
+        // ask a person on a topic (RFC-0022, open): the extension's three routes and its publisher
+        log::info!(
+            "Ask a person on a topic: {:?}, published through {}",
+            minigraph_playground::ASK_PERSON_ROUTES,
+            minigraph_playground::ASK_PUBLISH_ROUTE
+        );
         Ok(())
     }
 }

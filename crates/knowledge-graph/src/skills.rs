@@ -576,8 +576,14 @@ pub async fn task(
     };
     // every request of the fan-out reports through the node's one relay
     let mut with_relay = Vec::with_capacity(requests.len());
-    for request in requests {
-        with_relay.push(with_graph_context(request, &instance, &node).await);
+    for (i, request) in requests.into_iter().enumerate() {
+        // the node's own element: its position wins over the index of a graph that is itself an
+        // iteration
+        with_relay.push(
+            with_graph_context(request, &instance, &node)
+                .await
+                .set_header(crate::common::ITERATION_INDEX_HEADER, &i.to_string()),
+        );
     }
     let requests = with_relay;
     // the elements run in list order, `concurrency` of them at a time
@@ -621,6 +627,13 @@ pub const X_NODE: &str = "x-node";
 /// without the author mapping anything - and the node's relay as `x-return-path` for a
 /// node that carries `progress` in a watched run (RFC-0011 section 8.4; Java
 /// `GraphTask.withGraphContext`).
+///
+/// A request that is one iteration of a `for_each` also carries `x-iteration-index`, so that a
+/// function can tell (RFC-0022 section 4.1): here the index of the graph itself, when it runs as
+/// one iteration of a parent's fan-out, and in the node's own fan-out the position of the
+/// element, which `graph_task` sets after this call. The header is absent for any other request:
+/// the engine alone states an iteration, so `build_task_request` leaves out a value that the
+/// node's input mapping gave the header.
 async fn with_graph_context(
     request: EventEnvelope,
     instance: &GraphInstance,
@@ -629,6 +642,14 @@ async fn with_graph_context(
     let request = request
         .set_header(X_GRAPH_ID, &instance.graph_id)
         .set_header(X_NODE, node.get_alias());
+    let iteration = {
+        let state = instance.state.lock().expect("graph state machine");
+        crate::suspend::get_iteration_index(&state)
+    };
+    let request = match iteration {
+        Some(index) => request.set_header(crate::common::ITERATION_INDEX_HEADER, &index),
+        None => request,
+    };
     match crate::common::return_path_for(instance, node).await {
         Some(return_path) => request.set_header(crate::progress::X_RETURN_PATH, &return_path),
         None => request,
@@ -738,7 +759,10 @@ fn build_task_request(
         }
     }
     for (key, value) in request_headers {
-        request = request.set_header(&key, &value);
+        // the engine alone states an iteration (RFC-0022 section 4.1): see with_graph_context
+        if key != crate::common::ITERATION_INDEX_HEADER {
+            request = request.set_header(&key, &value);
+        }
     }
     Ok(request.set_raw_body(body))
 }
