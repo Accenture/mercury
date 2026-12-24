@@ -4,7 +4,7 @@
   released hold path is ADR-0039's and the shipped `order-assistant` and `plan-assistant` stay as they are. The
   build has nine steps over four repositories, one pull request for each change; the Java half of the first
   two is mercury-composable #764 and #765.
-  - **Increment 254, the engine side (step 3):** the crate `mercury-ask-person` with `ask.person`, `ask.answer`
+  - **Increment 254, #471, the engine side (step 3):** the crate `mercury-ask-person` with `ask.person`, `ask.answer`
     and `notify.person`; the contract's vector file, the Java repository's byte for byte; `x-iteration-index` in
     the graph context of `graph.task`; `contract-review`, `order-assistant-next` and `plan-assistant-next` in
     the Playground example, the Java example's files byte for byte.
