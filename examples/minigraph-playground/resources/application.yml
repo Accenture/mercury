@@ -59,5 +59,26 @@ serializer.null.transport: false
 # (diagram.render keeps the image out of band and gives the model a reference).
 diagram.store.folder: /tmp/rendered_diagrams
 
+#
+# Ask a person on a topic (RFC-0022, open) - the hold path of the contract-review, order-assistant-next and
+# plan-assistant-next demo graphs. ask.person publishes a question with a signed resume link to the topic
+# "ask-person"; ask.answer verifies the reply and publishes the answer to "notify-person". See graph/README.md.
+#
+# The signing text of the resume token comes from the environment and has no default: without it ask.person
+# refuses to issue a token and names this key. Every engine instance of an installation shares it.
+#
+ask.token.key: ${ASK_TOKEN_KEY:}
+#
+# The graph endpoint as a gateway reaches it. The default is this application on the local machine.
+#
+# ask.resume.url: http://127.0.0.1:${rest.server.port}/api/graph/{graph_id}
+#
+# The publisher is simple.kafka.notification of minimalist-kafka. Its producer is off here, so that the
+# application starts without a broker and writes no reconnect lines: until it is on, ask.person fails with 503
+# and the three graphs stop with that error. Start a broker (the Java repository's helpers/kafka-standalone,
+# 127.0.0.1:9092) and run with -Dkafka.producer.enabled=true to ask for real.
+#
+kafka.producer.enabled: false
+
 info.app.description: 'mercury MiniGraph Playground (active knowledge graph)'
 show.application.properties: 'application.name, app.env, rest.server.port'

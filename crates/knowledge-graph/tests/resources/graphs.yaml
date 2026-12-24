@@ -192,3 +192,8 @@ graphs:
   - 'unit-test-foreach-10'
   - 'unit-test-foreach-11'
   - 'unit-test-foreach-12'
+  # the graph context of a task request says when the request is one iteration of a for_each (RFC-0022)
+  - 'unit-test-context-1'
+  - 'unit-test-context-2'
+  - 'unit-test-context-3'
+  - 'unit-test-context-4'

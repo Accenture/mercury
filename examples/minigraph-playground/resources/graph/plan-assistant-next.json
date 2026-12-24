@@ -1,0 +1,753 @@
+{
+  "nodes": [
+    {
+      "alias": "root",
+      "types": [
+        "Root"
+      ],
+      "properties": {
+        "name": "plan-assistant-next",
+        "purpose": "The plan-assistant on the hold path of RFC-0022, beside the shipped graph until the protocol is proven by its live drive: the model drafts two or three plans for a task and asks the product owner which to follow through ask_owner, a catalog row marked ask: true with no route. The graph puts the question to a person through ask.person - one question on a topic, the options as a choice - suspends, and takes the owner's reply on its own endpoint; the answer goes back to the model as the call's result"
+      }
+    },
+    {
+      "alias": "knowledge",
+      "types": [
+        "Island"
+      ],
+      "properties": {
+        "skill": "graph.island",
+        "purpose": "The knowledge layer: the tool catalog with the one ask row, and the handlers"
+      }
+    },
+    {
+      "alias": "plan-tools",
+      "types": [
+        "ToolCatalog"
+      ],
+      "properties": {
+        "tools": "[\n  {\n    \"name\": \"ask_owner\",\n    \"ask\": true,\n    \"description\": \"Ask the product owner one question with two to four options - the plans you drafted, one line each - and carry on with the one the owner picks. The owner's answer comes back as this call's result: one of the options, or the owner's own words.\",\n    \"input_schema\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"question\": {\n          \"type\": \"string\",\n          \"minLength\": 1,\n          \"maxLength\": 300\n        },\n        \"options\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\",\n            \"minLength\": 1,\n            \"maxLength\": 200\n          },\n          \"minItems\": 2,\n          \"maxItems\": 4\n        }\n      },\n      \"required\": [\n        \"question\",\n        \"options\"\n      ],\n      \"additionalProperties\": false\n    }\n  }\n]",
+        "purpose": "The agent's tool catalog: one row, ask_owner, marked ask: true and bound to no route - a question for a person, answered through the resume. Its input schema shapes the question and the options the model may put"
+      }
+    },
+    {
+      "alias": "resume",
+      "types": [
+        "Resume"
+      ],
+      "properties": {
+        "skill": "graph.resume",
+        "task": "v1.redis.retrieve.model",
+        "purpose": "Restore the suspended run of this correlation id, if any: a resumed run continues past the hold checkpoint into answer. A fresh run flows through the gate to check-input"
+      }
+    },
+    {
+      "alias": "gate",
+      "types": [
+        "Decision"
+      ],
+      "properties": {
+        "skill": "graph.math",
+        "statement": [
+          "MAPPING: text(={input.header.x-resume-token}) -> model.token_probe",
+          "IF: {model.token_probe} == '=null'\nTHEN: check-input\nELSE: answered"
+        ],
+        "purpose": "The resume node's fresh path tests one thing (RFC-0022): a request that carries X-Resume-Token is a reply that found nothing waiting - the question was answered, or its suspension expired - and must never start a new run. A request without the header is a new run"
+      }
+    },
+    {
+      "alias": "answered",
+      "types": [
+        "Mapper"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "int(409) -> output.status",
+          "text(already-answered) -> output.body.type",
+          "text(Nothing waits for this transaction - another reply was first, or the question expired) -> output.body.message",
+          "model.cid -> output.body.cid",
+          "model.run -> output.body.run"
+        ],
+        "purpose": "A reply that found nothing waiting: 409 already-answered. The transaction is not restarted, and the answer message of the reply that was first is on the notify topic or on its way"
+      }
+    },
+    {
+      "alias": "check-input",
+      "types": [
+        "Decision"
+      ],
+      "properties": {
+        "skill": "graph.math",
+        "statement": [
+          "MAPPING: text(={input.body.task}) -> model.task_probe",
+          "IF: {model.task_probe} == '=null'\nTHEN: reject\nELSE: plan"
+        ],
+        "purpose": "A fresh run needs the task before any token is spent"
+      }
+    },
+    {
+      "alias": "reject",
+      "types": [
+        "Mapper"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "int(400) -> output.status",
+          "text(rejected) -> output.body.type",
+          "text(Missing task. Describe the task to plan in the 'task' field) -> output.body.message"
+        ],
+        "purpose": "Reject a request without a task"
+      }
+    },
+    {
+      "alias": "plan",
+      "types": [
+        "Task"
+      ],
+      "properties": {
+        "skill": "graph.task",
+        "task": "llm.run",
+        "ttl": "55s",
+        "exception": "failed",
+        "progress": "Drafting the plans",
+        "input": [
+          "f:json(plan-tools.tools) -> tools",
+          "text(You are the planning assistant of a software team. For the task you are given, draft two or three candidate plans, one line each, and ask the product owner which to follow with the ask_owner tool - never decide for the owner. When the answer comes back, write the plan for the chosen option in three to five short steps and name the option you were given.) -> system",
+          "input.body.task -> prompt",
+          "text(write) -> mode",
+          "int(6) -> max_turns",
+          "text(50s) -> timeout",
+          "model.agent.conversation -> conversation",
+          "model.agent.turn -> turn",
+          "model.agent.approval -> approval",
+          "model.answer.decisions -> decisions"
+        ],
+        "output": [
+          "result.status -> model.agent.status",
+          "result.text -> model.agent.text",
+          "result.conversation -> model.agent.conversation",
+          "result.turn -> model.agent.turn",
+          "result.turns -> model.agent.turns",
+          "result.approval -> model.agent.approval",
+          "result.calls -> model.agent.calls",
+          "result.usage -> model.agent.usage",
+          "result.model -> model.agent.model",
+          "result.refusal -> model.agent.refusal",
+          "result.cap -> model.agent.cap"
+        ],
+        "purpose": "The agent loop: the model drafts the plans and asks the owner through the ask row; the call waits in every mode but unattended. A resumed run supplies the conversation, the turn, the approval block kept in the model and the decision that ask.answer built from the owner's answer, and the loop carries on"
+      }
+    },
+    {
+      "alias": "route",
+      "types": [
+        "Decision"
+      ],
+      "properties": {
+        "skill": "graph.math",
+        "statement": [
+          "IF: {model.agent.status} == 'approval'\nTHEN: ask\nELSE: next",
+          "IF: {model.agent.status} == 'done'\nTHEN: respond\nELSE: stopped"
+        ],
+        "purpose": "The graph decides on the loop's status: the plan, a question that waits for the owner - put to the owner through ask, then held at the hold checkpoint - or a stop"
+      }
+    },
+    {
+      "alias": "respond",
+      "types": [
+        "Mapper"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "text(answer) -> output.body.type",
+          "model.agent.text -> output.body.message",
+          "model.agent.turn -> output.body.turn",
+          "model.agent.calls -> output.body.calls",
+          "model.agent.usage -> output.body.usage",
+          "model.agent.model -> output.body.model",
+          "model.cid -> output.body.cid",
+          "model.run -> output.body.run",
+          "text(The planning assistant wrote the plan) -> model.report.summary",
+          "model.agent.text -> model.report.details"
+        ],
+        "purpose": "The plan for the option the owner picked, with the call log and the usage"
+      }
+    },
+    {
+      "alias": "stopped",
+      "types": [
+        "Mapper"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "int(422) -> output.status",
+          "text(stopped) -> output.body.type",
+          "text(The model stopped without a plan. The status says why) -> output.body.message",
+          "model.agent.status -> output.body.status",
+          "model.agent.refusal -> output.body.refusal",
+          "model.agent.cap -> output.body.cap",
+          "model.agent.calls -> output.body.calls",
+          "model.agent.turn -> output.body.turn",
+          "model.cid -> output.body.cid",
+          "text(The planning assistant stopped without a plan) -> model.report.summary",
+          "model.agent.status -> model.report.details"
+        ],
+        "purpose": "A refusal or a cap: the run ends and the caller learns why"
+      }
+    },
+    {
+      "alias": "ask",
+      "types": [
+        "Task"
+      ],
+      "properties": {
+        "skill": "graph.task",
+        "task": "ask.person",
+        "ttl": "15s",
+        "exception": "ask-failed",
+        "input": [
+          "model.cid -> correlation_id",
+          "text(Planning assistant: the owner picks one of the plans the model drafted) -> description",
+          "text(The planning assistant asks which plan to follow) -> summary",
+          "model.agent.approval.calls -> calls",
+          "model.agent.turn -> turn",
+          "model.agent.conversation -> conversation",
+          "text(both) -> screening",
+          "text(2d) -> ttl"
+        ],
+        "output": [
+          "result -> model.ask"
+        ],
+        "purpose": "Ask a person (RFC-0022): the waiting ask call goes to ask.person, which makes one item of it - the model's question as the prompt and its options as a choice - issues the signed resume token and publishes one question to the question topic. The screening is both, set at design time: the owner or the auto-pilot agent may answer, whoever is first. The ttl is the suspend node's. The result - the question without its resume link, the notify topic and the call that waits - is kept in the model for answer"
+      }
+    },
+    {
+      "alias": "ask-failed",
+      "types": [
+        "Handler"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "error.code -> output.status",
+          "text(error) -> output.body.type",
+          "error.message -> output.body.message",
+          "error.source -> output.body.source",
+          "model.cid -> output.body.cid"
+        ],
+        "purpose": "ask.person failed - the question could not be published, the signing text is not set, or the input was refused. A wait that nobody can answer must not begin, so the run stops with the error and nothing is suspended"
+      }
+    },
+    {
+      "alias": "hold",
+      "types": [
+        "Checkpoint"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "text(waiting) -> output.body.type",
+          "model.ask.question_id -> output.body.question_id",
+          "model.ask.expires_at -> output.body.expires_at",
+          "model.agent.turn -> output.body.turn",
+          "model.ask.question.items -> output.body.items",
+          "model.cid -> output.body.cid",
+          "model.run -> output.body.run"
+        ],
+        "purpose": "The checkpoint: stage the reply to the caller - the turn, the items of the question, the question's id and its expiry, never the token, which is on the question topic alone - then pause. A resumed run continues at answer and never asks again, so a question is published once. It writes neither a status nor a message: a refusal staged by refused stays in the reply of the request that was refused"
+      }
+    },
+    {
+      "alias": "suspend",
+      "types": [
+        "Suspend"
+      ],
+      "properties": {
+        "skill": "graph.suspend",
+        "task": "v1.redis.persist.model",
+        "ttl": "2d",
+        "purpose": "Persist the run under graph:plan-assistant-next:{cid} for 2d - the ttl ask.person was given, so the token expires when the first suspension does. A hold after a refusal suspends again for a fresh 2d while the token keeps its expiry (the engine takes the ttl as written)"
+      }
+    },
+    {
+      "alias": "answer",
+      "types": [
+        "Task"
+      ],
+      "properties": {
+        "skill": "graph.task",
+        "task": "ask.answer",
+        "ttl": "15s",
+        "exception": "refused",
+        "input": [
+          "model.ask.question -> question",
+          "model.cid -> correlation_id",
+          "input.header.x-resume-token -> token",
+          "input.body.answers -> answers",
+          "input.body.answered_by -> answered_by",
+          "model.ask.notify_topic -> notify_topic",
+          "model.ask.calls -> calls"
+        ],
+        "output": [
+          "result -> model.answer"
+        ],
+        "purpose": "A resumed run lands here. ask.answer verifies the reply against the question kept in the model - the token's signature, its graph and transaction, its expiry, its question, who answered, the screening rule, every item answered once - and publishes the answer message before it returns. A request without a token is not a reply: it answers accepted false and publishes nothing"
+      }
+    },
+    {
+      "alias": "settle",
+      "types": [
+        "Decision"
+      ],
+      "properties": {
+        "skill": "graph.math",
+        "statement": [
+          "RESET: hold, answer, settle",
+          "MAPPING: text(={model.answer.accepted}) -> model.accepted_probe",
+          "IF: {model.accepted_probe} == '=true'\nTHEN: next\nELSE: hold",
+          "RESET: plan, route, ask",
+          "NEXT: plan"
+        ],
+        "purpose": "The graph decides on ask.answer's result: a request without a token - the caller's retry or poll - holds again with the same staged reply; an accepted answer resets the loop node and runs it again with the decision, and the owner's answer goes back to the model as the ask call's result"
+      }
+    },
+    {
+      "alias": "refused",
+      "types": [
+        "Decision"
+      ],
+      "properties": {
+        "skill": "graph.math",
+        "statement": [
+          "RESET: hold, answer, settle, refused",
+          "MAPPING: error.code -> output.status",
+          "MAPPING: error.message -> output.body.message",
+          "NEXT: hold"
+        ],
+        "purpose": "ask.answer refused the reply: the refusal's status and reason are staged for the sender - the reason names the rule and never the token - and the run goes back to hold, which pauses again. The question is as it was"
+      }
+    },
+    {
+      "alias": "follow-up",
+      "types": [
+        "Decision"
+      ],
+      "properties": {
+        "skill": "graph.math",
+        "statement": [
+          "MAPPING: text(={model.ask.question_id}) -> model.asked_probe",
+          "IF: {model.asked_probe} == '=null'\nTHEN: end\nELSE: report"
+        ],
+        "purpose": "A run that asked nobody tells nobody: only a transaction that put a question to a person reports its outcome - an answer, a stop or a failure - on the notify topic"
+      }
+    },
+    {
+      "alias": "report",
+      "types": [
+        "Task"
+      ],
+      "properties": {
+        "skill": "graph.task",
+        "task": "notify.person",
+        "ttl": "15s",
+        "exception": "report-failed",
+        "input": [
+          "model.cid -> correlation_id",
+          "model.report.summary -> summary",
+          "model.report.details -> details",
+          "model.agent.turn -> turn",
+          "model.ask.question_id -> question_id"
+        ],
+        "output": [
+          "result.id -> model.report.id"
+        ],
+        "purpose": "Tell the owner who answered what became of it: notify.person publishes one notification with the plan to the notify topic. The response to the caller is already staged and this call never changes it"
+      }
+    },
+    {
+      "alias": "report-failed",
+      "types": [
+        "Handler"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "error.message -> model.report.error"
+        ],
+        "purpose": "notify.person could not publish: the run ends with its staged response regardless. A broker that is down never stops a run for a notification"
+      }
+    },
+    {
+      "alias": "failed",
+      "types": [
+        "Handler"
+      ],
+      "properties": {
+        "skill": "graph.data.mapper",
+        "mapping": [
+          "error.code -> output.status",
+          "text(error) -> output.body.type",
+          "error.message -> output.body.message",
+          "error.source -> output.body.source",
+          "model.cid -> output.body.cid",
+          "text(The planning assistant failed, and the run ended) -> model.report.summary",
+          "error.message -> model.report.details"
+        ],
+        "purpose": "The loop's own failure: a bad catalog, or llm.chat unreachable or failing. The run ends with the error, and when the owner had been asked, follow-up reports it. The graph does not ask again: the answer was accepted and its question is closed"
+      }
+    },
+    {
+      "alias": "end",
+      "types": [
+        "End"
+      ],
+      "properties": {}
+    }
+  ],
+  "connections": [
+    {
+      "source": "root",
+      "target": "knowledge",
+      "relations": [
+        {
+          "type": "contains",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "root",
+      "target": "resume",
+      "relations": [
+        {
+          "type": "start",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "knowledge",
+      "target": "plan-tools",
+      "relations": [
+        {
+          "type": "tools",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "knowledge",
+      "target": "failed",
+      "relations": [
+        {
+          "type": "handler",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "knowledge",
+      "target": "ask-failed",
+      "relations": [
+        {
+          "type": "handler",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "knowledge",
+      "target": "refused",
+      "relations": [
+        {
+          "type": "handler",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "knowledge",
+      "target": "report-failed",
+      "relations": [
+        {
+          "type": "handler",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "resume",
+      "target": "gate",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "gate",
+      "target": "check-input",
+      "relations": [
+        {
+          "type": "fresh",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "gate",
+      "target": "answered",
+      "relations": [
+        {
+          "type": "late",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "answered",
+      "target": "end",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "check-input",
+      "target": "plan",
+      "relations": [
+        {
+          "type": "valid",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "check-input",
+      "target": "reject",
+      "relations": [
+        {
+          "type": "invalid",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "reject",
+      "target": "end",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "plan",
+      "target": "route",
+      "relations": [
+        {
+          "type": "outcome",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "route",
+      "target": "respond",
+      "relations": [
+        {
+          "type": "done",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "route",
+      "target": "stopped",
+      "relations": [
+        {
+          "type": "stopped",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "route",
+      "target": "ask",
+      "relations": [
+        {
+          "type": "approval",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "ask",
+      "target": "hold",
+      "relations": [
+        {
+          "type": "asked",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "ask-failed",
+      "target": "end",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "hold",
+      "target": "suspend",
+      "relations": [
+        {
+          "type": "checkpoint",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "hold",
+      "target": "answer",
+      "relations": [
+        {
+          "type": "resumed",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "suspend",
+      "target": "end",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "answer",
+      "target": "settle",
+      "relations": [
+        {
+          "type": "outcome",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "settle",
+      "target": "plan",
+      "relations": [
+        {
+          "type": "accepted",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "settle",
+      "target": "hold",
+      "relations": [
+        {
+          "type": "again",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "refused",
+      "target": "hold",
+      "relations": [
+        {
+          "type": "again",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "respond",
+      "target": "follow-up",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "stopped",
+      "target": "follow-up",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "follow-up",
+      "target": "report",
+      "relations": [
+        {
+          "type": "asked",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "follow-up",
+      "target": "end",
+      "relations": [
+        {
+          "type": "nobody",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "report",
+      "target": "end",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "report-failed",
+      "target": "end",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "source": "failed",
+      "target": "follow-up",
+      "relations": [
+        {
+          "type": "then",
+          "properties": {}
+        }
+      ]
+    }
+  ]
+}

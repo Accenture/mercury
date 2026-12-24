@@ -411,7 +411,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-18 | uses: 15 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-24 | uses: 16 | tier: active | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -429,11 +429,11 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-18 | uses: 22 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-24 | uses: 23 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
-  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. Increment 249 added `mercury-minigraph-deploy-redis`: 30 and fifteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
+  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. Increment 249 added `mercury-minigraph-deploy-redis`: 30 and fifteen. Increment 254 added `mercury-ask-person`: 31 and sixteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
   carry no version, so the gate passes each published crate with `-p` - the members whose `publish` is not
   `false`, read from `cargo metadata --no-deps` - to `cargo package --locked --offline`, from the committed tree
   and with the build verification on (a minute and a half). The memory files are outside every package and do not
@@ -459,7 +459,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-18 | uses: 11 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-24 | uses: 12 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
   Increment 251, #468, merge `813abc9d`, MERGED the same day, on the maintainer's word for both repositories;
@@ -493,7 +493,7 @@ layers shipped; the two above have held through every re-verify.)*
   `kafka.health.timeout`), since a route is no configuration key. The configuration reference states the rule
   (*Naming a key*). The Java fact is `conv-config-key-value-or-parent`; the design it came out of is the Java
   register's RFC-0021, whose build has a twin here in the same sprint.
-  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-005326 -->
+  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-24 | uses: 3 | tier: active | origin: 2026-12-18-005326 -->
 
 - **A blocking trait over an asynchronous client owns a runtime of its own, and code that runs a Redis script
   is tested against the double with a twin of the script and against a real server (2026-12-18, Increment

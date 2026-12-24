@@ -1,0 +1,5346 @@
+{
+  "spec": "ask-person/1",
+  "about": "The contract of RFC-0022 as cases: the resume token, the three functions of the engine's extension and what a consumer does with a message. Each implementation runs every case that applies to it. The signing texts are fixtures and sign nothing else.",
+  "settings": {
+    "token_key": "vector-signing-text-current",
+    "previous_key": "vector-signing-text-previous",
+    "resume_url": "https://graphs.example.com/api/graph/{graph_id}",
+    "question_topic": "ask-person",
+    "notify_topic": "notify-person",
+    "correlation_header": "X-Correlation-Id"
+  },
+  "token": {
+    "about": "v1.<payload>.<mac>: the canonical JSON of {c,e,g,q} - keys sorted, no spaces, Unicode kept - and its HMAC-SHA256 under the signing text's UTF-8 bytes, each part base64url without padding. A token is verified against the signing texts in order; e is epoch seconds and is not judged here.",
+    "issue": [
+      {
+        "name": "a token",
+        "payload": {
+          "g": "contract-review",
+          "c": "contract101",
+          "q": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "e": 1798097420
+        },
+        "signing_text": "vector-signing-text-current",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8"
+      },
+      {
+        "name": "a correlation id beyond ASCII is kept as it is",
+        "payload": {
+          "g": "contract-review",
+          "c": "合同-101",
+          "q": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "e": 1798097420
+        },
+        "signing_text": "vector-signing-text-current",
+        "token": "v1.eyJjIjoi5ZCI5ZCMLTEwMSIsImUiOjE3OTgwOTc0MjAsImciOiJjb250cmFjdC1yZXZpZXciLCJxIjoiN2YzYTljMmU1YjFkNGY2MGE4YzNlN2QyYjlmNDFhMDYifQ.ltAfOqz6kmO7nnayW3c5rtWpiw9ooQb2CTDtNpERiB8"
+      }
+    ],
+    "verify": [
+      {
+        "name": "signed with the current text",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+        "signing_texts": [
+          "vector-signing-text-current",
+          "vector-signing-text-previous"
+        ],
+        "payload": {
+          "g": "contract-review",
+          "c": "contract101",
+          "q": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "e": 1798097420
+        }
+      },
+      {
+        "name": "signed with the previous text, during a rotation",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.O2MYUbevCPcBHvt4Omzcrg_4eXQwGJJzHyEocYOaqjE",
+        "signing_texts": [
+          "vector-signing-text-current",
+          "vector-signing-text-previous"
+        ],
+        "payload": {
+          "g": "contract-review",
+          "c": "contract101",
+          "q": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "e": 1798097420
+        }
+      },
+      {
+        "name": "signed by another installation",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.RiWPfWSWtI6ZCjEXMbdc_xUp2E1Vr8jtDMEH7C5q8Kc",
+        "signing_texts": [
+          "vector-signing-text-current",
+          "vector-signing-text-previous"
+        ],
+        "status": 401,
+        "reason": "the token's signature is invalid"
+      },
+      {
+        "name": "the previous text is not accepted once it is retired",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.O2MYUbevCPcBHvt4Omzcrg_4eXQwGJJzHyEocYOaqjE",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token's signature is invalid"
+      },
+      {
+        "name": "two parts",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "an empty part",
+        "token": "v1..dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "another version",
+        "token": "v2.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token's version is not supported"
+      },
+      {
+        "name": "padding on a part",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0=.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "a character outside base64url",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In+.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "a signature that is not as long as the MAC",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "a payload changed after it was signed",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDIiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token's signature is invalid"
+      },
+      {
+        "name": "signed, but with a space in the payload",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCAiZSI6MTc5ODA5NzQyMCwiZyI6ImNvbnRyYWN0LXJldmlldyIsInEiOiI3ZjNhOWMyZTViMWQ0ZjYwYThjM2U3ZDJiOWY0MWEwNiJ9.cOVLyRfK-xiBnTBbbOJqjUiwAkqMtYcRBJIeYwojpVk",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "signed, but with a fifth field",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2IiwidCI6Mn0.SGjd22y-LtPoTLYNvyJ3iAkexWAZyD5jT_p_4sjhTXo",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "signed, but with a field missing",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3In0.yzejO6Bq0HV_DrsS3ZwnYAHrpTMKd8TXfY1kZV3dr5I",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "signed, but the expiry is not a whole number",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLjAsImciOiJjb250cmFjdC1yZXZpZXciLCJxIjoiN2YzYTljMmU1YjFkNGY2MGE4YzNlN2QyYjlmNDFhMDYifQ.AgVUMHG1ht3mPZSUaeQXhbhc6B4LJJlS_8VovlHxQL8",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "signed, but the expiry is text",
+        "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoiMTc5ODA5NzQyMCIsImciOiJjb250cmFjdC1yZXZpZXciLCJxIjoiN2YzYTljMmU1YjFkNGY2MGE4YzNlN2QyYjlmNDFhMDYifQ.qkYK_xk1Klm6MsPvf1eamop7QGB_DCwxTjHfa8jV0Rk",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      },
+      {
+        "name": "signed, but the payload is not JSON",
+        "token": "v1.bm90IGpzb24.6W_ZxgDAq3nfXbUQfGMNbW7E657eIqUBdc-tA3wtgpY",
+        "signing_texts": [
+          "vector-signing-text-current"
+        ],
+        "status": 401,
+        "reason": "the token is malformed"
+      }
+    ]
+  },
+  "ask": {
+    "about": "ask.person: the request's headers and input, the ids it draws in order and the time; then what it publishes and returns, or the status and reason of its refusal. A case may replace a setting, and a publisher that fails answers no publish.",
+    "cases": [
+      {
+        "name": "a choice, with every optional field",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "ask-person",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "ask",
+                "turn": 2,
+                "description": "Contract review: a clause needs the owner's decision",
+                "summary": "Clause 14 differs from the template",
+                "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+                "items": [
+                  {
+                    "id": "a1",
+                    "kind": "choice",
+                    "prompt": "Which wording applies?",
+                    "options": [
+                      {
+                        "value": "1",
+                        "label": "Keep the template"
+                      },
+                      {
+                        "value": "2",
+                        "label": "Accept the supplier's wording"
+                      }
+                    ]
+                  }
+                ],
+                "context": {
+                  "clause": 14
+                },
+                "screening": "both",
+                "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+                "expires_at": "2026-12-24T07:30:20Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/contract-review",
+                  "headers": {
+                    "X-Correlation-Id": "contract101",
+                    "X-Resume-Token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "contract-review",
+              "correlation_id": "contract101",
+              "node": "ask",
+              "turn": 2,
+              "description": "Contract review: a clause needs the owner's decision",
+              "summary": "Clause 14 differs from the template",
+              "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+              "items": [
+                {
+                  "id": "a1",
+                  "kind": "choice",
+                  "prompt": "Which wording applies?",
+                  "options": [
+                    {
+                      "value": "1",
+                      "label": "Keep the template"
+                    },
+                    {
+                      "value": "2",
+                      "label": "Accept the supplier's wording"
+                    }
+                  ]
+                }
+              ],
+              "context": {
+                "clause": 14
+              },
+              "screening": "both",
+              "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+              "expires_at": "2026-12-24T07:30:20Z"
+            },
+            "notify_topic": "notify-person"
+          }
+        }
+      },
+      {
+        "name": "the defaults: a person answers, and a time to live in seconds",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "confirm"
+        },
+        "input": {
+          "correlation_id": "report-7",
+          "description": "Daily report",
+          "summary": "The report is ready to send",
+          "items": [
+            {
+              "id": "ok",
+              "kind": "yes_no",
+              "prompt": "Send the report?"
+            }
+          ],
+          "ttl": 3600
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "ask-person",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "daily-report"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "daily-report",
+                "correlation_id": "report-7",
+                "node": "confirm",
+                "description": "Daily report",
+                "summary": "The report is ready to send",
+                "items": [
+                  {
+                    "id": "ok",
+                    "kind": "yes_no",
+                    "prompt": "Send the report?"
+                  }
+                ],
+                "screening": "human",
+                "expires_at": "2026-12-22T08:30:20Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/daily-report",
+                  "headers": {
+                    "X-Correlation-Id": "report-7",
+                    "X-Resume-Token": "v1.eyJjIjoicmVwb3J0LTciLCJlIjoxNzk3OTI4MjIwLCJnIjoiZGFpbHktcmVwb3J0IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Ka-0URe4XRpnxtsSgdZv62eHFIxvvf_0P7Zx3oyu_dg"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-22T08:30:20Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "daily-report",
+              "correlation_id": "report-7",
+              "node": "confirm",
+              "description": "Daily report",
+              "summary": "The report is ready to send",
+              "items": [
+                {
+                  "id": "ok",
+                  "kind": "yes_no",
+                  "prompt": "Send the report?"
+                }
+              ],
+              "screening": "human",
+              "expires_at": "2026-12-22T08:30:20Z"
+            },
+            "notify_topic": "notify-person"
+          }
+        }
+      },
+      {
+        "name": "the loop's calls: a marked write, an ask row with options, and a call that does not wait",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "order-assistant",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "order-55",
+          "description": "Order assistant: the agent waits for a person",
+          "summary": "A refund and a question wait",
+          "calls": [
+            {
+              "id": "call_1",
+              "name": "refund_order",
+              "route": "v1.refund.order",
+              "input": {
+                "order": "A-17",
+                "amount": 25
+              },
+              "wait": true
+            },
+            {
+              "id": "call_2",
+              "name": "ask_person",
+              "input": {
+                "question": "Which address is right?",
+                "options": [
+                  "Home",
+                  "Office"
+                ]
+              },
+              "wait": true,
+              "ask": true
+            },
+            {
+              "id": "call_3",
+              "name": "get_order",
+              "route": "v1.get.order",
+              "input": {
+                "order": "A-17"
+              },
+              "wait": false
+            }
+          ],
+          "ttl": "1d",
+          "turn": 3
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "ask-person",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "order-assistant"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "order-assistant",
+                "correlation_id": "order-55",
+                "node": "ask",
+                "turn": 3,
+                "description": "Order assistant: the agent waits for a person",
+                "summary": "A refund and a question wait",
+                "items": [
+                  {
+                    "id": "call_1",
+                    "kind": "yes_no",
+                    "prompt": "refund_order",
+                    "context": {
+                      "name": "refund_order",
+                      "route": "v1.refund.order",
+                      "input": {
+                        "order": "A-17",
+                        "amount": 25
+                      }
+                    }
+                  },
+                  {
+                    "id": "call_2",
+                    "kind": "choice",
+                    "prompt": "Which address is right?",
+                    "options": [
+                      {
+                        "value": "Home",
+                        "label": "Home"
+                      },
+                      {
+                        "value": "Office",
+                        "label": "Office"
+                      }
+                    ]
+                  }
+                ],
+                "screening": "human",
+                "context": {
+                  "calls": [
+                    {
+                      "id": "call_3",
+                      "name": "get_order",
+                      "route": "v1.get.order",
+                      "input": {
+                        "order": "A-17"
+                      }
+                    }
+                  ]
+                },
+                "expires_at": "2026-12-23T07:30:20Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/order-assistant",
+                  "headers": {
+                    "X-Correlation-Id": "order-55",
+                    "X-Resume-Token": "v1.eyJjIjoib3JkZXItNTUiLCJlIjoxNzk4MDExMDIwLCJnIjoib3JkZXItYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.xqu6uMJsbOHs7KAp0WdaFJpCEWGninFFL1I-YOSQ8Fk"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-23T07:30:20Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "order-assistant",
+              "correlation_id": "order-55",
+              "node": "ask",
+              "turn": 3,
+              "description": "Order assistant: the agent waits for a person",
+              "summary": "A refund and a question wait",
+              "items": [
+                {
+                  "id": "call_1",
+                  "kind": "yes_no",
+                  "prompt": "refund_order",
+                  "context": {
+                    "name": "refund_order",
+                    "route": "v1.refund.order",
+                    "input": {
+                      "order": "A-17",
+                      "amount": 25
+                    }
+                  }
+                },
+                {
+                  "id": "call_2",
+                  "kind": "choice",
+                  "prompt": "Which address is right?",
+                  "options": [
+                    {
+                      "value": "Home",
+                      "label": "Home"
+                    },
+                    {
+                      "value": "Office",
+                      "label": "Office"
+                    }
+                  ]
+                }
+              ],
+              "screening": "human",
+              "context": {
+                "calls": [
+                  {
+                    "id": "call_3",
+                    "name": "get_order",
+                    "route": "v1.get.order",
+                    "input": {
+                      "order": "A-17"
+                    }
+                  }
+                ]
+              },
+              "expires_at": "2026-12-23T07:30:20Z"
+            },
+            "notify_topic": "notify-person",
+            "calls": [
+              {
+                "id": "call_1",
+                "ask": false
+              },
+              {
+                "id": "call_2",
+                "ask": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "an ask row without options is a text, screened by the agent first",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "plan-assistant",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "plan-3",
+          "description": "Plan assistant",
+          "summary": "The agent asks",
+          "calls": [
+            {
+              "id": "call_9",
+              "name": "ask_person",
+              "input": {
+                "question": "Who signs for the supplier?"
+              },
+              "wait": true,
+              "ask": true
+            }
+          ],
+          "ttl": "10m",
+          "turn": 1,
+          "screening": "ai"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "ask-person",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "plan-assistant"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "plan-assistant",
+                "correlation_id": "plan-3",
+                "node": "ask",
+                "turn": 1,
+                "description": "Plan assistant",
+                "summary": "The agent asks",
+                "screening": "ai",
+                "items": [
+                  {
+                    "id": "call_9",
+                    "kind": "text",
+                    "prompt": "Who signs for the supplier?"
+                  }
+                ],
+                "expires_at": "2026-12-22T07:40:20Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/plan-assistant",
+                  "headers": {
+                    "X-Correlation-Id": "plan-3",
+                    "X-Resume-Token": "v1.eyJjIjoicGxhbi0zIiwiZSI6MTc5NzkyNTIyMCwiZyI6InBsYW4tYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Lzj07rj6-QNEC7Ywezwd49iOzfs2nEjgNbuJmqZ69b8"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-22T07:40:20Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "plan-assistant",
+              "correlation_id": "plan-3",
+              "node": "ask",
+              "turn": 1,
+              "description": "Plan assistant",
+              "summary": "The agent asks",
+              "screening": "ai",
+              "items": [
+                {
+                  "id": "call_9",
+                  "kind": "text",
+                  "prompt": "Who signs for the supplier?"
+                }
+              ],
+              "expires_at": "2026-12-22T07:40:20Z"
+            },
+            "notify_topic": "notify-person",
+            "calls": [
+              {
+                "id": "call_9",
+                "ask": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "an ask row's own kind, options as objects, and the author's context kept",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "plan-assistant",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "plan-4",
+          "description": "Plan assistant",
+          "summary": "The agent asks twice",
+          "calls": [
+            {
+              "id": "call_4",
+              "name": "ask_person",
+              "input": {
+                "question": "Proceed?",
+                "kind": "yes_no"
+              },
+              "wait": true,
+              "ask": true
+            },
+            {
+              "id": "call_5",
+              "name": "ask_person",
+              "input": {
+                "question": "Which plan?",
+                "options": [
+                  {
+                    "value": "a",
+                    "label": "Plan A"
+                  },
+                  {
+                    "value": "b",
+                    "label": "Plan B"
+                  }
+                ]
+              },
+              "wait": true,
+              "ask": true
+            }
+          ],
+          "ttl": "600s",
+          "context": {
+            "case": "plan-4"
+          }
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "ask-person",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "plan-assistant"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "plan-assistant",
+                "correlation_id": "plan-4",
+                "node": "ask",
+                "description": "Plan assistant",
+                "summary": "The agent asks twice",
+                "screening": "human",
+                "context": {
+                  "case": "plan-4"
+                },
+                "items": [
+                  {
+                    "id": "call_4",
+                    "kind": "yes_no",
+                    "prompt": "Proceed?"
+                  },
+                  {
+                    "id": "call_5",
+                    "kind": "choice",
+                    "prompt": "Which plan?",
+                    "options": [
+                      {
+                        "value": "a",
+                        "label": "Plan A"
+                      },
+                      {
+                        "value": "b",
+                        "label": "Plan B"
+                      }
+                    ]
+                  }
+                ],
+                "expires_at": "2026-12-22T07:40:20Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/plan-assistant",
+                  "headers": {
+                    "X-Correlation-Id": "plan-4",
+                    "X-Resume-Token": "v1.eyJjIjoicGxhbi00IiwiZSI6MTc5NzkyNTIyMCwiZyI6InBsYW4tYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.k2JAA34pIewNRBNX7EFT3rMO1bOAwtYt3zNNNsgUI5U"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-22T07:40:20Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "plan-assistant",
+              "correlation_id": "plan-4",
+              "node": "ask",
+              "description": "Plan assistant",
+              "summary": "The agent asks twice",
+              "screening": "human",
+              "context": {
+                "case": "plan-4"
+              },
+              "items": [
+                {
+                  "id": "call_4",
+                  "kind": "yes_no",
+                  "prompt": "Proceed?"
+                },
+                {
+                  "id": "call_5",
+                  "kind": "choice",
+                  "prompt": "Which plan?",
+                  "options": [
+                    {
+                      "value": "a",
+                      "label": "Plan A"
+                    },
+                    {
+                      "value": "b",
+                      "label": "Plan B"
+                    }
+                  ]
+                }
+              ],
+              "expires_at": "2026-12-22T07:40:20Z"
+            },
+            "notify_topic": "notify-person",
+            "calls": [
+              {
+                "id": "call_4",
+                "ask": true
+              },
+              {
+                "id": "call_5",
+                "ask": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "the node's own topics",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "confirm"
+        },
+        "input": {
+          "correlation_id": "report-8",
+          "description": "Daily report",
+          "summary": "The report is ready to send",
+          "items": [
+            {
+              "id": "ok",
+              "kind": "yes_no",
+              "prompt": "Send the report?"
+            }
+          ],
+          "ttl": "90",
+          "topic": "reports-ask",
+          "notify_topic": "reports-notify"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "reports-ask",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "daily-report"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "daily-report",
+                "correlation_id": "report-8",
+                "node": "confirm",
+                "description": "Daily report",
+                "summary": "The report is ready to send",
+                "items": [
+                  {
+                    "id": "ok",
+                    "kind": "yes_no",
+                    "prompt": "Send the report?"
+                  }
+                ],
+                "screening": "human",
+                "expires_at": "2026-12-22T07:31:50Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/daily-report",
+                  "headers": {
+                    "X-Correlation-Id": "report-8",
+                    "X-Resume-Token": "v1.eyJjIjoicmVwb3J0LTgiLCJlIjoxNzk3OTI0NzEwLCJnIjoiZGFpbHktcmVwb3J0IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.8OVy_-zlHRJD1coS0CsFvHmgYiOp0V28prWtFyow43U"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-22T07:31:50Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "daily-report",
+              "correlation_id": "report-8",
+              "node": "confirm",
+              "description": "Daily report",
+              "summary": "The report is ready to send",
+              "items": [
+                {
+                  "id": "ok",
+                  "kind": "yes_no",
+                  "prompt": "Send the report?"
+                }
+              ],
+              "screening": "human",
+              "expires_at": "2026-12-22T07:31:50Z"
+            },
+            "notify_topic": "reports-notify"
+          }
+        }
+      },
+      {
+        "name": "an installation that renames its correlation header",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "confirm"
+        },
+        "input": {
+          "correlation_id": "report-7",
+          "description": "Daily report",
+          "summary": "The report is ready to send",
+          "items": [
+            {
+              "id": "ok",
+              "kind": "yes_no",
+              "prompt": "Send the report?"
+            }
+          ],
+          "ttl": 3600
+        },
+        "settings": {
+          "correlation_header": "X-Case-Id"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "ask-person",
+              "headers": {
+                "type": "question",
+                "spec": "ask-person/1",
+                "graph_id": "daily-report"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "question",
+                "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "time": "2026-12-22T07:30:20.001Z",
+                "graph_id": "daily-report",
+                "correlation_id": "report-7",
+                "node": "confirm",
+                "description": "Daily report",
+                "summary": "The report is ready to send",
+                "items": [
+                  {
+                    "id": "ok",
+                    "kind": "yes_no",
+                    "prompt": "Send the report?"
+                  }
+                ],
+                "screening": "human",
+                "expires_at": "2026-12-22T08:30:20Z",
+                "resume": {
+                  "method": "POST",
+                  "url": "https://graphs.example.com/api/graph/daily-report",
+                  "headers": {
+                    "X-Case-Id": "report-7",
+                    "X-Resume-Token": "v1.eyJjIjoicmVwb3J0LTciLCJlIjoxNzk3OTI4MjIwLCJnIjoiZGFpbHktcmVwb3J0IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Ka-0URe4XRpnxtsSgdZv62eHFIxvvf_0P7Zx3oyu_dg"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "expires_at": "2026-12-22T08:30:20Z",
+            "question": {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "daily-report",
+              "correlation_id": "report-7",
+              "node": "confirm",
+              "description": "Daily report",
+              "summary": "The report is ready to send",
+              "items": [
+                {
+                  "id": "ok",
+                  "kind": "yes_no",
+                  "prompt": "Send the report?"
+                }
+              ],
+              "screening": "human",
+              "expires_at": "2026-12-22T08:30:20Z"
+            },
+            "notify_topic": "notify-person"
+          }
+        }
+      },
+      {
+        "name": "one iteration of the node's own for_each",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask",
+          "x-iteration-index": "0"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "ask.person does not run in a for_each iteration (node 'ask') - one question for each suspension: put what must be answered into the items of one question"
+        }
+      },
+      {
+        "name": "a subgraph that a parent's for_each runs",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask",
+          "x-iteration-index": "3"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "ask.person does not run in a for_each iteration (node 'ask') - one question for each suspension: put what must be answered into the items of one question"
+        }
+      },
+      {
+        "name": "no graph context",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {},
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "ask.person is reached with graph.task - the x-graph-id header is missing"
+        }
+      },
+      {
+        "name": "no correlation id",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "correlation_id is required"
+        }
+      },
+      {
+        "name": "a blank summary",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "  ",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "summary is required"
+        }
+      },
+      {
+        "name": "a description that is not text",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": 7,
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "description must be text"
+        }
+      },
+      {
+        "name": "items and calls together",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "calls": [
+            {
+              "id": "call_1",
+              "name": "refund_order",
+              "route": "v1.refund.order",
+              "input": {
+                "order": "A-17",
+                "amount": 25
+              },
+              "wait": true
+            },
+            {
+              "id": "call_2",
+              "name": "ask_person",
+              "input": {
+                "question": "Which address is right?",
+                "options": [
+                  "Home",
+                  "Office"
+                ]
+              },
+              "wait": true,
+              "ask": true
+            },
+            {
+              "id": "call_3",
+              "name": "get_order",
+              "route": "v1.get.order",
+              "input": {
+                "order": "A-17"
+              },
+              "wait": false
+            }
+          ]
+        },
+        "expect": {
+          "status": 400,
+          "reason": "give items or calls, not both"
+        }
+      },
+      {
+        "name": "neither items nor calls",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "items or calls is required"
+        }
+      },
+      {
+        "name": "an empty list of items",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "items must be a non-empty list"
+        }
+      },
+      {
+        "name": "an item without a prompt",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "text"
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "each item needs an id, a kind and a prompt"
+        }
+      },
+      {
+        "name": "an item's id twice",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "ok",
+              "kind": "yes_no",
+              "prompt": "Send the report?"
+            },
+            {
+              "id": "ok",
+              "kind": "yes_no",
+              "prompt": "Send the report?"
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'ok' is given twice"
+        }
+      },
+      {
+        "name": "a kind that is not one of the three",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "multi",
+              "prompt": "Pick"
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'a1' has kind 'multi' - a kind is yes_no, choice or text"
+        }
+      },
+      {
+        "name": "a choice without options",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Pick"
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'a1' is a choice and needs options, each with a value and a label"
+        }
+      },
+      {
+        "name": "an option without a label",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Pick",
+              "options": [
+                {
+                  "value": "1"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'a1' is a choice and needs options, each with a value and a label"
+        }
+      },
+      {
+        "name": "an option's value twice",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Pick",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "One"
+                },
+                {
+                  "value": "1",
+                  "label": "Uno"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "option '1' of item 'a1' is given twice"
+        }
+      },
+      {
+        "name": "options on a text",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "text",
+              "prompt": "Say",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "One"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'a1' takes no options - only a choice has them"
+        }
+      },
+      {
+        "name": "calls of which none waits",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "calls": [
+            {
+              "id": "call_3",
+              "name": "get_order",
+              "route": "v1.get.order",
+              "input": {
+                "order": "A-17"
+              },
+              "wait": false
+            }
+          ]
+        },
+        "expect": {
+          "status": 400,
+          "reason": "no call waits for a person"
+        }
+      },
+      {
+        "name": "calls that are not the loop's",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "calls": [
+            {
+              "x": 1
+            }
+          ]
+        },
+        "expect": {
+          "status": 400,
+          "reason": "each call needs an id and a name"
+        }
+      },
+      {
+        "name": "a screening that is not one of the three",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "nobody",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "screening is human, ai or both"
+        }
+      },
+      {
+        "name": "no time to live",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "ttl is required"
+        }
+      },
+      {
+        "name": "a time to live of zero",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "0s",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "ttl '0s' is not a time to live - use seconds or a number with s, m, h or d"
+        }
+      },
+      {
+        "name": "a time to live that is no number",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "soon",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "ttl 'soon' is not a time to live - use seconds or a number with s, m, h or d"
+        }
+      },
+      {
+        "name": "a turn below zero",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": -1,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "turn must be a whole number from 0"
+        }
+      },
+      {
+        "name": "a context that is not an object",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": "clause 14",
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "context must be an object"
+        }
+      },
+      {
+        "name": "no signing text is configured",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "settings": {
+          "token_key": ""
+        },
+        "expect": {
+          "status": 500,
+          "reason": "ask.token.key is not set"
+        }
+      },
+      {
+        "name": "a resume URL that holds a user id and a password",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "settings": {
+          "resume_url": "https://user:word@graphs.example.com/api/graph/{graph_id}"
+        },
+        "expect": {
+          "status": 500,
+          "reason": "ask.resume.url must not hold a user id and a password"
+        }
+      },
+      {
+        "name": "the publisher fails",
+        "now": "2026-12-22T07:30:20.001Z",
+        "ids": [
+          "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "ask"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "ttl": "2d",
+          "turn": 2,
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+        },
+        "publisher": "fails",
+        "expect": {
+          "status": 503,
+          "reason": "the question could not be published to topic 'ask-person'"
+        }
+      }
+    ]
+  },
+  "answer": {
+    "about": "ask.answer, in the same form. The checks run in a fixed order: the signature, the graph and the transaction, the expiry, the question, who answered, the screening, the answers.",
+    "cases": [
+      {
+        "name": "a request without a token is not a reply",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101"
+        },
+        "expect": {
+          "published": [],
+          "result": {
+            "accepted": false
+          }
+        }
+      },
+      {
+        "name": "a blank token is no token",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": " ",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "published": [],
+          "result": {
+            "accepted": false
+          }
+        }
+      },
+      {
+        "name": "a choice, answered by a person",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T08:02:11.482Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "answer",
+                "turn": 2,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "a1",
+                    "value": "2",
+                    "note": "Agreed with legal"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "human",
+                  "id": "jane.doe",
+                  "via": "inbox-dashboard"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "answered_at": "2026-12-22T08:02:11.482Z"
+          }
+        }
+      },
+      {
+        "name": "a question screened both, answered by the agent",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "1"
+            }
+          ],
+          "answered_by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          }
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T08:02:11.482Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "answer",
+                "turn": 2,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "a1",
+                    "value": "1"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "ai",
+                  "id": "autopilot",
+                  "via": "simple-inbox"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "1"
+              }
+            ],
+            "answered_by": {
+              "kind": "ai",
+              "id": "autopilot",
+              "via": "simple-inbox"
+            },
+            "answered_at": "2026-12-22T08:02:11.482Z"
+          }
+        }
+      },
+      {
+        "name": "a token signed with the previous text",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.O2MYUbevCPcBHvt4Omzcrg_4eXQwGJJzHyEocYOaqjE",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T08:02:11.482Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "answer",
+                "turn": 2,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "a1",
+                    "value": "2",
+                    "note": "Agreed with legal"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "human",
+                  "id": "jane.doe",
+                  "via": "inbox-dashboard"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "answered_at": "2026-12-22T08:02:11.482Z"
+          }
+        }
+      },
+      {
+        "name": "a reply in the second of the expiry is in time",
+        "now": "2026-12-24T07:30:20.000Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-24T07:30:20.000Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "answer",
+                "turn": 2,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "a1",
+                    "value": "2",
+                    "note": "Agreed with legal"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "human",
+                  "id": "jane.doe",
+                  "via": "inbox-dashboard"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "answered_at": "2026-12-24T07:30:20.000Z"
+          }
+        }
+      },
+      {
+        "name": "the loop's calls: decisions in the shape llm.run takes, in the order of the calls",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "order-assistant",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "order-assistant",
+            "correlation_id": "order-55",
+            "node": "ask",
+            "turn": 3,
+            "description": "Order assistant: the agent waits for a person",
+            "summary": "A refund and a question wait",
+            "items": [
+              {
+                "id": "call_1",
+                "kind": "yes_no",
+                "prompt": "refund_order",
+                "context": {
+                  "name": "refund_order",
+                  "route": "v1.refund.order",
+                  "input": {
+                    "order": "A-17",
+                    "amount": 25
+                  }
+                }
+              },
+              {
+                "id": "call_2",
+                "kind": "choice",
+                "prompt": "Which address is right?",
+                "options": [
+                  {
+                    "value": "Home",
+                    "label": "Home"
+                  },
+                  {
+                    "value": "Office",
+                    "label": "Office"
+                  }
+                ]
+              }
+            ],
+            "screening": "human",
+            "context": {
+              "calls": [
+                {
+                  "id": "call_3",
+                  "name": "get_order",
+                  "route": "v1.get.order",
+                  "input": {
+                    "order": "A-17"
+                  }
+                }
+              ]
+            },
+            "expires_at": "2026-12-23T07:30:20Z"
+          },
+          "correlation_id": "order-55",
+          "token": "v1.eyJjIjoib3JkZXItNTUiLCJlIjoxNzk4MDExMDIwLCJnIjoib3JkZXItYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.xqu6uMJsbOHs7KAp0WdaFJpCEWGninFFL1I-YOSQ8Fk",
+          "answers": [
+            {
+              "id": "call_2",
+              "value": "Office"
+            },
+            {
+              "id": "call_1",
+              "value": true,
+              "note": "Within the limit"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          },
+          "calls": [
+            {
+              "id": "call_1",
+              "ask": false
+            },
+            {
+              "id": "call_2",
+              "ask": true
+            }
+          ]
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "order-assistant"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T08:02:11.482Z",
+                "graph_id": "order-assistant",
+                "correlation_id": "order-55",
+                "node": "answer",
+                "turn": 3,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "call_1",
+                    "value": true,
+                    "note": "Within the limit"
+                  },
+                  {
+                    "id": "call_2",
+                    "value": "Office"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "human",
+                  "id": "jane.doe",
+                  "via": "inbox-dashboard"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "call_1",
+                "value": true,
+                "note": "Within the limit"
+              },
+              {
+                "id": "call_2",
+                "value": "Office"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "answered_at": "2026-12-22T08:02:11.482Z",
+            "decisions": [
+              {
+                "id": "call_1",
+                "approved": true,
+                "note": "[jane.doe at 2026-12-22T08:02:11.482Z] Within the limit"
+              },
+              {
+                "id": "call_2",
+                "answer": "Office"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "a write that is declined without a note carries who decided and when",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "order-assistant",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "order-assistant",
+            "correlation_id": "order-55",
+            "node": "ask",
+            "turn": 3,
+            "description": "Order assistant: the agent waits for a person",
+            "summary": "A refund and a question wait",
+            "items": [
+              {
+                "id": "call_1",
+                "kind": "yes_no",
+                "prompt": "refund_order",
+                "context": {
+                  "name": "refund_order",
+                  "route": "v1.refund.order",
+                  "input": {
+                    "order": "A-17",
+                    "amount": 25
+                  }
+                }
+              },
+              {
+                "id": "call_2",
+                "kind": "choice",
+                "prompt": "Which address is right?",
+                "options": [
+                  {
+                    "value": "Home",
+                    "label": "Home"
+                  },
+                  {
+                    "value": "Office",
+                    "label": "Office"
+                  }
+                ]
+              }
+            ],
+            "screening": "human",
+            "context": {
+              "calls": [
+                {
+                  "id": "call_3",
+                  "name": "get_order",
+                  "route": "v1.get.order",
+                  "input": {
+                    "order": "A-17"
+                  }
+                }
+              ]
+            },
+            "expires_at": "2026-12-23T07:30:20Z"
+          },
+          "correlation_id": "order-55",
+          "token": "v1.eyJjIjoib3JkZXItNTUiLCJlIjoxNzk4MDExMDIwLCJnIjoib3JkZXItYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.xqu6uMJsbOHs7KAp0WdaFJpCEWGninFFL1I-YOSQ8Fk",
+          "answers": [
+            {
+              "id": "call_1",
+              "value": false
+            },
+            {
+              "id": "call_2",
+              "value": "Home"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          },
+          "calls": [
+            {
+              "id": "call_1",
+              "ask": false
+            },
+            {
+              "id": "call_2",
+              "ask": true
+            }
+          ]
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "order-assistant"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T08:02:11.482Z",
+                "graph_id": "order-assistant",
+                "correlation_id": "order-55",
+                "node": "answer",
+                "turn": 3,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "call_1",
+                    "value": false
+                  },
+                  {
+                    "id": "call_2",
+                    "value": "Home"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "human",
+                  "id": "jane.doe",
+                  "via": "inbox-dashboard"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "call_1",
+                "value": false
+              },
+              {
+                "id": "call_2",
+                "value": "Home"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "answered_at": "2026-12-22T08:02:11.482Z",
+            "decisions": [
+              {
+                "id": "call_1",
+                "approved": false,
+                "note": "[jane.doe at 2026-12-22T08:02:11.482Z]"
+              },
+              {
+                "id": "call_2",
+                "answer": "Home"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "a text, answered by the agent that screens first",
+        "now": "2026-12-22T07:31:05.250Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "plan-assistant",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "plan-assistant",
+            "correlation_id": "plan-3",
+            "node": "ask",
+            "turn": 1,
+            "description": "Plan assistant",
+            "summary": "The agent asks",
+            "screening": "ai",
+            "items": [
+              {
+                "id": "call_9",
+                "kind": "text",
+                "prompt": "Who signs for the supplier?"
+              }
+            ],
+            "expires_at": "2026-12-22T07:40:20Z"
+          },
+          "correlation_id": "plan-3",
+          "token": "v1.eyJjIjoicGxhbi0zIiwiZSI6MTc5NzkyNTIyMCwiZyI6InBsYW4tYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Lzj07rj6-QNEC7Ywezwd49iOzfs2nEjgNbuJmqZ69b8",
+          "answers": [
+            {
+              "id": "call_9",
+              "value": "The managing director"
+            }
+          ],
+          "answered_by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          },
+          "calls": [
+            {
+              "id": "call_9",
+              "ask": true
+            }
+          ]
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "plan-assistant"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T07:31:05.250Z",
+                "graph_id": "plan-assistant",
+                "correlation_id": "plan-3",
+                "node": "answer",
+                "turn": 1,
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "call_9",
+                    "value": "The managing director"
+                  }
+                ],
+                "answered_by": {
+                  "kind": "ai",
+                  "id": "autopilot",
+                  "via": "simple-inbox"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "call_9",
+                "value": "The managing director"
+              }
+            ],
+            "answered_by": {
+              "kind": "ai",
+              "id": "autopilot",
+              "via": "simple-inbox"
+            },
+            "answered_at": "2026-12-22T07:31:05.250Z",
+            "decisions": [
+              {
+                "id": "call_9",
+                "answer": "The managing director"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "the node's own notify topic",
+        "now": "2026-12-22T07:31:05.250Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "daily-report",
+            "correlation_id": "report-8",
+            "node": "confirm",
+            "description": "Daily report",
+            "summary": "The report is ready to send",
+            "items": [
+              {
+                "id": "ok",
+                "kind": "yes_no",
+                "prompt": "Send the report?"
+              }
+            ],
+            "screening": "human",
+            "expires_at": "2026-12-22T07:31:50Z"
+          },
+          "correlation_id": "report-8",
+          "token": "v1.eyJjIjoicmVwb3J0LTgiLCJlIjoxNzk3OTI0NzEwLCJnIjoiZGFpbHktcmVwb3J0IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.8OVy_-zlHRJD1coS0CsFvHmgYiOp0V28prWtFyow43U",
+          "answers": [
+            {
+              "id": "ok",
+              "value": true
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          },
+          "notify_topic": "reports-notify"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "reports-notify",
+              "headers": {
+                "type": "answer",
+                "spec": "ask-person/1",
+                "graph_id": "daily-report"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "answer",
+                "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+                "time": "2026-12-22T07:31:05.250Z",
+                "graph_id": "daily-report",
+                "correlation_id": "report-8",
+                "node": "answer",
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+                "answers": [
+                  {
+                    "id": "ok",
+                    "value": true
+                  }
+                ],
+                "answered_by": {
+                  "kind": "human",
+                  "id": "jane.doe",
+                  "via": "inbox-dashboard"
+                }
+              }
+            }
+          ],
+          "result": {
+            "accepted": true,
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "ok",
+                "value": true
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "answered_at": "2026-12-22T07:31:05.250Z"
+          }
+        }
+      },
+      {
+        "name": "a token that is not one",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "hello",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 401,
+          "reason": "the token is malformed"
+        }
+      },
+      {
+        "name": "a token of another installation",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.RiWPfWSWtI6ZCjEXMbdc_xUp2E1Vr8jtDMEH7C5q8Kc",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 401,
+          "reason": "the token's signature is invalid"
+        }
+      },
+      {
+        "name": "a token of another graph",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 401,
+          "reason": "the token is for another graph or transaction"
+        }
+      },
+      {
+        "name": "a token of another transaction",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract102",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 401,
+          "reason": "the token is for another graph or transaction"
+        }
+      },
+      {
+        "name": "a token past its expiry",
+        "now": "2026-12-24T07:30:21.000Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 410,
+          "reason": "the token has expired"
+        }
+      },
+      {
+        "name": "a token one millisecond past its expiry",
+        "now": "2026-12-24T07:30:20.001Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 410,
+          "reason": "the token has expired"
+        }
+      },
+      {
+        "name": "an expired token is refused before its answers are read",
+        "now": "2026-12-24T07:30:21.000Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "zz",
+              "value": 1
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 410,
+          "reason": "the token has expired"
+        }
+      },
+      {
+        "name": "a token of an earlier question of this transaction",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwYWJjIn0.HnZsdlkZLOUU1b-j3QLjTR2Aw1gaPPRDAvQswWRaiXc",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 409,
+          "reason": "the token is for another question of this transaction"
+        }
+      },
+      {
+        "name": "a valid token and no question in the model",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 409,
+          "reason": "the token is for another question of this transaction"
+        }
+      },
+      {
+        "name": "an agent answers a question screened for a person",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "daily-report",
+            "correlation_id": "report-7",
+            "node": "confirm",
+            "description": "Daily report",
+            "summary": "The report is ready to send",
+            "items": [
+              {
+                "id": "ok",
+                "kind": "yes_no",
+                "prompt": "Send the report?"
+              }
+            ],
+            "screening": "human",
+            "expires_at": "2026-12-22T08:30:20Z"
+          },
+          "correlation_id": "report-7",
+          "token": "v1.eyJjIjoicmVwb3J0LTciLCJlIjoxNzk3OTI4MjIwLCJnIjoiZGFpbHktcmVwb3J0IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Ka-0URe4XRpnxtsSgdZv62eHFIxvvf_0P7Zx3oyu_dg",
+          "answers": [
+            {
+              "id": "ok",
+              "value": true
+            }
+          ],
+          "answered_by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          }
+        },
+        "expect": {
+          "status": 403,
+          "reason": "an answer of kind ai is refused for a question screened human"
+        }
+      },
+      {
+        "name": "nobody is named",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ]
+        },
+        "expect": {
+          "status": 400,
+          "reason": "answered_by needs a kind (human or ai), an id and a via"
+        }
+      },
+      {
+        "name": "a kind that is neither",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "bot",
+            "id": "x",
+            "via": "y"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "answered_by needs a kind (human or ai), an id and a via"
+        }
+      },
+      {
+        "name": "no answers",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "answers must be a list with one entry for each item"
+        }
+      },
+      {
+        "name": "an answer without an id",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "value": "2"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "each answer needs the id of its item"
+        }
+      },
+      {
+        "name": "an answer for no item",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            },
+            {
+              "id": "a9",
+              "value": "2"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "'a9' is not an item of the question"
+        }
+      },
+      {
+        "name": "an item answered twice",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            },
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'a1' is answered twice"
+        }
+      },
+      {
+        "name": "an item left out",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "order-assistant",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "order-assistant",
+            "correlation_id": "order-55",
+            "node": "ask",
+            "turn": 3,
+            "description": "Order assistant: the agent waits for a person",
+            "summary": "A refund and a question wait",
+            "items": [
+              {
+                "id": "call_1",
+                "kind": "yes_no",
+                "prompt": "refund_order",
+                "context": {
+                  "name": "refund_order",
+                  "route": "v1.refund.order",
+                  "input": {
+                    "order": "A-17",
+                    "amount": 25
+                  }
+                }
+              },
+              {
+                "id": "call_2",
+                "kind": "choice",
+                "prompt": "Which address is right?",
+                "options": [
+                  {
+                    "value": "Home",
+                    "label": "Home"
+                  },
+                  {
+                    "value": "Office",
+                    "label": "Office"
+                  }
+                ]
+              }
+            ],
+            "screening": "human",
+            "context": {
+              "calls": [
+                {
+                  "id": "call_3",
+                  "name": "get_order",
+                  "route": "v1.get.order",
+                  "input": {
+                    "order": "A-17"
+                  }
+                }
+              ]
+            },
+            "expires_at": "2026-12-23T07:30:20Z"
+          },
+          "correlation_id": "order-55",
+          "token": "v1.eyJjIjoib3JkZXItNTUiLCJlIjoxNzk4MDExMDIwLCJnIjoib3JkZXItYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.xqu6uMJsbOHs7KAp0WdaFJpCEWGninFFL1I-YOSQ8Fk",
+          "answers": [
+            {
+              "id": "call_1",
+              "value": true,
+              "note": "Within the limit"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          },
+          "calls": [
+            {
+              "id": "call_1",
+              "ask": false
+            },
+            {
+              "id": "call_2",
+              "ask": true
+            }
+          ]
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'call_2' is not answered"
+        }
+      },
+      {
+        "name": "a yes or no answered with text",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "daily-report",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "daily-report",
+            "correlation_id": "report-7",
+            "node": "confirm",
+            "description": "Daily report",
+            "summary": "The report is ready to send",
+            "items": [
+              {
+                "id": "ok",
+                "kind": "yes_no",
+                "prompt": "Send the report?"
+              }
+            ],
+            "screening": "human",
+            "expires_at": "2026-12-22T08:30:20Z"
+          },
+          "correlation_id": "report-7",
+          "token": "v1.eyJjIjoicmVwb3J0LTciLCJlIjoxNzk3OTI4MjIwLCJnIjoiZGFpbHktcmVwb3J0IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Ka-0URe4XRpnxtsSgdZv62eHFIxvvf_0P7Zx3oyu_dg",
+          "answers": [
+            {
+              "id": "ok",
+              "value": "yes"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'ok' takes true or false"
+        }
+      },
+      {
+        "name": "a choice answered with a label",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "Keep the template"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'a1' takes the value of one of its options"
+        }
+      },
+      {
+        "name": "a text answered with a number",
+        "now": "2026-12-22T07:31:05.250Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "plan-assistant",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "plan-assistant",
+            "correlation_id": "plan-3",
+            "node": "ask",
+            "turn": 1,
+            "description": "Plan assistant",
+            "summary": "The agent asks",
+            "screening": "ai",
+            "items": [
+              {
+                "id": "call_9",
+                "kind": "text",
+                "prompt": "Who signs for the supplier?"
+              }
+            ],
+            "expires_at": "2026-12-22T07:40:20Z"
+          },
+          "correlation_id": "plan-3",
+          "token": "v1.eyJjIjoicGxhbi0zIiwiZSI6MTc5NzkyNTIyMCwiZyI6InBsYW4tYXNzaXN0YW50IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.Lzj07rj6-QNEC7Ywezwd49iOzfs2nEjgNbuJmqZ69b8",
+          "answers": [
+            {
+              "id": "call_9",
+              "value": 7
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "item 'call_9' takes text"
+        }
+      },
+      {
+        "name": "a note that is not text",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": 5
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": {
+          "status": 400,
+          "reason": "the note of item 'a1' must be text"
+        }
+      },
+      {
+        "name": "the publisher fails, and the question stays open",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "publisher": "fails",
+        "expect": {
+          "status": 503,
+          "reason": "the answer could not be published to topic 'notify-person'"
+        }
+      },
+      {
+        "name": "no signing text is configured",
+        "now": "2026-12-22T08:02:11.482Z",
+        "ids": [
+          "c41d07b2a9e84f13b6d5a0e7f2c98b14"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "answer"
+        },
+        "input": {
+          "question": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "turn": 2,
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "context": {
+              "clause": 14
+            },
+            "screening": "both",
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "correlation_id": "contract101",
+          "token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "settings": {
+          "token_key": "",
+          "previous_key": ""
+        },
+        "expect": {
+          "status": 500,
+          "reason": "ask.token.key is not set"
+        }
+      }
+    ]
+  },
+  "notify": {
+    "about": "notify.person, in the same form.",
+    "cases": [
+      {
+        "name": "a notification",
+        "now": "2026-12-22T08:02:40.120Z",
+        "ids": [
+          "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "report"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "summary": "The contract was sent back to the supplier with the accepted wording"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "notify-person",
+              "headers": {
+                "type": "notification",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "notification",
+                "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+                "time": "2026-12-22T08:02:40.120Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "report",
+                "summary": "The contract was sent back to the supplier with the accepted wording"
+              }
+            }
+          ],
+          "result": {
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z"
+          }
+        }
+      },
+      {
+        "name": "with the question it follows, on the node's own topic",
+        "now": "2026-12-22T08:02:40.120Z",
+        "ids": [
+          "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "report"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "summary": "The contract was sent back to the supplier with the accepted wording",
+          "details": "Clause 14 follows the supplier's draft. Nothing further is needed from you.",
+          "turn": 2,
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "topic": "reports-notify"
+        },
+        "expect": {
+          "published": [
+            {
+              "topic": "reports-notify",
+              "headers": {
+                "type": "notification",
+                "spec": "ask-person/1",
+                "graph_id": "contract-review"
+              },
+              "message": {
+                "spec": "ask-person/1",
+                "type": "notification",
+                "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+                "time": "2026-12-22T08:02:40.120Z",
+                "graph_id": "contract-review",
+                "correlation_id": "contract101",
+                "node": "report",
+                "summary": "The contract was sent back to the supplier with the accepted wording",
+                "turn": 2,
+                "details": "Clause 14 follows the supplier's draft. Nothing further is needed from you.",
+                "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+              }
+            }
+          ],
+          "result": {
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z"
+          }
+        }
+      },
+      {
+        "name": "no summary",
+        "now": "2026-12-22T08:02:40.120Z",
+        "ids": [
+          "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "report"
+        },
+        "input": {
+          "correlation_id": "contract101"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "summary is required"
+        }
+      },
+      {
+        "name": "no graph context",
+        "now": "2026-12-22T08:02:40.120Z",
+        "ids": [
+          "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4"
+        ],
+        "headers": {},
+        "input": {
+          "correlation_id": "contract101",
+          "summary": "Done"
+        },
+        "expect": {
+          "status": 400,
+          "reason": "notify.person is reached with graph.task - the x-graph-id header is missing"
+        }
+      },
+      {
+        "name": "the publisher fails",
+        "now": "2026-12-22T08:02:40.120Z",
+        "ids": [
+          "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4"
+        ],
+        "headers": {
+          "x-graph-id": "contract-review",
+          "x-node": "report"
+        },
+        "input": {
+          "correlation_id": "contract101",
+          "summary": "Done"
+        },
+        "publisher": "fails",
+        "expect": {
+          "status": 503,
+          "reason": "the notification could not be published to topic 'notify-person'"
+        }
+      }
+    ]
+  },
+  "consume": {
+    "about": "What a consumer of the two topics does with a message: accept it, ignore it, or refuse it with a reason.",
+    "cases": [
+      {
+        "name": "a question",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "question",
+          "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "time": "2026-12-22T07:30:20.001Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "ask",
+          "turn": 2,
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "expires_at": "2026-12-24T07:30:20Z",
+          "resume": {
+            "method": "POST",
+            "url": "https://graphs.example.com/api/graph/contract-review",
+            "headers": {
+              "X-Correlation-Id": "contract101",
+              "X-Resume-Token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8"
+            }
+          }
+        },
+        "expect": "accept"
+      },
+      {
+        "name": "an answer",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "answer",
+          "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+          "time": "2026-12-22T08:02:11.482Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "answer",
+          "turn": 2,
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": "accept"
+      },
+      {
+        "name": "a notification",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "notification",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report",
+          "summary": "The contract was sent back to the supplier with the accepted wording",
+          "turn": 2,
+          "details": "Clause 14 follows the supplier's draft. Nothing further is needed from you.",
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06"
+        },
+        "expect": "accept"
+      },
+      {
+        "name": "a field that the consumer does not know is ignored",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "notification",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report",
+          "summary": "The contract was sent back to the supplier with the accepted wording",
+          "priority": "high"
+        },
+        "expect": "accept"
+      },
+      {
+        "name": "the reserved type of a later version is ignored",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "comment",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "text": "@human no earlier decision",
+          "by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          }
+        },
+        "expect": "ignore"
+      },
+      {
+        "name": "a type that the consumer does not know is ignored",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "reminder",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report",
+          "summary": "The contract was sent back to the supplier with the accepted wording"
+        },
+        "expect": "ignore"
+      },
+      {
+        "name": "another major version is refused",
+        "message": {
+          "spec": "ask-person/2",
+          "type": "question",
+          "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "time": "2026-12-22T07:30:20.001Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "ask",
+          "turn": 2,
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "expires_at": "2026-12-24T07:30:20Z",
+          "resume": {
+            "method": "POST",
+            "url": "https://graphs.example.com/api/graph/contract-review",
+            "headers": {
+              "X-Correlation-Id": "contract101",
+              "X-Resume-Token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8"
+            }
+          }
+        },
+        "expect": "refuse",
+        "reason": "ask-person/2 is not a version this consumer reads"
+      },
+      {
+        "name": "a message of another format is refused",
+        "message": {
+          "spec": "cloudevents/1.0",
+          "type": "notification",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report",
+          "summary": "The contract was sent back to the supplier with the accepted wording"
+        },
+        "expect": "refuse",
+        "reason": "cloudevents/1.0 is not a version this consumer reads"
+      },
+      {
+        "name": "no spec",
+        "message": {
+          "type": "notification",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report",
+          "summary": "The contract was sent back to the supplier with the accepted wording"
+        },
+        "expect": "refuse",
+        "reason": "the message names no spec"
+      },
+      {
+        "name": "a question without its resume link",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "question",
+          "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "time": "2026-12-22T07:30:20.001Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "ask",
+          "turn": 2,
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "items": [
+            {
+              "id": "a1",
+              "kind": "choice",
+              "prompt": "Which wording applies?",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Keep the template"
+                },
+                {
+                  "value": "2",
+                  "label": "Accept the supplier's wording"
+                }
+              ]
+            }
+          ],
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "expires_at": "2026-12-24T07:30:20Z"
+        },
+        "expect": "refuse",
+        "reason": "a question needs resume"
+      },
+      {
+        "name": "a question without items",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "question",
+          "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "time": "2026-12-22T07:30:20.001Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "ask",
+          "turn": 2,
+          "description": "Contract review: a clause needs the owner's decision",
+          "summary": "Clause 14 differs from the template",
+          "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+          "context": {
+            "clause": 14
+          },
+          "screening": "both",
+          "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0",
+          "expires_at": "2026-12-24T07:30:20Z",
+          "resume": {
+            "method": "POST",
+            "url": "https://graphs.example.com/api/graph/contract-review",
+            "headers": {
+              "X-Correlation-Id": "contract101",
+              "X-Resume-Token": "v1.eyJjIjoiY29udHJhY3QxMDEiLCJlIjoxNzk4MDk3NDIwLCJnIjoiY29udHJhY3QtcmV2aWV3IiwicSI6IjdmM2E5YzJlNWIxZDRmNjBhOGMzZTdkMmI5ZjQxYTA2In0.dSclY_UXaWpMTo2rrrPul5Xt2NPub2N1_PAnMmV4_G8"
+            }
+          }
+        },
+        "expect": "refuse",
+        "reason": "a question needs items"
+      },
+      {
+        "name": "an answer that names no question",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "answer",
+          "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+          "time": "2026-12-22T08:02:11.482Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "answer",
+          "turn": 2,
+          "answers": [
+            {
+              "id": "a1",
+              "value": "2",
+              "note": "Agreed with legal"
+            }
+          ],
+          "answered_by": {
+            "kind": "human",
+            "id": "jane.doe",
+            "via": "inbox-dashboard"
+          }
+        },
+        "expect": "refuse",
+        "reason": "an answer needs question_id"
+      },
+      {
+        "name": "a notification without a summary",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "notification",
+          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report"
+        },
+        "expect": "refuse",
+        "reason": "a notification needs summary"
+      },
+      {
+        "name": "a message without an id",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "notification",
+          "time": "2026-12-22T08:02:40.120Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "node": "report",
+          "summary": "The contract was sent back to the supplier with the accepted wording"
+        },
+        "expect": "refuse",
+        "reason": "a notification needs id"
+      }
+    ]
+  }
+}

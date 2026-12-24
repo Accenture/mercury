@@ -23,6 +23,13 @@ graphs:
   - 'site-notes'
   - 'document-ingest'
   - 'document-query'
+  #
+  # Ask a person on a topic (RFC-0022, open): a deterministic graph that asks, and the two assistants on
+  # the new hold path, beside the shipped ones until the protocol is proven by its live drive
+  #
+  - 'contract-review'
+  - 'order-assistant-next'
+  - 'plan-assistant-next'
 
 #
 # Graph set is optional

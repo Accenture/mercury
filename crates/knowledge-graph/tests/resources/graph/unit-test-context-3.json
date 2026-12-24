@@ -1,0 +1,62 @@
+{
+  "nodes": [
+    {
+      "alias": "root",
+      "types": [
+        "Root"
+      ],
+      "properties": {
+        "name": "unit-test-context-3",
+        "purpose": "a graph.extension fan-out: a task inside each subgraph run carries the run's position"
+      }
+    },
+    {
+      "alias": "fan-out",
+      "types": [
+        "Extension"
+      ],
+      "properties": {
+        "skill": "graph.extension",
+        "extension": "unit-test-context-1",
+        "for_each": [
+          "input.body.items -> model.item"
+        ],
+        "input": [
+          "model.item -> item"
+        ],
+        "output": [
+          "result -> output.body.results"
+        ]
+      }
+    },
+    {
+      "alias": "end",
+      "types": [
+        "End"
+      ],
+      "properties": {}
+    }
+  ],
+  "connections": [
+    {
+      "source": "root",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "fan-out"
+    },
+    {
+      "source": "fan-out",
+      "relations": [
+        {
+          "type": "flow",
+          "properties": {}
+        }
+      ],
+      "target": "end"
+    }
+  ]
+}

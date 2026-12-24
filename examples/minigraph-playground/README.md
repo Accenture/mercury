@@ -124,7 +124,10 @@ loop comes from the `agent-loop` extension crate this example links. `resources/
 protocols; the token-free end-to-end test is `tests/agent_graphs.rs`
 (`cargo test -p minigraph-playground --test agent_graphs`), with a scripted model, stand-ins for the tool routes, the
 Mermaid binding and `person.ask`, and the RESP2 Redis double of `tests/common/`. `tests/ask_person_unreachable.rs` runs
-the two graphs that ask a person with `person.ask` mapped to a peer that is not running.
+the two graphs that ask a person with `person.ask` mapped to a peer that is not running. Three more graphs -
+`contract-review`, `order-assistant-next` and `plan-assistant-next` - ask a person on a Kafka topic, the hold path of
+RFC-0022, which is open; they stand beside the shipped ones until that protocol is proven by its live drive, and
+`tests/ask_protocol_graphs.rs` runs them with a recorder in the broker's place.
 
 The peers are the language packs' extensions, reached through `resources/event-over-http.yaml`: the LLM helper (8087
 Node.js, 8086 Python), the MCP binding (8089 Node.js, 8088 Python), the agent tools (8090 Node.js, 8089 Python) and ask a
@@ -157,6 +160,8 @@ Without the Playground a run is one request, `POST /api/graph/<graph>`, or `POST
 | `corpus/` | the synthetic corpus of the document graphs: two agreements and two policies of fictional companies |
 | `tests/agent_graphs.rs`, `tests/common/` | the token-free end-to-end test of the six agent graphs; the scripted model, the stand-ins for the tools and for `person.ask`, and the RESP2 Redis double |
 | `tests/ask_person_unreachable.rs` | `order-assistant` and `plan-assistant` with `person.ask` mapped to a peer that is not running: the hold stands and the decided run ends with its answer |
+| `resources/graph/contract-review.json`, `order-assistant-next.json`, `plan-assistant-next.json` | the three graphs on the hold path of RFC-0022 (open), the Java example's models unchanged: a question on a topic with a signed resume link, through the `ask-person` extension crate (`resources/graph/README.md`) |
+| `tests/ask_protocol_graphs.rs`, `tests/common/ask_publisher.rs` | the token-free end-to-end test of those three graphs; the stand-in for the publisher, with the scripted model and the Redis double |
 | `resources/graph/tutorials.pack` | the graph set `tutorials` (version 1.0): tutorials 2 to 14, packed by the graph packager |
 | `../../crates/knowledge-graph/resources/public/` | the served bundle, deployed from the Java repo's webapp (`npm run release:rust`) |
 | `../../crates/knowledge-graph/resources/help/` | the `describe`/help markdown, mirrored from the Java repo by the same command |

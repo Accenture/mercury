@@ -102,6 +102,82 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    - No behaviour change for an application that does not link the crate, and none for one that links it and
      leaves `graph.hot.store` at `folder`. Until this increment `graph.hot.store=redis` turned hot deployment
      off for the run, since no store existed for this engine.
+3. **`mercury-ask-person`, a new opt-in crate: the engine side of the ask-a-person protocol (Increment 254;
+   RFC-0022 in the Java repository's register, which is open).** The twin of the Java `extensions/ask-person`
+   of mercury-composable #764. A graph that must wait for a person publishes one question in one standard
+   format, `ask-person/1`, to a topic, with a signed resume link; a gateway delivers it and sends the reply to
+   the graph's own endpoint; the engine verifies the reply and publishes the answer. The crate holds the
+   engine's three functions, each reached with `graph.task`. Until the proposal is decided, after its live
+   drive, the released hold path is ADR-0039's.
+   - `ask.person` checks a node's input, gives the question an id, issues the resume token and publishes one
+     `question` message. The items are the node's own, or derived from the agent loop's calls that wait. It
+     fails with 503 when the question could not be published.
+   - `ask.answer` verifies a reply - the token's signature, its graph and transaction, its expiry, its question,
+     who answered, the screening rule, every item answered once with a value that fits its kind - and publishes
+     the `answer` message before it returns. For the agent loop it also returns the decisions in the shape
+     `llm.run` takes. A request without a token is not a reply and publishes nothing.
+   - `notify.person` publishes one `notification` message.
+   - The token is `v1.<payload>.<mac>`, an HMAC-SHA256 under `ask.token.key` over the canonical JSON of the
+     graph, the transaction, the question and the expiry. `ask.token.previous-key` verifies during a rotation.
+   - The crate links no Kafka client: it publishes through the route that `ask.publish.route` names, by default
+     `simple.kafka.notification` of `mercury-minimalist-kafka`. The other keys are `ask.resume.url`,
+     `ask.topic.question` and `ask.topic.notify`; the configuration reference lists the six.
+   - One question for each suspension: `ask.person` refuses a request that is one iteration of a `for_each`,
+     with 400 and before anything is published (item 4).
+   - No log line and no refusal holds the token, a text of the question, an answer or a person's id.
+   - *Rust port:* the HMAC is `ring`'s, which the engine's TLS stack already links, so the crate adds no crate
+     to an application's tree; `ask.resume.url` is read as text, as an Event-over-HTTP target is, where Java
+     parses it as a URI. The crate's README states both.
+
+   The contract is the vector file `ask-person-vectors.json`, 105 cases, the Java repository's file byte for
+   byte: the token issued and verified, the three functions with what each publishes and returns or the status
+   and reason of its refusal, and what a consumer does with a message. Every case passed on the first run of
+   this implementation; three expectations of the file changed in turn, and a verification that accepts every
+   signature, each failed. 27 tests: 9 over the vector file with a recorder as the publisher, 17 in the modules
+   and one through the platform, with seven scenarios, where every key is read from a configuration file and a
+   token signed with the previous text is accepted. On crates.io from the release after 4.12.33. **Upgrade
+   note:** none - an application that does not link the crate is unchanged.
+4. **A task request that is one iteration of a `for_each` carries `x-iteration-index` (Increment 254).** The
+   twin of the engine change of mercury-composable #764. The graph context that `graph.task` sets on every
+   request - `x-graph-id` and `x-node` - gains a third header for a request that is one of several: the
+   position of the element, from zero, on a node with its own `for_each`, and the position of the run on a node
+   of a subgraph that a parent's `graph.extension` node runs for each element (the value of
+   `model.iteration_index`). When both apply, the node's own element is the value. Any other request carries no
+   such header, and the engine leaves out a value that the node's input mapping gave it, so the header's
+   presence says that the request is an iteration. A function could not tell before; `ask.person` needs to
+   (item 3). `graph_context_states_an_iteration` in `tests/graph_runtime.rs` holds the four cases of the Java
+   `GraphContextIterationTest`; without the header the case of the node's own fan-out failed, and without the
+   rule for an author's own mapping that case did. The headers guide and the skills reference describe it.
+   **Upgrade note:** none for a function that reads no such header. READ: a function behind a `for_each`
+   receives one more header, and a function that forwards all its headers forwards it; a node whose input
+   mapping set a header of this name no longer sends that value.
+5. **Three reference graphs on the hold path of RFC-0022 in the Playground example (Increment 254).** The twin
+   of mercury-composable #765. The models are the Java example's, byte for byte, and stand beside
+   `order-assistant` and `plan-assistant` until the protocol is proven by its live drive:
+   - `contract-review` is a deterministic graph that asks: a contract clause goes to its owner as one question
+     with two items, a choice and a text, mapped from a dataset node.
+   - `order-assistant-next` and `plan-assistant-next` are the two agent-loop graphs on the new hold path. The
+     refund, a marked write, becomes a yes-or-no item screened `human`; the model's question for the owner
+     becomes a choice screened `both`.
+   - The hold path is the same in the three: `ask` (`ask.person`), the `hold` checkpoint and `suspend`; a
+     resumed run continues at `answer` (`ask.answer`) and `settle` routes on its result; the `gate` answers 409
+     `already-answered` to a reply that finds nothing waiting; a refused reply gets the refusal's status with
+     the reason in `message` and the run holds again; the outcome is a notification, for a run that asked.
+   - A loop that fails after an accepted answer ends the run and is reported. These graphs do not ask again, as
+     ADR-0039's did: the loop runs an approved call before the next model turn, so asking again could run a
+     write twice.
+   - The example links `mercury-ask-person` and `mercury-minimalist-kafka`. Its Kafka producer is off
+     (`kafka.producer.enabled: false`), so the application starts without a broker; until it is on,
+     `ask.person` answers 503 and the three graphs stop with that error.
+
+   `tests/ask_protocol_graphs.rs` runs the twelve scenarios of the Java `ContractReviewTest`,
+   `OrderAssistantNextTest` and `PlanAssistantNextTest`, with a recorder bound to `ask.publish.route`; three
+   rules of the graphs were broken in turn on this engine - an open gate, a refusal without its status, a
+   report for a run that asked nobody - and each failed its scenario. The guide of the hold path is the Java
+   repository's draft, `docs/guides/ask-a-person-protocol.md`; this repository's reference is the crate's
+   README and the example's `resources/graph/README.md`. **Upgrade note:** none. READ, for an application
+   copied from the example: it links two more crates, `mercury-minimalist-kafka` among them, whose Kafka
+   client is built with the application.
 
 ### Changed
 

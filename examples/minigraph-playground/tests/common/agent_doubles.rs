@@ -235,6 +235,16 @@ pub fn last_graph_context() -> HashMap<String, String> {
 /// The scripted `llm.chat`.
 pub struct ScriptedModel;
 
+static MODEL_DOWN: AtomicBool = AtomicBool::new(false);
+
+/// True makes a loop turn fail with a 503, as an LLM helper that is down would (the Java
+/// `MockLlmChat.DOWN`). The test of the graphs on the hold path of RFC-0022 alone takes the model
+/// down.
+#[allow(dead_code)]
+pub fn set_model_down(down: bool) {
+    MODEL_DOWN.store(down, Ordering::SeqCst);
+}
+
 #[async_trait]
 impl ComposableFunction for ScriptedModel {
     async fn handle_event(
@@ -245,6 +255,9 @@ impl ComposableFunction for ScriptedModel {
     ) -> Result<EventEnvelope, AppError> {
         let body = input.body();
         if field(body, "tools").is_some() {
+            if MODEL_DOWN.load(Ordering::SeqCst) {
+                return Err(AppError::new(503, "llm.chat is down"));
+            }
             let mut context = HashMap::new();
             for name in ["x-graph-id", "x-node"] {
                 if let Some(value) = headers.get(name) {

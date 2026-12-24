@@ -1170,6 +1170,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mercury-ask-person"
+version = "4.12.33"
+dependencies = [
+ "async-trait",
+ "base64",
+ "log",
+ "mercury-platform-core",
+ "mercury-test-support",
+ "ring",
+ "rmpv",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "mercury-distributed-cache"
 version = "4.12.33"
 dependencies = [
@@ -1451,8 +1467,10 @@ dependencies = [
  "async-trait",
  "log",
  "mercury-agent-loop",
+ "mercury-ask-person",
  "mercury-knowledge-graph",
  "mercury-minigraph-state-redis",
+ "mercury-minimalist-kafka",
  "mercury-platform-core",
  "mercury-test-support",
  "regex",

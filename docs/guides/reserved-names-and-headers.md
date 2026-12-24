@@ -107,7 +107,10 @@ application links it and sets `redis.cache.enabled=true`; the `sync-over-async` 
 crate's health route is **`soa.redis.health`** — the two coexist, each reporting on its own
 `redis.*` / `soa.redis.*` server. See [Distributed Cache](distributed-cache.md). The `agent-loop` extension crate
 reserves **`llm.run`**, the agent loop (model turns through `llm.chat`, tools by route), when an
-application links it. The `minimalist-kafka` crate reserves **`simple.kafka.notification`** (publish
+application links it. The `ask-person` extension crate reserves **`ask.person`** (publish a question for a
+person, with its signed resume link), **`ask.answer`** (verify a reply to a question and publish the answer)
+and **`notify.person`** (publish a notification for a person) when an application links it (RFC-0022). The
+`minimalist-kafka` crate reserves **`simple.kafka.notification`** (publish
 an event to a Kafka topic, drop-n-forget / fail-fast) — see [Minimalist Kafka](minimalist-kafka.md)
 — and the `sync-over-async` extension crate reserves **`sync.prepare`** (register the return route
 and serialize the request) and **`sync.await`** (block for the asynchronous response), the ready-made
@@ -196,6 +199,14 @@ records what it did for a transaction gets the graph and the node without the au
 packs' LLM helper writes both into its transcript audit store (RFC-0012), and `llm.run` copies them onto each
 `llm.chat` request for it. A caller that sends neither (a direct call, an older engine) leaves them absent, and the
 trace path still names the entry that started the transaction.
+
+A request that is one iteration of a `for_each` also carries `x-iteration-index`, the position of the iteration
+from zero, as text. There are two forms. On a node with its own `for_each` it is the position of the element. On a
+node of a subgraph that a parent's `graph.extension` node runs for each element it is the position of that run,
+which the subgraph also reads as `model.iteration_index`. When both apply, the node's own element is the value. Any
+other request carries no such header, and a value that the node's input mapping gives it is removed, so the header's
+presence says that the request is one of several. `ask.person` refuses such a request (RFC-0022), since one
+suspension holds one question.
 
 ## Reserved envelope tags
 

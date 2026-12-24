@@ -282,6 +282,33 @@ impl ComposableFunction for DemoTaskFunction {
     }
 }
 
+/// Java `GraphContextEcho` (`v1.graph.context`): returns the graph context that a task node set on
+/// its request - the graph, the node and, when the request is one iteration of a `for_each`, the
+/// iteration's index. The key `iteration` is absent when the header is.
+#[preload(route = "v1.graph.context", instances = 20)]
+struct GraphContextEcho;
+
+#[async_trait]
+impl ComposableFunction for GraphContextEcho {
+    async fn handle_event(
+        &self,
+        headers: HashMap<String, String>,
+        input: EventEnvelope,
+        _instance: usize,
+    ) -> Result<EventEnvelope, AppError> {
+        let body: serde_json::Value = input.body_as().unwrap_or(serde_json::Value::Null);
+        let mut context = serde_json::json!({
+            "graph": headers.get("x-graph-id"),
+            "node": headers.get("x-node"),
+            "item": body.get("item"),
+        });
+        if let Some(index) = headers.get("x-iteration-index") {
+            context["iteration"] = serde_json::json!(index);
+        }
+        EventEnvelope::new().set_body(context)
+    }
+}
+
 /// The elements of a fan-out that started, per business correlation id.
 fn started_elements() -> &'static Mutex<HashMap<String, Vec<String>>> {
     static STARTED: std::sync::OnceLock<Mutex<HashMap<String, Vec<String>>>> =
@@ -733,6 +760,7 @@ async fn graph_runtime_end_to_end() {
     for_each_iterations_suspend_under_their_own_records(&platform).await;
     generic_exception_context_serves_every_node(&platform).await;
     one_failing_element_fails_a_fan_out(&platform).await;
+    graph_context_states_an_iteration(&platform).await;
     statement_commands_resolve_dynamic_variables(&platform).await;
     mapping_source_resolves_dynamic_variables_verbatim(&platform).await;
     json_path_source_takes_the_mercury_shape(&platform).await;
@@ -4493,6 +4521,104 @@ async fn run_fan_out(
 /// they ended; an element that does not answer within the node's deadline is a 408; the output
 /// mappings are skipped; no batch starts after a batch with a failure; and the aggregated
 /// result follows the source list.
+/// The graph context of a task request says when the request is one iteration of a `for_each`
+/// (RFC-0022 section 4.1; Java `GraphContextIterationTest`): `x-iteration-index` is absent for an
+/// ordinary request, it is the element's position when the node itself carries `for_each`, and it
+/// is the run's position when the graph runs as one iteration of a parent's fan-out. A function
+/// that must not run in an iteration reads it.
+async fn graph_context_states_an_iteration(platform: &Platform) {
+    const PLAIN: &str = "unit-test-context-1";
+    const TASK_FAN_OUT: &str = "unit-test-context-2";
+    const EXTENSION_FAN_OUT: &str = "unit-test-context-3";
+    const AUTHOR_MAPPED: &str = "unit-test-context-4";
+    let text = |value: &str| Some(Value::from(value));
+
+    // an ordinary request carries no iteration index
+    let reply = run_graph(
+        platform,
+        PLAIN,
+        serde_json::json!({"item": "a"}),
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(200, reply.status(), "{:?}", reply.body());
+    let body = body_map(&reply);
+    assert_eq!(text(PLAIN), body.get_element("graph"));
+    assert_eq!(text("work"), body.get_element("node"));
+    assert_eq!(text("a"), body.get_element("item"));
+    assert_eq!(
+        None,
+        body.get_element("iteration"),
+        "the header is absent outside a for_each"
+    );
+
+    // an element of the node's own fan-out carries its position; the aggregated result follows
+    // the source list, so element i is at position i
+    let items = ["a", "b", "c", "d", "e"];
+    let reply = run_graph(
+        platform,
+        TASK_FAN_OUT,
+        serde_json::json!({"items": items}),
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(200, reply.status(), "{:?}", reply.body());
+    let body = body_map(&reply);
+    for (i, item) in items.iter().enumerate() {
+        let element = format!("results[{i}].");
+        assert_eq!(text(item), body.get_element(&format!("{element}item")));
+        assert_eq!(
+            text(&i.to_string()),
+            body.get_element(&format!("{element}iteration"))
+        );
+        assert_eq!(
+            text(TASK_FAN_OUT),
+            body.get_element(&format!("{element}graph"))
+        );
+        assert_eq!(text("fan-out"), body.get_element(&format!("{element}node")));
+    }
+
+    // a task inside a subgraph iteration carries the run's position; the task is the subgraph's
+    // own node, so the context names the subgraph
+    let items = ["a", "b", "c"];
+    let reply = run_graph(
+        platform,
+        EXTENSION_FAN_OUT,
+        serde_json::json!({"items": items}),
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(200, reply.status(), "{:?}", reply.body());
+    let body = body_map(&reply);
+    for (i, item) in items.iter().enumerate() {
+        let element = format!("results[{i}].");
+        assert_eq!(text(item), body.get_element(&format!("{element}item")));
+        assert_eq!(
+            text(&i.to_string()),
+            body.get_element(&format!("{element}iteration"))
+        );
+        assert_eq!(text(PLAIN), body.get_element(&format!("{element}graph")));
+        assert_eq!(text("work"), body.get_element(&format!("{element}node")));
+    }
+
+    // the node maps text(7) to the header: outside a for_each the engine leaves it out
+    let reply = run_graph(
+        platform,
+        AUTHOR_MAPPED,
+        serde_json::json!({"item": "a"}),
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(200, reply.status(), "{:?}", reply.body());
+    let body = body_map(&reply);
+    assert_eq!(text("a"), body.get_element("item"));
+    assert_eq!(
+        None,
+        body.get_element("iteration"),
+        "the engine alone states an iteration"
+    );
+}
+
 async fn one_failing_element_fails_a_fan_out(platform: &Platform) {
     a_failing_element_fails_the_node_with_its_own_status(platform).await;
     the_order_the_elements_end_in_plays_no_part(platform).await;

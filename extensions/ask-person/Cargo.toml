@@ -1,0 +1,33 @@
+[package]
+name = "mercury-ask-person"
+description = "The engine side of the ask-a-person protocol of RFC-0022 for Mercury: ask.person issues a signed resume token and publishes a question to a topic, ask.answer verifies a reply on the graph's own endpoint and publishes the answer, notify.person publishes a notification (opt-in: linking the crate registers the three routes)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["human-in-the-loop", "kafka", "graph", "composable", "mercury"]
+categories = ["asynchronous"]
+
+[lib]
+name = "ask_person"
+
+[dependencies]
+mercury-platform-core = { version = "4.12.33", path = "../../crates/platform-core" }
+async-trait = "0.1"
+# a token's parts are base64url without padding
+base64 = "0.22"
+log = "0.4"
+# the token's HMAC-SHA256: the library the engine's TLS stack already links, so no crate is added
+# to an application's tree
+ring = "0.17"
+rmpv = { version = "1", features = ["with-serde"] }
+# a token's payload is read as JSON
+serde_json = "1.0.157"
+# a message's id
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+# one temporary folder per test process, removed when the process exits (dev-only)
+mercury-test-support = { path = "../../crates/test-support" }

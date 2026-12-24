@@ -7544,3 +7544,77 @@ relay dropped the connection 200 times - 1,405 of 1,378,275 reads that found the
 reason. The same hammer on the Java engine, through its health function: 3,214 of 1.18 million 503 answers without
 a reason before, none of 1.23 million after. Not run: the suites against a server in a container; the change
 touches no Redis call.
+
+## Increment 254 — the engine side of the ask-a-person protocol: `mercury-ask-person`, `x-iteration-index` and three reference graphs (2026-12-24)
+
+The twin of mercury-composable #764 and #765, on the maintainer's word ("Start the Rust twin"): step 3 of the
+build of RFC-0022 of the Java repository's register. The proposal is open - its decision follows the live
+drive - and until then the released hold path is ADR-0039's.
+
+- **The crate.** `extensions/ask-person` is `mercury-ask-person` (the library `ask_person`), the workspace's
+  31st member and its sixteenth published crate. It holds the engine's three functions, each reached with
+  `graph.task`: `ask.person` checks a node's input, issues the resume token and publishes one `question`
+  message in the format `ask-person/1`; `ask.answer` verifies a reply and publishes the `answer` message before
+  it returns; `notify.person` publishes one `notification`. Each module names the Java class it ports;
+  `value.rs` is this port's own, the map access and the Java string rules over `rmpv::Value`.
+- **The token.** `v1.<payload>.<mac>`: the canonical JSON of the graph, the transaction, the question and the
+  expiry, an HMAC-SHA256 under `ask.token.key`, base64url without padding and in one spelling.
+  `ask.token.previous-key` verifies during a rotation. The HMAC and its comparison are `ring`'s, the library
+  that the engine's TLS stack links, so the lock file gains one package, the crate itself.
+- **The publisher.** The crate links no Kafka client. `Publisher` is a trait, and the platform's sends to the
+  route that `ask.publish.route` names, by default `simple.kafka.notification`, waits ten seconds for the
+  answer and logs a status and never a message.
+- **The contract as cases.** `tests/resources/vectors/ask-person-vectors.json` is the Java repository's file,
+  byte for byte, 105 cases: 2 of a token issued and 17 of a token verified, 34 of `ask.person`, 33 of
+  `ask.answer`, 5 of `notify.person` and 14 of what a consumer does with a message. The test pins the six
+  counts. Every case passed on the first run of this implementation.
+- **`x-iteration-index`.** `graph.task` sets the header on a request that is one iteration: the element's
+  position on a node with its own `for_each`, and the run's position (`model.iteration_index`) on a node of a
+  subgraph that a parent's `graph.extension` node runs for each element. The node's own element is the value
+  when both apply, and a value that a node's input mapping gave the header is left out. `ask.person` refuses
+  such a request with 400 before anything is published: one question for each suspension. The four fixtures
+  `unit-test-context-1` to `-4` are the Java test's, so the compiler test's count of the manifest's graphs
+  moves from 107 to 111.
+- **The graphs.** `contract-review`, `order-assistant-next` and `plan-assistant-next` in the Playground example
+  are the Java example's files, byte for byte, beside the shipped `order-assistant` and `plan-assistant` until
+  the live drive. The example links the crate and `mercury-minimalist-kafka`, whose producer is off in its
+  `application.yml`, so it starts without a broker; `ask.token.key` comes from `ASK_TOKEN_KEY` and has no
+  default. `tests/ask_protocol_graphs.rs` runs twelve scenarios with a recorder on the publish route
+  (`tests/common/ask_publisher.rs`) and a signing text that is random for each run; the model double can be
+  taken down for the run that fails after the answer.
+- **What the port decides for itself.** `ask.resume.url` is read as text, as an Event-over-HTTP target is,
+  where Java parses a URI; a `ttl` that is neither text nor a number is quoted in the refusal as its JSON. The
+  crate's README states both under *Where this engine differs*.
+- **Also touched.** The headers guide (the three routes and the header), the skills reference, the
+  configuration reference (the six keys under a heading of their own), the getting-started guide and the root
+  README (sixteen crates), the example's README and its graphs' README, `memory/instructions.md`, and CHANGELOG
+  Unreleased `Added` items 3 to 5.
+- **Not in this increment.** The Java draft guide `ask-a-person-protocol.md` is not copied: the pages it stands
+  beside there - Ask a Person and the agent guides - are not on this site, so the crate's README and the
+  example's graph README are the reference here, and both name the Java page. The Java example's READMEs and
+  that guide still say that this port does not ship the graphs, which is a change for the Java repository. The
+  build's next steps are the packs' `minimalist-kafka`, the Inbox dashboard, the Simple inbox and the live
+  drive.
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`; `cargo
+test --workspace --locked --offline` (183 suites, 942 tests passed, none failed, 11 ignored: the 914 of Increment
+253, this crate's 27 and the example's one); `cargo audit` (318 locked crates, no advisory and no warning;
+`Cargo.lock` gains the new member and no other crate); `scripts/check-doc-claims.py` (94 claims pinned on both
+sides); `scripts/check-llms-links.py` (40 references); `scripts/check-test-reports.py` (13 reports); `mkdocs build
+--strict`; `cargo package --list` for the new crate. The controls, each restored and its suite passing again. For
+the header: with the change set aside the case of a node's own fan-out fails, no header where `0` is expected; with
+the rule for an author's own mapping removed that case fails, the mapped value arriving. For the crate: three
+expectations of the vector file changed in turn fail one of the 34 `ask.person` cases and two of the 33
+`ask.answer` cases, and a verification that accepts every signature fails the token's test. For the graphs, each
+changed in a copy that was restored and compared with the Java file again: the gate left open answers a second
+reply with 400 where 409 is expected; a refusal staged without its status answers 200 where 400 is expected; a
+report sent by every run of `order-assistant-next` tells somebody about a run that asked nobody. Live, a copy of
+the example's binary with a broker and a Redis from the Java repository's helpers and a signing text that is random
+for the run: `contract-review` puts one record on the topic `ask-person`, with the headers `spec`, `type`,
+`graph_id`, `cid` and `traceparent`; a poll without a token answers `waiting`; a reply whose choice is not an option
+answers 400 and leaves the question open; the reply answers 200 with the decision, and the same reply again 409;
+the topic `notify-person` holds the answer and the notification; no line of the log holds the token, an answer or
+the id of who answered. Without `ASK_TOKEN_KEY` the run stops with 500, `ask.token.key is not set`; with the
+producer off it stops with 503, one WARN names the publish route's status, and the topic gains no record. Not run:
+the two agent-loop graphs with a model; a gateway, which the build has not reached; the packaging gate with its
+build, which is a release's; the live drive beside the Java engine, the build's seventh step.

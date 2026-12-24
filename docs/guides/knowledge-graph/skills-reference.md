@@ -1060,6 +1060,8 @@ CompileGraph refuses a blank `progress` and an input mapping to `header.x-return
 alias, set by the engine after the input mapping (see
 [the graph context headers](../reserved-names-and-headers.md#x-graph-id)); `llm.run` copies both onto each
 `llm.chat` turn, so the LLM helper's transcript audit store records the graph and the node of every model turn.
+A request that is one iteration of a `for_each` - the node's own, or that of a parent whose `graph.extension` node
+runs this graph for each element - carries `x-iteration-index` as well, the position of the iteration from zero.
 
 ```
 create node investigate
