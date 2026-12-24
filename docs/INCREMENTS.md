@@ -7618,3 +7618,32 @@ the id of who answered. Without `ASK_TOKEN_KEY` the run stops with 500, `ask.tok
 producer off it stops with 503, one WARN names the publish route's status, and the topic gains no record. Not run:
 the two agent-loop graphs with a model; a gateway, which the build has not reached; the packaging gate with its
 build, which is a release's; the live drive beside the Java engine, the build's seventh step.
+
+## Increment 255 — the health probe of an application that only produces takes the certificate's switch (2026-12-24)
+
+The twin of mercury-python #122 and mercury-nodejs #177, on the maintainer's word in the Java repository for a gap
+that the build of the Node.js pack's Kafka extension found in the packs' health probe: "please fix as per your
+recommendation". The packs took their probe's list of names from this engine.
+
+- **The cause.** `health_probe_config` builds the probe of `kafka.health` from the consumer's template, and from
+  the producer's when the application only produces. From the producer's it kept `bootstrap.servers`,
+  `client.id` and the keys that begin with `security.`, `sasl.` and `ssl.`. `enable.ssl.certificate.verification`
+  begins with none of them, so a producer whose template switched the verification of the server's certificate
+  off reached its cluster while the probe verified.
+- **The fix.** The filter is `probe_of_producer`, a function of its own, and it keeps the switch.
+- **The scope here is the smaller one.** With a consumer the probe takes the consumer's whole template, less
+  `group.protocol`, so it had the switch. The packs filter either template by the same list, so their gap was
+  the whole of it; each pack holds its fix by a case of the vector file that the two share.
+- **The test.** `the_probe_of_a_producer_keeps_the_certificate_switch`: a producer's settings with the switch,
+  with `enable.idempotence`, whose name begins the same way, and with `acks` and `linger.ms`; the probe keeps
+  the five that say how the cluster is reached, the switch among them.
+- **Also touched.** CHANGELOG Unreleased: `Fixed` item 5.
+- **Not in this increment.** No guide changes: the guide's health section follows the Java page and names no
+  key of the probe. The Java engine's client has no such setting.
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`; `cargo
+test --workspace --locked --offline` (183 suites, 943 tests passed, none failed, 11 ignored); `scripts/check-doc-claims.py`;
+`scripts/check-llms-links.py`; `scripts/check-test-reports.py`; `mkdocs build --strict`. The control, on the code
+as it was: the new test fails, the switch not being among the keys that the probe keeps; restored, it passes.
+Not run: a TLS cluster with a certificate that does not verify; `cargo audit`, the lock file being as it was.
+
