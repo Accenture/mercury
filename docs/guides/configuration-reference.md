@@ -1301,6 +1301,24 @@ answers when the record is acknowledged. The default is the `mercury-minimalist-
 the application adds as a dependency of its own. An installation without Kafka names a function with the same
 contract. Read by `extensions/ask-person`.
 
+## Simple inbox (`extensions/simple-inbox`) {#simple-inbox}
+
+The Simple inbox is an application of this repository, not a crate: a sample gateway of the ask-a-person protocol
+of RFC-0022, which is open, that writes each question of the question topic as a Markdown file of `curl` commands
+and marks it when the answer arrives. Its topics, its consumer group and its dead-letter topic are in its
+`resources/kafka-flow-adapter.yaml`. It is the twin of the Java `extensions/simple-inbox`, and the crate's
+`README.md` is its reference.
+
+### `simple.inbox.folder`
+
+| Type | Default |
+|---|---|
+| string (path) | `/tmp/questions/inbox` |
+
+Where the files go. The folder is created when it is not there. A question's file holds its resume token, so
+whoever can read the folder can answer: give it to the person and the agent who screen it, and to nobody else.
+Read by `extensions/simple-inbox`.
+
 ## API playground (`extensions/api-playground`) {#api-playground}
 
 The API playground is an application of this repository, not a crate: Swagger UI in a

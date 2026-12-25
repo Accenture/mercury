@@ -1,0 +1,32 @@
+[package]
+name = "simple-inbox"
+description = "The Simple inbox - a sample gateway of the ask-a-person protocol of RFC-0022 that writes each question as a Markdown file of curl commands, the twin of the Java extensions/simple-inbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# an application, not a library release artifact - never publish to crates.io
+publish = false
+
+[lib]
+name = "simple_inbox"
+
+[dependencies]
+mercury-platform-core = { path = "../../crates/platform-core" }
+# the Kafka flow adapter that binds the question topic and the notify topic to simple.inbox.intake
+mercury-minimalist-kafka = { path = "../../crates/minimalist-kafka" }
+# MessageCheck: what a consumer of the two topics accepts, ignores and refuses
+mercury-ask-person = { path = "../../extensions/ask-person" }
+async-trait = "0.1"
+# the machine's time zone, for the local times of a file name and of a page
+jiff = { version = "1", features = ["tzdb-bundle-always"] }
+log = "0.4"
+rmpv = { version = "1", features = ["with-serde"] }
+serde_json = "1.0.157"
+# the timer of the expiry sweep, and the folder's file work off the event workers
+tokio = { version = "1", features = ["rt", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+# one temporary folder per test process, removed when the process exits (dev-only)
+mercury-test-support = { path = "../../crates/test-support" }

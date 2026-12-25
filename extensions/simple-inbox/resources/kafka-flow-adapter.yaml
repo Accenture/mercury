@@ -1,0 +1,26 @@
+#
+# The Kafka flow adapter of the Simple inbox: the question topic and the notify topic of the
+# ask-a-person protocol go to simple.inbox.intake, under this application's own consumer group, so the
+# inbox reads every message whichever other gateway reads it too.
+#
+# The topics are the engine's ask.topic.question and ask.topic.notify; an installation with several
+# pairs repeats the two bindings. serializer: 'json' hands the function the decoded message. A message
+# that the inbox refuses and one that it could not write after the retries go to the dead-letter topic,
+# which must exist.
+#
+consumer:
+  - topic: '${ASK_TOPIC_QUESTION:ask-person}'
+    group: '${SIMPLE_INBOX_GROUP:simple-inbox}'
+    serializer: 'json'
+    ttl: '30s'
+    dlq-topic: 'simple-inbox-dlq'
+    flows:
+      - 'default -> task://simple.inbox.intake'
+
+  - topic: '${ASK_TOPIC_NOTIFY:notify-person}'
+    group: '${SIMPLE_INBOX_GROUP:simple-inbox}'
+    serializer: 'json'
+    ttl: '30s'
+    dlq-topic: 'simple-inbox-dlq'
+    flows:
+      - 'default -> task://simple.inbox.intake'
