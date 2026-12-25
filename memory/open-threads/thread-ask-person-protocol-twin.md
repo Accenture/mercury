@@ -22,8 +22,8 @@
     with the helper stopped the engine answers 500 and publishes nothing. No change was made to this engine
     for the drive, and its graphs came from a folder (`graph.model.automation`, a manifest with a `file:`
     location), the Java example's files. The record is the Java repository's
-    `docs/test-reports/ask-person-protocol-live-drive.md`, raised there as mercury-composable #772; this
-    repository holds no copy.
+    `docs/test-reports/ask-person-protocol-live-drive.md`, on its `main` since 2026-12-25
+    (mercury-composable #772, squash `1c8b82d68`); this repository holds no copy.
   - **Left here, in the build's order:** the `comment` type in
     the Simple inbox (step 8); the retirement of ADR-0039's
     hold path, where the `-next` graphs take the shipped names, with the guides and the release's upgrade notes
