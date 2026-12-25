@@ -55,7 +55,7 @@
     seconds in one run, from another cause: the broker holds a new group's first rebalance for three
     seconds. **Written up on his word ("Write it up") as Increment 257, #474, merge `f5ed7bec`, MERGED 2026-12-25:** the crate's README says that the
     topics are created before the gateway starts, and the CHANGELOG's item has it as a READ.
-  - **Step 8, the `comment` type: the contract and the Simple inbox's half, Increment 259 (2026-12-25).** On
+  - **Step 8, the `comment` type: the contract and the Simple inbox's half, Increment 259, #476 (2026-12-25).** On
     the maintainer's word in the Java repository ("start step 8 please"), built with the Java change from the
     same two vector files. A gateway, not the engine, publishes a comment to the notify topic; it names its
     question, its `text`, who wrote it and optionally `refer_to`; it resumes no graph. The maintainer
