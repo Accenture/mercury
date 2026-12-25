@@ -13,9 +13,18 @@
     repository (the Java spec's R19); the twin of mercury-composable #770. Its vector file,
     `simple-inbox-vectors.json`, is the Java repository's byte for byte, 33 cases. The port settled which
     text is blank, when a details text is shown and the order of keys, and both engines took the rules.
-  - **Left here, in the build's order:** this engine's part of
-    the live drive, controls first, beside the Java engine and through both packs (step 7), whose record is the
-    Java repository's test report, with its topics created before the gateways start; the `comment` type in
+  - **Step 7, the live drive, 2026-12-25 (the maintainer, in the Java repository: "Start step 7", then for
+    the assistants "Drive them first").** This engine's part ran from `main` at `abfea949`, the Playground
+    example and the `simple-inbox` crate beside each pack's Inbox dashboard, on one broker with its topics
+    created first. Two controls (the producer off 503, no signing text 500), then nine steps and 131 checks
+    with each pack, all hold, as with the Java engine: the same statuses and the same reasons. Then the two
+    assistants on a model through each pack's LLM helper, four steps and 75 checks with each pack, all hold;
+    with the helper stopped the engine answers 500 and publishes nothing. No change was made to this engine
+    for the drive, and its graphs came from a folder (`graph.model.automation`, a manifest with a `file:`
+    location), the Java example's files. The record is the Java repository's
+    `docs/test-reports/ask-person-protocol-live-drive.md`, raised there as mercury-composable #772; this
+    repository holds no copy.
+  - **Left here, in the build's order:** the `comment` type in
     the Simple inbox (step 8); the retirement of ADR-0039's
     hold path, where the `-next` graphs take the shipped names, with the guides and the release's upgrade notes
     (step 9). The packs' `minimalist-kafka` and the Inbox dashboard (steps 4 and 5) are the packs'.
@@ -47,4 +56,4 @@
   - **Not copied:** the Java draft guide `ask-a-person-protocol.md`. The pages it stands beside are not on
     this site; whether this site gets the page is asked when the guide leaves its draft state (step 9).
   → serves: vision-mercury
-  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 3 | tier: working | origin: 2026-12-24-004207 -->
+  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 4 | tier: working | origin: 2026-12-24-004207 -->
