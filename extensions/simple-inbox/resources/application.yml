@@ -24,9 +24,17 @@ yaml.kafka.flow.adapter: 'classpath:/kafka-flow-adapter.yaml'
 simple.inbox.folder: '${SIMPLE_INBOX_FOLDER:/tmp/questions/inbox}'
 
 #
+# Where a comment goes. A person or an agent writes a comment as a line of a question's file, and the
+# inbox publishes it there, so that the other gateways show it: the notify topic that this inbox reads
+# (kafka-flow-adapter.yaml). An installation with several notify topics names the one that every
+# gateway reads.
+#
+simple.inbox.comment.topic: '${ASK_TOPIC_NOTIFY:notify-person}'
+
+#
 # A message that the inbox refuses - another version of the format, a question that has no command -
 # and a folder that cannot be written are retried and then written to the binding's dead-letter topic.
-# The producer exists for that topic alone: the inbox publishes nothing else.
+# The producer publishes to that topic and to the topic of the comments, and nothing else.
 #
 kafka.flow.max.retries: 3
 kafka.flow.retry.backoff.ms: 500

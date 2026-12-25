@@ -22,8 +22,8 @@
 //! There is little to start here. Linking `mercury-minimalist-kafka` runs its auto-start, which
 //! reads `resources/kafka-flow-adapter.yaml` and binds the question topic and the notify topic to
 //! `simple.inbox.intake` under this application's own consumer group, so it gets every message
-//! whichever other gateway reads it too. This application starts the timer that marks expired
-//! questions.
+//! whichever other gateway reads it too. This application starts the timer of the sweep, which
+//! marks expired questions and publishes the comments that a person or an agent wrote into a file.
 //!
 //! ```bash
 //! cargo run -p simple-inbox
@@ -35,7 +35,7 @@ use async_trait::async_trait;
 use platform_core::{main_application, AppError, EntryPoint, EventEnvelope, Platform, PostOffice};
 use simple_inbox::SimpleInbox;
 
-/// How often the open questions are looked at for an expiry that has passed.
+/// How often the open questions are looked at, for an expiry that has passed and for a comment.
 const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
 
 /// Entry point. Referencing the library target keeps its annotation inventory (the two functions)
@@ -53,13 +53,15 @@ impl EntryPoint for SimpleInboxApp {
                 tokio::time::sleep(SWEEP_INTERVAL).await;
                 let tick = EventEnvelope::new().set_to(simple_inbox::SWEEP_ROUTE);
                 if let Err(error) = po.send(tick).await {
-                    log::warn!("The sweep of expired questions was not started - {error}");
+                    log::warn!("The sweep of the open questions was not started - {error}");
                 }
             }
         });
         log::info!(
-            "The Simple inbox writes into {} ({} and {}; the adapter's health is {})",
+            "The Simple inbox writes into {} and publishes comments to topic {} ({} and {}; the \
+             adapter's health is {})",
             SimpleInbox::shared().folder().display(),
+            simple_inbox::comment_topic(),
             simple_inbox::INTAKE_ROUTE,
             simple_inbox::SWEEP_ROUTE,
             simple_inbox::KAFKA_HEALTH_ROUTE

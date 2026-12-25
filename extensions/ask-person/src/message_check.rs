@@ -19,6 +19,10 @@
 //! type it knows, ignores a field it does not know and a message whose type it does not know, and
 //! refuses another major version. A gateway written in Rust - the Simple inbox is one - calls it
 //! before it reads a message.
+//!
+//! The engine publishes a question, an answer and a notification. A comment is a gateway's message
+//! (section 9.7): the engine neither publishes nor reads one, and a gateway finds here what a
+//! comment needs.
 
 use rmpv::Value;
 
@@ -26,10 +30,11 @@ use crate::value::{get, java_is_blank, text};
 
 /// The message format every message names.
 pub const SPEC: &str = "ask-person/1";
-/// The three message types.
+/// The three message types of the engine, and the gateways' fourth.
 pub const QUESTION: &str = "question";
 pub const ANSWER: &str = "answer";
 pub const NOTIFICATION: &str = "notification";
+pub const COMMENT: &str = "comment";
 const SPEC_FIELD: &str = "spec";
 const TYPE_FIELD: &str = "type";
 const COMMON: [&str; 4] = ["id", "time", "graph_id", "correlation_id"];
@@ -107,6 +112,7 @@ fn needs_of(kind: &str) -> Option<(&'static str, &'static [&'static str])> {
         )),
         ANSWER => Some((ANSWER, &["question_id", "answers", "answered_by"])),
         NOTIFICATION => Some((NOTIFICATION, &["summary"])),
+        COMMENT => Some((COMMENT, &["question_id", "text", "by"])),
         _ => None,
     }
 }

@@ -22,10 +22,11 @@
 //! status 400 with a reason that names the field and never its value, except an item's id and
 //! kind, which the engine's own refusals name too.
 
-use ask_person::{MessageCheck, Verdict, ANSWER, NOTIFICATION, QUESTION};
+use ask_person::{MessageCheck, Verdict, ANSWER, COMMENT, NOTIFICATION, QUESTION};
 use platform_core::AppError;
 use rmpv::Value;
 
+use crate::comment::{BY, REFER_TO, TEXT as COMMENT_TEXT};
 use crate::text::{self, entries, get, list};
 
 pub(crate) const ID: &str = "id";
@@ -61,8 +62,8 @@ const METHODS: [&str; 3] = ["POST", "PUT", "PATCH"];
 const ID_LENGTH: usize = 32;
 const BAD_REQUEST: i32 = 400;
 
-/// The message's type - a question, an answer or a notification - or `None` for a message to
-/// ignore; status 400 for a message that this gateway cannot write. `body` is what the flow
+/// The message's type - a question, an answer, a notification or a comment - or `None` for a
+/// message to ignore; status 400 for a message that this gateway cannot write. `body` is what the flow
 /// adapter hands over: a map for a JSON object, anything else otherwise.
 pub fn read(body: &Value) -> Result<Option<&'static str>, AppError> {
     if !matches!(body, Value::Map(_)) {
@@ -83,6 +84,7 @@ pub fn read(body: &Value) -> Result<Option<&'static str>, AppError> {
     match text::text(get(body, TYPE)) {
         Some(QUESTION) => question(body).map(|()| Some(QUESTION)),
         Some(ANSWER) => answer(body).map(|()| Some(ANSWER)),
+        Some(COMMENT) => comment(body).map(|()| Some(COMMENT)),
         _ => notification(body).map(|()| Some(NOTIFICATION)),
     }
 }
@@ -180,6 +182,20 @@ fn answer(message: &Value) -> Result<(), AppError> {
     }
     if !matches!(get(message, ANSWERED_BY), Some(Value::Map(_))) {
         return Err(bad("answered_by must be a map"));
+    }
+    Ok(())
+}
+
+/// A comment names its question and says something; who wrote it is read as an answer's statement
+/// is.
+fn comment(message: &Value) -> Result<(), AppError> {
+    hex32(message, QUESTION_ID)?;
+    said(message, COMMENT_TEXT)?;
+    if !matches!(get(message, BY), Some(Value::Map(_))) {
+        return Err(bad("by must be a map"));
+    }
+    if get(message, REFER_TO).is_some() {
+        said(message, REFER_TO)?;
     }
     Ok(())
 }

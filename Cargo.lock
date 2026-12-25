@@ -2382,6 +2382,7 @@ dependencies = [
  "mercury-minimalist-kafka",
  "mercury-platform-core",
  "mercury-test-support",
+ "ring",
  "rmpv",
  "serde_json",
  "tokio",

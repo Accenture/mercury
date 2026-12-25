@@ -61,7 +61,7 @@ mod value;
 
 pub use functions::{AskAnswer, AskPerson, NotifyPerson, ASK_ANSWER, ASK_PERSON, NOTIFY_PERSON};
 pub use message_check::{
-    MessageCheck, MessageResult, Verdict, ANSWER, NOTIFICATION, QUESTION, SPEC,
+    MessageCheck, MessageResult, Verdict, ANSWER, COMMENT, NOTIFICATION, QUESTION, SPEC,
 };
 pub use platform_publisher::PlatformPublisher;
 pub use protocol::{

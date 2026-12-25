@@ -178,6 +178,11 @@ a `notification` on the notify topic. The design spec's Part II is the format's 
 field it does not know and a message whose `type` it does not know, and refuses another major version.
 `MessageCheck::of(&message)` applies those rules for a consumer written in Rust.
 
+The format has a fourth type, `comment`, which is a gateway's: a comment that a person or an agent writes in one
+gateway is published to the notify topic, so that it shows in the others. The functions of this crate neither
+publish nor read one, and a comment resumes no graph. `MessageCheck` knows what a comment needs, for a gateway
+such as the Simple inbox.
+
 ## What the log holds
 
 Each function writes one line: the question's or the notification's id, the graph, and for a question the number

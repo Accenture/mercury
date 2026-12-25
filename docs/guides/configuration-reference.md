@@ -1305,8 +1305,9 @@ contract. Read by `extensions/ask-person`.
 
 The Simple inbox is an application of this repository, not a crate: a sample gateway of the ask-a-person protocol
 (ADR-0043 in the Java repository's ledger) that writes each question of the question topic as a Markdown file of
-`curl` commands and marks it when the answer arrives. Its topics, its consumer group and its dead-letter topic
-are in its `resources/kafka-flow-adapter.yaml`. It is the twin of the Java `extensions/simple-inbox`, and the
+`curl` commands, marks it when the answer arrives, and publishes the comments that a person or an agent writes
+into a file. Its topics, its consumer group and its dead-letter topic are in its
+`resources/kafka-flow-adapter.yaml`. It is the twin of the Java `extensions/simple-inbox`, and the
 crate's `README.md` is its reference.
 
 ### `simple.inbox.folder`
@@ -1318,6 +1319,17 @@ crate's `README.md` is its reference.
 Where the files go. The folder is created when it is not there. A question's file holds its resume token, so
 whoever can read the folder can answer: give it to the person and the agent who screen it, and to nobody else.
 Read by `extensions/simple-inbox`.
+
+### `simple.inbox.comment.topic`
+
+| Type | Default |
+|---|---|
+| string (topic) | `${ASK_TOPIC_NOTIFY:notify-person}` |
+
+Where a comment goes. A person or an agent writes a comment as a line of a question's file, and the application
+publishes it to this topic, so that the other gateways show it. The default is the notify topic that the
+application reads. An installation with several notify topics names the one that every gateway reads. Read by
+`extensions/simple-inbox`.
 
 ## API playground (`extensions/api-playground`) {#api-playground}
 
