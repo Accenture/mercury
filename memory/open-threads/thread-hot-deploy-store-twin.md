@@ -11,4 +11,4 @@
   record removed in the store by hand.
   - origin: 2026-12-18-062407
   → serves: vision-mercury
-  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 6 | tier: active | origin: 2026-12-18-062407 -->
+  <!-- id: hot-deploy-store-twin | created: 2026-12-18 | last_used: 2026-12-18 | uses: 6 | tier: archive-candidate | origin: 2026-12-18-062407 -->

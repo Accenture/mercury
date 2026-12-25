@@ -159,8 +159,8 @@ A comment is a message of the protocol's fourth type, `comment`, which a gateway
 It answers nothing: it carries no token, the engine does not read it, and the graph stays suspended. Every
 gateway reads the notify topic, so the hand-over that an agent writes into a file here reaches every other
 gateway, and a comment that a person writes in another gateway becomes a line here. The Java engine's Simple
-inbox does the same. The Inbox dashboard's half - it records the comments of every gateway and publishes its
-own - is the next change of the build.
+inbox does the same, and so does the Inbox dashboard of the language packs: it keeps the comments of every
+gateway and publishes the ones that people write in it.
 
 **A line that a person or an agent writes** is a comment when it stands below the file's last `## Comments`
 heading and has this form:

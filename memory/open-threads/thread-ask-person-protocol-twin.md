@@ -35,10 +35,10 @@
     Topic*, on his word ("yes please add the "ask a person on a topic guide" for Rust and open the PR with
     it"): the Java page's text with twelve differences, each for a reason of the rule for the guides,
     wired into the navigation, the index page, `docs/llms.txt` and the snapshot's `files.list`.
-  - **Left here, in the build's order:** the `comment` type in
-    the Simple inbox (step 8); the retirement of ADR-0039's
+  - **Left here, in the build's order:** the retirement of ADR-0039's
     hold path, where the `-next` graphs take the shipped names, with the guides and the release's upgrade notes
-    (step 9). The packs' `minimalist-kafka` and the Inbox dashboard (steps 4 and 5) are the packs'.
+    (step 9). The packs' `minimalist-kafka` and the Inbox dashboard (steps 4 and 5) and the dashboard's half
+    of the `comment` type (step 8) are the packs'.
   - **The first delivery, measured (2026-12-25).** In the increment's run the first question and the first
     answer reached the gateway 3.2 and 3.1 seconds after they were published, the Java gateway's in under a
     tenth of a second. The maintainer named the experiment in the Java repository: a new topic first, then a
@@ -68,6 +68,15 @@
     the Java Playground on a local broker. Raised on the maintainer's word ("Open both PRs"), from the
     branch `feat/ask-person-comment`; the Java change is mercury-composable #774, squash `80371b7bf`. Left of the step: the
     Inbox dashboard's half in the two language packs.
+  - **Step 8, the dashboard's half is built in the packs; the texts here say so, Increment 260, #477 (2026-12-25).**
+    On the maintainer's word in the Java repository ("Start the packs") the Inbox dashboard of both packs
+    takes the `comment` type: it publishes the comments that people write in it, keeps the comments of every
+    gateway and assigns a question to whoever its latest comment with a `refer_to` names (mercury-python
+    #125, mercury-nodejs #179; the Java pages are mercury-composable #775). Nothing changed in a crate here.
+    Three sentences said that the half is not built - two passages of the guide and one of the Simple
+    inbox's README - and say what is. The guide links the section *Comments and follow-up* of the Inbox
+    Dashboard API on the Java site. It is merged after the packs' two. Not run with this engine: its Simple
+    inbox beside a dashboard.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
     generator, and the file is copied here - never edited here; a graph of the hold path is changed in the Java
     example and copied; the crate links no Kafka client and publishes through the route that
@@ -81,4 +90,4 @@
     of the Java text, with the twelve differences kept; the pages it stands beside on the Java site -
     the earlier design's page and the dashboard's two contract pages - are linked there and not copied.
   → serves: vision-mercury
-  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 6 | tier: working | origin: 2026-12-24-004207 -->
+  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 7 | tier: working | origin: 2026-12-24-004207 -->

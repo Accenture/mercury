@@ -47,7 +47,7 @@ related:
 >   [Inbox Dashboard API](https://accenture.github.io/mercury-composable/guides/inbox-dashboard-api/) and the
 >   [Inbox Store Contract](https://accenture.github.io/mercury-composable/guides/inbox-store-contract/).
 >   The protocol's `comment` type, by which a comment that is written in one gateway shows in the others, is
->   built in the Simple inbox of both engines; the dashboard's half is not.
+>   built in both gateways: the Simple inbox of both engines and the Inbox dashboard of both packs.
 >   **Not released yet,** and not built: the Inbox page. The current release
 >   ships the path of *Ask a Person*, and its extensions stay in the language packs until they are retired.
 > - **This page** — the twin of the Java engine's page of the same name. The protocol, the messages, the graph
@@ -397,8 +397,10 @@ is its interface. Its rules:
 A comment is a message of the protocol's fourth type, `comment`, which a gateway publishes to the notify topic.
 It answers nothing: it carries no token, the engine does not read it, and the graph stays suspended until an
 answer arrives. Every gateway reads the notify topic, so a comment that is written in one gateway shows in every
-gateway that takes comments. The Simple inbox does, in both engines. The Inbox dashboard's half, which records
-the comments of every gateway and publishes its own, is not built yet.
+gateway that takes comments. Both gateways do. The Simple inbox does in both engines. The Inbox dashboard does
+in both packs: it publishes the comments that people write in it, keeps the comments of every gateway, and
+assigns a question to whoever its latest comment with a `refer_to` names (on the Java site, the
+[Inbox Dashboard API](https://accenture.github.io/mercury-composable/guides/inbox-dashboard-api/#comments-and-follow-up)).
 
 ```json
 {

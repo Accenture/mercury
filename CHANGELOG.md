@@ -453,6 +453,14 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    that this site does not have are linked on the Java site. The page is in `docs/llms.txt` and in the AI
    contract snapshot, which holds one more file, and the READMEs of the two crates and of the example's graphs
    point to it. The graph models are unchanged, and no behaviour changes.
+5. **The guide *Ask a Person on a Topic* and the Simple inbox's README say that the Inbox dashboard takes
+   comments (Increment 260; the twin of the texts of mercury-composable #775).** The dashboard's half of the
+   protocol's `comment` type is built in the two language packs (mercury-python #125, mercury-nodejs #179), so
+   three sentences that said it is not built say what is: the type is built in both gateways, the Simple inbox
+   of both engines and the Inbox dashboard of both packs. The dashboard publishes the comments that people
+   write in it, keeps the comments of every gateway, and assigns a question to whoever its latest comment with
+   a `refer_to` names. The guide links the section *Comments and follow-up* of the Inbox Dashboard API on the
+   Java site. No behaviour changes.
 
 ---
 ## Version 4.12.33, 12/10/2026
