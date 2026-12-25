@@ -433,7 +433,7 @@ layers shipped; the two above have held through every re-verify.)*
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
-  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. Increment 249 added `mercury-minigraph-deploy-redis`: 30 and fifteen. Increment 254 (#471, merge `62f67928`) added `mercury-ask-person`: 31 and sixteen. Increment 256 added `simple-inbox`, which is not published: 32 and sixteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
+  published at 4.12.32; Increment 237 added `mercury-log-masking`, so the tree holds 29 and fourteen. Increment 249 added `mercury-minigraph-deploy-redis`: 30 and fifteen. Increment 254 (#471, merge `62f67928`) added `mercury-ask-person`: 31 and sixteen. Increment 256 (#473) added `simple-inbox`, which is not published: 32 and sixteen. `cargo package --workspace` stops at a member that is not published, whose path dependencies
   carry no version, so the gate passes each published crate with `-p` - the members whose `publish` is not
   `false`, read from `cargo metadata --no-deps` - to `cargo package --locked --offline`, from the committed tree
   and with the build verification on (a minute and a half). The memory files are outside every package and do not

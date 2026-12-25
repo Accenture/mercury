@@ -8,7 +8,7 @@
     and `notify.person`; the contract's vector file, the Java repository's byte for byte; `x-iteration-index` in
     the graph context of `graph.task`; `contract-review`, `order-assistant-next` and `plan-assistant-next` in
     the Playground example, the Java example's files byte for byte.
-  - **Increment 256, the Simple inbox (step 6):** `extensions/simple-inbox`, the crate `simple-inbox`, not
+  - **Increment 256, #473, the Simple inbox (step 6):** `extensions/simple-inbox`, the crate `simple-inbox`, not
     published - a sample gateway among the extensions and not an example, on the maintainer's word in the Java
     repository (the Java spec's R19); the twin of mercury-composable #770. Its vector file,
     `simple-inbox-vectors.json`, is the Java repository's byte for byte, 33 cases. The port settled which
