@@ -7712,3 +7712,39 @@ reason, a sweep's list - failed four cases, and the file was restored byte for b
 on the port as it was, 2 of 33, and pass. Not run: the gateway on a broker after the port took the two rules,
 where the binary was only started without one; the gateway beside the Inbox dashboard, which is the live drive
 of the build's seventh step; an agent that screens the folder; a broker with TLS or SASL.
+
+## Increment 257 — the Simple inbox's first delivery, measured: its topics are created before the gateway starts (2026-12-25)
+
+On the maintainer's word in the Java repository ("Write it up"), after his experiment answered what Increment 256
+left open: in its run the first question and the first answer reached the gateway about three seconds after they
+were published. The twin of the note in the Java repository's design spec.
+
+- **The experiment** is his: "creating a new topic first. Then have a consumer subscribes to the topic. When a
+  producer publishes the first message. Check the time between message publication and reception." On a local
+  broker, with the topic created first, a plain librdkafka client, with no code of the engine, received the
+  first message 14 ms after its publication and the later ones after about 10 ms. The gateway, built from
+  `main`, wrote three questions 23, 12 and 11 ms after their publication.
+- **The control** is the condition of Increment 256's run, the topic absent at the subscription. The plain
+  client received the first message after 1.2, 4.5 and 2.8 seconds in three runs, and the gateway after 1.1
+  seconds; every message after the assignment took about 10 ms.
+- **The cause is the group protocol and not the gateway.** Under the consumer group protocol a member that
+  subscribed before its topic existed is given the topic's partition at its next heartbeat, and the heartbeats
+  are five seconds apart: the broker's log of Increment 256's run has the creation of each topic at the Java
+  Playground's first publish and the group's new assignment 3.05 and 3.13 seconds later. Under the classic
+  protocol (`KAFKA_GROUP_PROTOCOL=classic`) the gateway wrote its first question 4.0 seconds after its
+  publication, in one run: the client found the new topic within a second and joined the group, and the broker
+  holds the first rebalance of a new group for three seconds.
+- **The Java gateway did not show it,** because the Java client's consumer has a broker that creates topics
+  create a subscribed topic at the subscription (`allow.auto.create.topics`, on by default in the Java client
+  and off in librdkafka). Started with its topics absent, it wrote its first question after 44 ms.
+- **Nothing is changed in the engine.** The maintainer: "Generally in the field installations, Kafka topics are
+  created administively ahead of application startup." A consumer that creates its topics is the Java client's
+  default and not a rule of the engines, so the difference is stated where a reader meets it.
+- **The change.** `extensions/simple-inbox/README.md`, *What to know*: the topics are created before the gateway
+  starts, with the reason and what the Java gateway does. CHANGELOG Unreleased: `Added` item 6 gains the same
+  as a READ.
+
+Gates: `scripts/check-doc-claims.py`; `scripts/check-llms-links.py`; `scripts/check-test-reports.py`; `mkdocs build
+--strict`. No source file changed, so cargo's gates were not run again. Every process of the experiment was
+stopped by its id. Not run: a second run under the classic protocol; a broker that does not create topics; the
+live drive, which creates its topics first.
