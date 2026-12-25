@@ -68,14 +68,15 @@
     the Java Playground on a local broker. Raised on the maintainer's word ("Open both PRs"), from the
     branch `feat/ask-person-comment`; the Java change is mercury-composable #774, squash `80371b7bf`. Left of the step: the
     Inbox dashboard's half in the two language packs.
-  - **Step 8, the dashboard's half is built in the packs; the texts here say so, Increment 260, #477 (2026-12-25).**
+  - **Step 8, the dashboard's half is built in the packs; the texts here say so, Increment 260, #477, merge `e40f153c`, MERGED 2026-12-25.**
     On the maintainer's word in the Java repository ("Start the packs") the Inbox dashboard of both packs
     takes the `comment` type: it publishes the comments that people write in it, keeps the comments of every
     gateway and assigns a question to whoever its latest comment with a `refer_to` names (mercury-python
-    #125, mercury-nodejs #179; the Java pages are mercury-composable #775). Nothing changed in a crate here.
+    #125, merge `b0a6a17`, and mercury-nodejs #179, merge `0dc234d`; the Java pages are mercury-composable
+    #775, squash `c6149f71c`; all MERGED 2026-12-25). Nothing changed in a crate here.
     Three sentences said that the half is not built - two passages of the guide and one of the Simple
     inbox's README - and say what is. The guide links the section *Comments and follow-up* of the Inbox
-    Dashboard API on the Java site. It is merged after the packs' two. Not run with this engine: its Simple
+    Dashboard API on the Java site. It was merged after the packs' two. Not run with this engine: its Simple
     inbox beside a dashboard.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
     generator, and the file is copied here - never edited here; a graph of the hold path is changed in the Java
