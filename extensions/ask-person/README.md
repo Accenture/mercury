@@ -1,14 +1,15 @@
 # mercury-ask-person (`ask.person`, `ask.answer`, `notify.person`)
 
-The engine side of the ask-a-person protocol of RFC-0022 - the Rust twin of the Java engine's
-`extensions/ask-person` (design spec: `draft-design-specs/ask-a-person-protocol.md` in the Java repository,
-mercury-composable). A graph that must wait for a person publishes a question in one
-standard format to a Kafka topic, with a signed link by which the answer comes back. Gateways - an inbox, a chat
-bridge, an agent that screens first - read the topic, deliver the question and send the reply to the graph's own
-endpoint. The engine verifies the reply, publishes the answer, and the run continues.
+The engine side of the ask-a-person protocol - the Rust twin of the Java engine's `extensions/ask-person`. The
+protocol is decided as ADR-0043 in the Java repository (mercury-composable), where it was raised as RFC-0022; its
+design spec is `draft-design-specs/ask-a-person-protocol.md` there. A graph that must wait for a person publishes
+a question in one standard format to a Kafka topic, with a signed link by which the answer comes back. Gateways -
+an inbox, a chat bridge, an agent that screens first - read the topic, deliver the question and send the reply to
+the graph's own endpoint. The engine verifies the reply, publishes the answer, and the run continues.
 
-**RFC-0022 is open.** This crate is the third step of its build plan. The gateways follow, and the proposal is
-decided after its live drive. Until then the released hold path is ADR-0039's.
+**Accepted on 2026-12-25, after the protocol's live drive on both engines, and not released yet.** ADR-0043
+supersedes ADR-0039 of the same ledger, whose hold path is the one that the current release ships; ADR-0039's
+extensions stay in the language packs until they are retired.
 
 The crate is opt-in: linking it registers the three functions. It links no Kafka client. It publishes through a
 route name, by default `simple.kafka.notification` of `mercury-minimalist-kafka`, which the application adds
@@ -26,9 +27,9 @@ example `use ask_person as _;`) so the linker keeps its registration inventory.
 
 `examples/minigraph-playground` ships three graphs on this hold path: `contract-review`, a deterministic graph
 that asks with items of its own, and `order-assistant-next` and `plan-assistant-next`, the two agent-loop graphs.
-Its `resources/graph/README.md` has the commands, and the Java repository's draft guide
-`docs/guides/ask-a-person-protocol.md` walks through the hold path node by node; the graphs are the same files
-in both repositories.
+Its `resources/graph/README.md` has the commands, and the guide
+[Ask a Person on a Topic](../../docs/guides/ask-a-person-protocol.md) walks through the hold path node by node;
+the graphs are the same files in both repositories.
 
 ## The three functions
 

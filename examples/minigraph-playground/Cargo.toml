@@ -23,10 +23,11 @@ mercury-minigraph-state-redis = { path = "../../extensions/minigraph-state-redis
 # which the order-assistant, plan-assistant, diagram-assistant, site-notes, document-ingest and
 # document-query graphs name as their task - the Java example's extensions/agent-loop dependency.
 mercury-agent-loop = { path = "../../extensions/agent-loop" }
-# Ask a person on a topic (RFC-0022, open): linking this crate registers ask.person, ask.answer and
-# notify.person, the routes that the hold path of the contract-review, order-assistant-next and
-# plan-assistant-next demo graphs calls. It links no Kafka client: it publishes through the route
-# that ask.publish.route names - the Java example's extensions/ask-person dependency.
+# Ask a person on a topic (ADR-0043 in the Java repository): linking this crate registers
+# ask.person, ask.answer and notify.person, the routes that the hold path of the contract-review,
+# order-assistant-next and plan-assistant-next demo graphs calls. It links no Kafka client: it
+# publishes through the route that ask.publish.route names - the Java example's
+# extensions/ask-person dependency.
 mercury-ask-person = { path = "../../extensions/ask-person" }
 # The publisher of ask-person's default route, simple.kafka.notification. The producer is switched
 # off in application.yml, so the app runs without a broker until a run of one of the three graphs

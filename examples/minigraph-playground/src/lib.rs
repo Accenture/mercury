@@ -30,9 +30,10 @@ use platform_core::{
 /// The agent loop's route, `llm.run` - a function of the `agent-loop` extension that the agent demo
 /// graphs name as their task; naming it here keeps the extension's annotation inventory linked.
 pub const AGENT_LOOP_ROUTE: &str = agent_loop::LLM_RUN;
-/// The three routes of the ask-a-person protocol (RFC-0022, open) - functions of the `ask-person`
-/// extension that the hold path of the contract-review, order-assistant-next and plan-assistant-next
-/// graphs names as its tasks; naming them here keeps the extension's annotation inventory linked.
+/// The three routes of the ask-a-person protocol (ADR-0043 in the Java repository) - functions of
+/// the `ask-person` extension that the hold path of the contract-review, order-assistant-next and
+/// plan-assistant-next graphs names as its tasks; naming them here keeps the extension's
+/// annotation inventory linked.
 pub const ASK_PERSON_ROUTES: [&str; 3] = [
     ask_person::ASK_PERSON,
     ask_person::ASK_ANSWER,

@@ -24,8 +24,8 @@ graphs:
   - 'document-ingest'
   - 'document-query'
   #
-  # Ask a person on a topic (RFC-0022, open): a deterministic graph that asks, and the two assistants on
-  # the new hold path, beside the shipped ones until the protocol is proven by its live drive
+  # Ask a person on a topic (ADR-0043 in the Java repository): a deterministic graph that asks, and the two
+  # assistants on the new hold path, beside the shipped ones until the earlier hold path is retired
   #
   - 'contract-review'
   - 'order-assistant-next'

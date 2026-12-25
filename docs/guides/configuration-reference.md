@@ -1242,9 +1242,9 @@ built lazily on the first call (a late-published credential is picked up on retr
 ## Ask a person (`extensions/ask-person`) {#ask-person}
 
 The opt-in `ask-person` extension crate (`mercury-ask-person`) is the engine side of the ask-a-person protocol
-of RFC-0022, which is open: a graph publishes a question for a person to a topic with a signed resume link, and
-verifies the reply. Its three functions - `ask.person`, `ask.answer` and `notify.person` - register when an
-application links the crate. The crate's `README.md` is its reference.
+(ADR-0043 in the Java repository's ledger): a graph publishes a question for a person to a topic with a signed
+resume link, and verifies the reply. Its three functions - `ask.person`, `ask.answer` and `notify.person` -
+register when an application links the crate. The crate's `README.md` is its reference.
 
 #### `ask.token.key`
 
@@ -1304,10 +1304,10 @@ contract. Read by `extensions/ask-person`.
 ## Simple inbox (`extensions/simple-inbox`) {#simple-inbox}
 
 The Simple inbox is an application of this repository, not a crate: a sample gateway of the ask-a-person protocol
-of RFC-0022, which is open, that writes each question of the question topic as a Markdown file of `curl` commands
-and marks it when the answer arrives. Its topics, its consumer group and its dead-letter topic are in its
-`resources/kafka-flow-adapter.yaml`. It is the twin of the Java `extensions/simple-inbox`, and the crate's
-`README.md` is its reference.
+(ADR-0043 in the Java repository's ledger) that writes each question of the question topic as a Markdown file of
+`curl` commands and marks it when the answer arrives. Its topics, its consumer group and its dead-letter topic
+are in its `resources/kafka-flow-adapter.yaml`. It is the twin of the Java `extensions/simple-inbox`, and the
+crate's `README.md` is its reference.
 
 ### `simple.inbox.folder`
 

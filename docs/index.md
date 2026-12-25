@@ -77,6 +77,7 @@ fresh agent can build graphs from it with zero out-of-band context.
 - **Knowledge Graph** — [Knowledge Graph as Application](guides/knowledge-graph/index.md) ·
   [Build Your First Graph](guides/knowledge-graph/build-your-first-graph.md) ·
   [Workflow Suspension](guides/knowledge-graph/workflow-suspension.md) ·
+  [Ask a Person on a Topic](guides/ask-a-person-protocol.md) ·
   [Playground & AI Companion](guides/knowledge-graph/playground-and-companion.md)
 - **Concepts** — [Methodology](guides/methodology.md) · [Architecture Overview](guides/architecture.md) ·
   [Port Scope & Fidelity](background/port-scope.md) ·

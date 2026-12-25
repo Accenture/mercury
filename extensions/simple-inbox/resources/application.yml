@@ -1,6 +1,6 @@
 #
-# The Simple inbox - a sample gateway of the ask-a-person protocol (RFC-0022, open) that keeps no store
-# (the twin of the Java extensions/simple-inbox).
+# The Simple inbox - a sample gateway of the ask-a-person protocol (ADR-0043 in the Java repository) that
+# keeps no store (the twin of the Java extensions/simple-inbox).
 #
 # The Kafka auto-start (a main-application hook inside mercury-minimalist-kafka) starts the flow adapter
 # from kafka-flow-adapter.yaml, which binds the question topic and the notify topic to

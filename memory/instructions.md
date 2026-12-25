@@ -54,10 +54,11 @@ extensions/
   opentelemetry-forwarder← the no-SDK OTLP trace forwarder, opt-in by otel.forwarding
   agent-loop             ← llm.run, the agent loop of RFC-0011 (Increment 198; published since 4.12.30)
   log-masking            ← the elective log filter of RFC-0019 around the engine's public logger (Increment 237)
-  ask-person             ← ask.person, ask.answer, notify.person: the engine side of RFC-0022, open (Increment 254)
+  ask-person             ← ask.person, ask.answer, notify.person: the engine side of the ask-a-person protocol,
+                           ADR-0043 in the Java ledger (Increment 254)
   redis-test-double      ← test-only Redis double (publish = false)
   api-playground         ← Swagger UI in a Mercury page, the Java extension's twin (publish = false)
-  simple-inbox           ← the Simple inbox, a sample gateway of RFC-0022's protocol (Increment 256; publish = false)
+  simple-inbox           ← the Simple inbox, a sample gateway of that protocol (Increment 256; publish = false)
 examples/<name>/         ← standalone workspace crates, never cargo examples in a library crate
                            (hello-world, hello-flow, minigraph-playground, sync-over-async-demo,
                            distributed-cache-example, kafka-demo)

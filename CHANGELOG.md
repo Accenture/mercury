@@ -401,6 +401,25 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    highlighted and a link back to the list, through a build hook (`scripts/site_navigation.py`, the Java
    repository's file) and one rule in the site's stylesheet. A new check, `scripts/check-test-reports.py`, runs
    in the `docs` workflow and fails when a report has no entry on the page. No report's address changes.
+4. **The texts name the decision of the ask-a-person protocol in place of an open proposal, and the site gains
+   the guide *Ask a Person on a Topic* (Increment 258; the twin of the texts of mercury-composable #773).** The
+   maintainer accepted RFC-0022 in the Java repository after
+   the protocol's live drive on both engines: it is ADR-0043 of that repository's ledger, and it supersedes that
+   ledger's ADR-0039. This repository's ledger gains no entry. The root README, the configuration reference, the
+   reserved names, the READMEs of `extensions/ask-person`, `extensions/simple-inbox` and the Playground example,
+   the crate documentation of the two extensions, the `description` of their manifests and the comments of the
+   example's and the Simple inbox's configuration said that RFC-0022 is open; they name the decision, with its
+   ledger. The crate's README says that the protocol is accepted and not released yet, and that ADR-0039's
+   extensions stay in the language packs until they are retired. The example's READMEs say that its three
+   graphs on the new hold path were driven live on this engine on 2026-12-25. **The guide**
+   (`docs/guides/ask-a-person-protocol.md`, under *Layer 3* of the site) is the twin of the Java engine's page:
+   the flow, the question, the reply and the answer, the hold path a graph wires, the design rules, the Simple
+   inbox with the rules by which an agent and a person screen it, and how to run the reference graphs. Its text
+   is the Java page's; what differs is this engine's - the crate and how an application links it, the YAML key,
+   the run commands, the test, and a note that the topics are created before the Simple inbox starts. Pages
+   that this site does not have are linked on the Java site. The page is in `docs/llms.txt` and in the AI
+   contract snapshot, which holds one more file, and the READMEs of the two crates and of the example's graphs
+   point to it. The graph models are unchanged, and no behaviour changes.
 
 ---
 ## Version 4.12.33, 12/10/2026

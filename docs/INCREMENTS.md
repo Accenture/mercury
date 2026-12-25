@@ -7748,3 +7748,55 @@ Gates: `scripts/check-doc-claims.py`; `scripts/check-llms-links.py`; `scripts/ch
 --strict`. No source file changed, so cargo's gates were not run again. Every process of the experiment was
 stopped by its id. Not run: a second run under the classic protocol; a broker that does not create topics; the
 live drive, which creates its topics first.
+
+## Increment 258 — the ask-a-person protocol is decided: the texts name ADR-0043 of the Java ledger, and the site gains the guide *Ask a Person on a Topic* (2026-12-25)
+
+On the maintainer's word in the Java repository ("Do the Rust twin"), after he accepted the protocol there:
+"promote RFC-0022 as ADR since live drive is successful" (mercury-composable #773, squash `527cceb91`). RFC-0022
+is a proposal of the Java repository's register and is now its ADR-0043, which supersedes its ADR-0039. This
+repository's ledger is a sequence of its own and gains no entry: the decision is recorded once, in the repository
+where it was raised, and this engine's part of it is Increments 254 to 257.
+
+- **What was false.** Texts here said that RFC-0022 is open, that the proposal is decided after its live drive, or
+  that the three graphs stand beside the shipped ones until the protocol is proven by its live drive. The drive
+  ran on both engines on 2026-12-25 and the proposal is decided.
+- **The change, 26 statements in 18 files.** Each names the decision: the root README (the crate's line and the
+  Simple inbox's row); the configuration reference (the leads of the two sections); the reserved names (two
+  pointers, as the Java page has them, with the ledger named); the READMEs of `extensions/ask-person` and
+  `extensions/simple-inbox`; the example's README, its graphs' README, and the comments of its manifest, its
+  `application.yml` and its `graphs.yaml`; the crate documentation of the two extensions and two comments of the
+  example; the comment of the Simple inbox's `application.yml`; the `description` of the two crates' manifests;
+  and the structure lines of `memory/instructions.md`. The crate's README says what the Java module's says:
+  accepted on 2026-12-25, not released yet, and ADR-0039's extensions stay in the language packs until they are
+  retired. "The draft guide" is "the guide", since the Java page is no longer a draft. The example's two READMEs
+  say that the three graphs were driven live on this engine, and the first names the Java repository's report.
+- **A decision of the Java ledger is named with its ledger,** as "ADR-0043 in the Java repository's ledger" or
+  a short form of it in a comment, since this repository's ledger has numbers of its own.
+- **Not changed.** The three graph models, which are the Java example's byte for byte and say in their `purpose`
+  that they stand beside the shipped graph until the protocol is proven by its live drive; the retirement step
+  renames them. The earlier items of the CHANGELOG and the entries of this ledger, each as written at its change.
+  The source comments, the tests and the vector files that name RFC-0022 as a pointer.
+- **The guide, on the maintainer's word** ("yes please add the "ask a person on a topic guide" for Rust and open
+  the PR with it"). The thread of this work had left the question for the day the Java page leaves its draft
+  state, which was the promotion. `docs/guides/ask-a-person-protocol.md` is the Java page's text with twelve
+  differences, each for a reason that the rule for the guides names. The decision, the register, the design
+  spec, the live drive's report, the earlier design's page and the dashboard's two contract pages are the Java
+  repository's, so each is named with it or linked on its site. The extension and the gateway are crates, and
+  linking the extension needs a reference from `main.rs`. The configuration file is YAML. The run commands
+  and the test are this engine's. One note says that the topics are created before the Simple inbox starts,
+  since the first delivery differs by the Kafka client (Increment 257). The protocol, the messages, the hold
+  path's nodes, the design rules, the Simple inbox's file and the agent's rules are the Java text unchanged:
+  the graph models and the two vector files are the same files in both repositories, and the statuses were
+  the same in the live drive.
+- **The page is wired** into the navigation under *Layer 3*, the index page, `docs/llms.txt` and the contract
+  snapshot's `files.list`. The READMEs of the two crates and of the example's graphs point to it in place of
+  the Java site's page.
+- CHANGELOG Unreleased: `Documentation` item 4.
+
+Gates: `cargo fmt --all --check`; for the three crates whose files changed - `mercury-ask-person`, `simple-inbox`
+and `minigraph-playground` - `cargo clippy --all-targets --locked --offline -- -D warnings`, `cargo test --locked
+--offline` (18 test binaries, 48 tests) and `cargo doc --no-deps` with warnings denied; `scripts/check-doc-claims.py`;
+`scripts/check-llms-links.py` (41 references); `scripts/check-test-reports.py`; `mkdocs build --strict`, the built
+page read; `cargo test` of the contract provider, which fails without the page in `files.list` and passes with
+it; the CHANGELOG's released sections against `v4.12.33`. Not run: the workspace's clippy and tests, since the
+changes in the three crates are comments and descriptions.

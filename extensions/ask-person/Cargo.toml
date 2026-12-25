@@ -1,6 +1,6 @@
 [package]
 name = "mercury-ask-person"
-description = "The engine side of the ask-a-person protocol of RFC-0022 for Mercury: ask.person issues a signed resume token and publishes a question to a topic, ask.answer verifies a reply on the graph's own endpoint and publishes the answer, notify.person publishes a notification (opt-in: linking the crate registers the three routes)"
+description = "The engine side of the ask-a-person protocol (ADR-0043 of mercury-composable) for Mercury: ask.person issues a signed resume token and publishes a question to a topic, ask.answer verifies a reply on the graph's own endpoint and publishes the answer, notify.person publishes a notification (opt-in: linking the crate registers the three routes)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
