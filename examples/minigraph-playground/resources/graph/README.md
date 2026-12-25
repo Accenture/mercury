@@ -132,10 +132,11 @@ and the acknowledgement and the outcome delivered as advices.
 
 ### `contract-review`, `order-assistant-next` and `plan-assistant-next` - ask a person on a topic
 
-Three graphs on the hold path of RFC-0022, which is open: the graph publishes one question to a Kafka topic with a
-signed resume link, suspends, and takes the reply on its own endpoint, where `ask.answer` verifies it. They stand
-beside `order-assistant` and `plan-assistant` until the protocol is proven by its live drive. The models are the
-Java example's, byte for byte, and the draft guide is that repository's `docs/guides/ask-a-person-protocol.md`.
+Three graphs on the hold path of ADR-0043 in the Java repository's ledger (raised there as RFC-0022): the graph
+publishes one question to a Kafka topic with a signed resume link, suspends, and takes the reply on its own
+endpoint, where `ask.answer` verifies it. They stand beside `order-assistant` and `plan-assistant` until the earlier
+hold path is retired, and were driven live on this engine on 2026-12-25. The models are the Java example's, byte
+for byte, and the guide is `docs/guides/ask-a-person-protocol.md`.
 The functions are the `extensions/ask-person` crate's.
 
 - **`contract-review`** is deterministic - no model. A clause that differs from the template goes to the

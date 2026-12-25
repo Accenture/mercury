@@ -14,12 +14,13 @@
 // limitations under the License.
 //
 
-//! **The Simple inbox** - a sample gateway of the ask-a-person protocol (RFC-0022, open), the Rust
-//! twin of the Java `extensions/simple-inbox` (`org.platformlambda.simpleinbox`). It writes each
-//! question as a Markdown file of `curl` commands, marks the file when its answer arrives or its
-//! expiry passes, and writes each notification as a file of its own. It is the inbox that an
-//! auto-pilot AI agent and a person screen together, the sample from which a field writes a gateway
-//! of its own, and it shows how a reply resumes a graph.
+//! **The Simple inbox** - a sample gateway of the ask-a-person protocol (ADR-0043 in the Java
+//! repository), the Rust twin of the Java `extensions/simple-inbox`
+//! (`org.platformlambda.simpleinbox`). It writes each question as a Markdown file of `curl`
+//! commands, marks the file when its answer arrives or its expiry passes, and writes each
+//! notification as a file of its own. It is the inbox that an auto-pilot AI agent and a person
+//! screen together, the sample from which a field writes a gateway of its own, and it shows how a
+//! reply resumes a graph.
 //!
 //! | Module | Java class | Role |
 //! |---|---|---|

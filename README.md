@@ -52,8 +52,8 @@ model turns through a language pack's `llm.chat` and calls a route for each tool
 line before the engine's logger writes it, or `mercury-minigraph-deploy-redis` to hold the hot-deployed graph
 sets in Redis in place of a shared folder - the recommended mode of hot deployment for production, where the
 folder is for local development and tests (on crates.io from the release after 4.12.33), or `mercury-ask-person`
-for `ask.person`, `ask.answer` and `notify.person`, the engine side of the ask-a-person protocol of RFC-0022,
-which is open (on crates.io from the release after 4.12.33).)
+for `ask.person`, `ask.answer` and `notify.person`, the engine side of the ask-a-person protocol, decided as
+ADR-0043 in the Java repository's ledger (on crates.io from the release after 4.12.33).)
 
 ## Quick start
 
@@ -84,7 +84,7 @@ cargo audit            # RustSec advisories against Cargo.lock (cargo install ca
 | `crates/*-macros` | annotation macros (`#[preload]`, `#[websocket_service]`, …) |
 | `examples/` | runnable example apps, one per layer |
 | `extensions/api-playground` | the API playground - Swagger UI in a Mercury page that loads a graph's OpenAPI document from a MiniGraph application (twin of the Java module) |
-| `extensions/simple-inbox` | the Simple inbox - a sample gateway of the ask-a-person protocol (RFC-0022, open) that writes each question as a Markdown file of `curl` commands, the inbox that an AI agent and a person screen together (twin of the Java module) |
+| `extensions/simple-inbox` | the Simple inbox - a sample gateway of the ask-a-person protocol (ADR-0043 in the Java repository's ledger) that writes each question as a Markdown file of `curl` commands, the inbox that an AI agent and a person screen together (twin of the Java module) |
 | `docs/INCREMENTS.md` | the increment-by-increment port ledger |
 | `draft-design-specs/` | per-layer design docs (the *why* behind the port) |
 | `docs/arch-decisions/ADR.md` | the durable architecture decisions |

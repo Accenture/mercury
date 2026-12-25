@@ -1,6 +1,6 @@
 [package]
 name = "simple-inbox"
-description = "The Simple inbox - a sample gateway of the ask-a-person protocol of RFC-0022 that writes each question as a Markdown file of curl commands, the twin of the Java extensions/simple-inbox"
+description = "The Simple inbox - a sample gateway of the ask-a-person protocol (ADR-0043 of mercury-composable) that writes each question as a Markdown file of curl commands, the twin of the Java extensions/simple-inbox"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

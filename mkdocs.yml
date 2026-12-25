@@ -136,6 +136,7 @@ nav:
       - Overview: guides/knowledge-graph/index.md
       - Build Your First Graph: guides/knowledge-graph/build-your-first-graph.md
       - Workflow Suspension: guides/knowledge-graph/workflow-suspension.md
+      - Ask a Person on a Topic: guides/ask-a-person-protocol.md
       - Playground & AI Companion: guides/knowledge-graph/playground-and-companion.md
       - Composing the Layers: guides/knowledge-graph/composing-the-layers.md
       - The Graph Contract: guides/knowledge-graph/graph-contract.md

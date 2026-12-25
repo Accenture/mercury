@@ -16,7 +16,8 @@
 
 //! **Ask a person on a topic** - Rust port of the Java engine's `extensions/ask-person`
 //! (`org.platformlambda.askperson`; design spec RFC-0022, `draft-design-specs/ask-a-person-protocol.md`
-//! in the Java repo). RFC-0022 is an open proposal: the released hold path is ADR-0039's.
+//! in the Java repo). The protocol is decided there as ADR-0043, which supersedes ADR-0039. It is
+//! not released yet, and the current release ships ADR-0039's hold path.
 //!
 //! A graph that needs a person's answer calls `ask.person` and suspends. The function issues a
 //! signed resume token and publishes one question, with the link a reply is sent to, to a topic. A

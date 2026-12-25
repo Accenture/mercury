@@ -1,7 +1,8 @@
 # Simple inbox - a sample gateway of the ask-a-person protocol
 
-A gateway of RFC-0022, which is open, that keeps no store. It is an application that reads the question topic and
-the notify topic of the ask-a-person protocol and writes what it reads into a folder:
+A gateway of the ask-a-person protocol (ADR-0043 in the Java repository's ledger) that keeps no store. It is an
+application that reads the question topic and the notify topic of the protocol and writes what it reads into a
+folder:
 
 - **a question becomes a Markdown file** with one `curl` command for each way to answer it;
 - **an answer marks that file** as answered, with who answered and when, whichever gateway collected it;
@@ -34,8 +35,8 @@ as a dependency, and it is not published to crates.io.
 > and signs people in.
 
 The design is section 13 of `draft-design-specs/ask-a-person-protocol.md` in the Java repository
-(mercury-composable), and the draft guide is
-[Ask a Person on a Topic](https://accenture.github.io/mercury-composable/guides/ask-a-person-protocol/). The Java
+(mercury-composable), and the guide is
+[Ask a Person on a Topic](../../docs/guides/ask-a-person-protocol.md). The Java
 engine ships the same gateway, and both write the same file for the same message: they run one vector file.
 
 ## Run it

@@ -429,7 +429,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-25 | uses: 25 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-25 | uses: 26 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
@@ -459,7 +459,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-25 | uses: 15 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-25 | uses: 16 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
   Increment 251, #468, merge `813abc9d`, MERGED the same day, on the maintainer's word for both repositories;
@@ -474,7 +474,7 @@ layers shipped; the two above have held through every re-verify.)*
   `index.md` inside `docs/test-reports/`, which the theme's `navigation.indexes` takes for a section's index;
   a guide does not link to the page unless the page joins `files.list`, since the snapshot checks every
   relative link of a packaged page; a change to the hook is made in both repositories.
-  <!-- id: test-reports-on-one-page-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: active | origin: 2026-12-18-182544 -->
+  <!-- id: test-reports-on-one-page-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 1 | tier: archive-candidate | origin: 2026-12-18-182544 -->
 
 - **A configuration key holds a value or other keys, never both, and a key the engine reads is tested from a
   configuration file (the maintainer, 2026-12-17, in the Java repository: "parameter name in configuration

@@ -50,6 +50,19 @@ These are self-contained; you should not need the engine source or the tutorial 
   [Build your first graph](guides/knowledge-graph/build-your-first-graph.md): a graph is
   executable at `POST /api/graph/{graph-id}` only when manifest-listed AND passing
   CompileGraph — compiled-or-404.
+- [Ask a Person on a Topic](guides/ask-a-person-protocol.md) — the guide of the ask-a-person protocol
+  (ADR-0043 in the Java repository's ledger, not released yet), the twin of the Java engine's page: a
+  graph publishes one question in the format `ask-person/1` to a Kafka topic with a signed resume
+  link; a gateway delivers it and sends the reply to the graph's own endpoint with the
+  `X-Resume-Token` header; the engine verifies the reply and publishes the answer to a notify topic;
+  the three functions of the opt-in `mercury-ask-person` crate (`ask.person`, `ask.answer`,
+  `notify.person`) reached with `graph.task`; the hold path a graph wires (ask, the hold checkpoint,
+  the gate on the token header, answer, settle, a refusal that holds again); one question for each
+  suspension, enforced by the `x-iteration-index` header; the reference graphs `contract-review`,
+  `order-assistant-next` and `plan-assistant-next`; the Simple inbox (`extensions/simple-inbox`), a
+  sample gateway that writes each question as a Markdown file of `curl` commands and marks it when
+  the answer arrives, and the rules by which an auto-pilot AI agent and a person screen those files
+  together; the topics are created before the gateway starts.
 - [Built-in skills reference](guides/knowledge-graph/skills-reference.md) — per-skill properties and
   examples.
 - [The graph contract](guides/knowledge-graph/graph-contract.md) — declare a graph's request and

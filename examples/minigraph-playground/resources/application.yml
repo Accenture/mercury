@@ -60,9 +60,10 @@ serializer.null.transport: false
 diagram.store.folder: /tmp/rendered_diagrams
 
 #
-# Ask a person on a topic (RFC-0022, open) - the hold path of the contract-review, order-assistant-next and
-# plan-assistant-next demo graphs. ask.person publishes a question with a signed resume link to the topic
-# "ask-person"; ask.answer verifies the reply and publishes the answer to "notify-person". See graph/README.md.
+# Ask a person on a topic (ADR-0043 in the Java repository) - the hold path of the contract-review,
+# order-assistant-next and plan-assistant-next demo graphs. ask.person publishes a question with a signed
+# resume link to the topic "ask-person"; ask.answer verifies the reply and publishes the answer to
+# "notify-person". See graph/README.md.
 #
 # The signing text of the resume token comes from the environment and has no default: without it ask.person
 # refuses to issue a token and names this key. Every engine instance of an installation shares it.
