@@ -153,7 +153,9 @@ reason and the run holds again. An accepted answer is published to the notify to
 and the outcome follows as a notification. A loop that fails after an accepted answer ends the run and is
 reported: these graphs do not ask again, because the loop runs an approved call before the next model turn.
 
-No gateway reads the topics yet, so a run is driven by hand. It needs Redis, a broker and the signing text:
+The Simple inbox (`extensions/simple-inbox`, `cargo run -p simple-inbox`) reads the topics and writes each
+question as a file whose commands send the reply of step 2. Without it a run is driven by hand, as below. It
+needs Redis, a broker and the signing text:
 
 ```bash
 # Redis and a broker: the helpers of the Java repository (mercury-composable) serve both

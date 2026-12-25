@@ -2372,6 +2372,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "simple-inbox"
+version = "4.12.33"
+dependencies = [
+ "async-trait",
+ "jiff",
+ "log",
+ "mercury-ask-person",
+ "mercury-minimalist-kafka",
+ "mercury-platform-core",
+ "mercury-test-support",
+ "rmpv",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

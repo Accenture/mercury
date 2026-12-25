@@ -1,0 +1,4181 @@
+{
+  "spec": "ask-person/1",
+  "about": "What the Simple inbox of RFC-0022 writes into its folder. Each case is a run in an empty folder: 'zone' is the folder's local time as an offset of UTC; a step is a message at a time of the clock with its outcome and its file, or the status and the reason of its refusal; a sweep with the files it marked expired; a restart of the application; or what a person does to a file - append, replace, write, delete. 'files' is what the folder holds afterwards, byte for byte. Numbers in a case are whole numbers and plain decimals.",
+  "via": "simple-inbox",
+  "kept_most": 1000,
+  "cases": [
+    {
+      "name": "a question of one choice becomes a file with a command for each option",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            },
+            "turn": 2,
+            "conversation": "0f8e7d6c5b4a39281706f5e4d3c2b1a0"
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a yes or no has a command for yes and one for no, and the facts of its item",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "order-assistant-next",
+            "correlation_id": "order-7",
+            "node": "ask",
+            "description": "Order assistant: a write waits for approval",
+            "summary": "The assistant wants to create an order",
+            "items": [
+              {
+                "id": "c7",
+                "kind": "yes_no",
+                "prompt": "create_order",
+                "context": {
+                  "name": "create_order",
+                  "route": "order.create",
+                  "input": {
+                    "sku": "A-100",
+                    "quantity": 3,
+                    "unit_price": 2.5,
+                    "express": false,
+                    "notes": null,
+                    "tags": [
+                      "first order",
+                      "é"
+                    ]
+                  }
+                }
+              }
+            ],
+            "screening": "human",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/order-assistant-next",
+              "headers": {
+                "X-Correlation-Id": "order-7",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-order-assistant-next.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-order-assistant-next.md": "# The assistant wants to create an order\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `order-assistant-next`, case `order-7`\n- Screening: `human` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nOrder assistant: a write waits for approval\n\n## create_order\n\nFacts of this item:\n\n```json\n{\n  \"input\": {\n    \"express\": false,\n    \"notes\": null,\n    \"quantity\": 3,\n    \"sku\": \"A-100\",\n    \"tags\": [\n      \"first order\",\n      \"é\"\n    ],\n    \"unit_price\": 2.5\n  },\n  \"name\": \"create_order\",\n  \"route\": \"order.create\"\n}\n```\n\nYes:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/order-assistant-next' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: order-7' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"c7\",\"value\":true}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nNo:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/order-assistant-next' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: order-7' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"c7\",\"value\":false}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a text has one command with a placeholder",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "note",
+                "kind": "text",
+                "prompt": "What should the supplier be told?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## What should the supplier be told?\n\nReplace `YOUR-TEXT` with the answer:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"note\",\"value\":\"YOUR-TEXT\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a question of several items has one command with a placeholder for each",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              },
+              {
+                "id": "go",
+                "kind": "yes_no",
+                "prompt": "May the contract be sent?"
+              },
+              {
+                "id": "note",
+                "kind": "text",
+                "prompt": "What should the supplier be told?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            },
+            "details": "The supplier's draft limits liability to the contract value; the template names no limit.",
+            "context": {
+              "contract": "C-2041",
+              "clause": 14,
+              "value": 125000.5,
+              "parties": [
+                "Buyer Ltd",
+                "Supplier GmbH"
+              ]
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\nThe supplier's draft limits liability to the contract value; the template names no limit.\n\n## Facts\n\n```json\n{\n  \"clause\": 14,\n  \"contract\": \"C-2041\",\n  \"parties\": [\n    \"Buyer Ltd\",\n    \"Supplier GmbH\"\n  ],\n  \"value\": 125000.5\n}\n```\n\n## Which wording applies?\n\nItem `a1`: answer with the value of one option.\n\n- `1` - Keep the template\n- `2` - Accept the supplier's wording\n\n## May the contract be sent?\n\nItem `go`: answer `true` or `false`.\n\n## What should the supplier be told?\n\nItem `note`: answer with a text.\n\n## Reply\n\nOne reply answers every item. Replace each placeholder, then run the command:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"OPTION-VALUE\"},{\"id\":\"go\",\"value\":TRUE-OR-FALSE},{\"id\":\"note\",\"value\":\"YOUR-TEXT\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "an answer marks the file of its question",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "an answer that arrives before its question is kept, and the question is written as answered",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "kept"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a message that is delivered again changes nothing",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "unchanged",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "unchanged",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "written",
+          "file": "20261222-090240-120-contract-review-notification.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "unchanged",
+          "file": "20261222-090240-120-contract-review-notification.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "20261222-090240-120-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 09:02:40 +01:00\n"
+      }
+    },
+    {
+      "name": "a second answer changes nothing: the first to arrive stands",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "d52e18c3ba0f4a24c7e6b1f803da9c25",
+            "time": "2026-12-22T08:02:10.000Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "ai",
+              "id": "autopilot",
+              "via": "simple-inbox"
+            }
+          },
+          "outcome": "unchanged",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "of two answers that are kept the first to arrive stands",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "d52e18c3ba0f4a24c7e6b1f803da9c25",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "ai",
+              "id": "autopilot",
+              "via": "simple-inbox"
+            }
+          },
+          "outcome": "kept"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "kept"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `autopilot` (ai) through `simple-inbox` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a file name that exists gets a counter",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "1b9d6bcd0e4f4a7c9a51c3d2e8f70b14",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract102",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract102",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review-2.md"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "9c8b7a6d5e4f40312a1b0c9d8e7f6a5b",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract103",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract103",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review-3.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review-notification.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "6b3c9d8e2f1a4047b8c9d0e1f2a3b4c5",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review-notification-2.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review-2.md": "# Clause 14 differs from the template\n\n- Question `1b9d6bcd0e4f4a7c9a51c3d2e8f70b14` of graph `contract-review`, case `contract102`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract102' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract102' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "20261222-083020-001-contract-review-3.md": "# Clause 14 differs from the template\n\n- Question `9c8b7a6d5e4f40312a1b0c9d8e7f6a5b` of graph `contract-review`, case `contract103`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract103' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract103' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "20261222-083020-001-contract-review-notification-2.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `6b3c9d8e2f1a4047b8c9d0e1f2a3b4c5` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 08:30:20 +01:00\n",
+        "20261222-083020-001-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 08:30:20 +01:00\n",
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a notification becomes a file of its own",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "details": "Clause 14 follows the supplier's draft.\r\nNothing further is needed from you.\n"
+          },
+          "outcome": "written",
+          "file": "20261222-090240-120-contract-review-notification.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "6b3c9d8e2f1a4047b8c9d0e1f2a3b4c5",
+            "time": "2026-12-22T08:03:00.000Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": null,
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "written",
+          "file": "20261222-090300-000-contract-review-notification.md"
+        }
+      ],
+      "files": {
+        "20261222-090240-120-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 09:02:40 +01:00 - Follows question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06`\n\nClause 14 follows the supplier's draft.\nNothing further is needed from you.\n",
+        "20261222-090300-000-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `6b3c9d8e2f1a4047b8c9d0e1f2a3b4c5` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 09:03:00 +01:00\n"
+      }
+    },
+    {
+      "name": "a question that has expired when it arrives is written as expired",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-24T07:30:20.001Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: expired\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a question that arrives at the instant of its expiry is open",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-24T07:30:20.000Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a sweep marks an open question expired when its expiry has passed, once",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "sweep": true,
+          "expired": []
+        },
+        {
+          "at": "2026-12-24T07:30:20.000Z",
+          "sweep": true,
+          "expired": []
+        },
+        {
+          "at": "2026-12-24T07:30:20.001Z",
+          "sweep": true,
+          "expired": [
+            "20261222-083020-001-contract-review.md"
+          ]
+        },
+        {
+          "at": "2026-12-24T09:00:00.000Z",
+          "sweep": true,
+          "expired": []
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: expired\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "an answer marks a file that a sweep marked expired",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-24T08:00:00.000Z",
+          "sweep": true,
+          "expired": [
+            "20261222-083020-001-contract-review.md"
+          ]
+        },
+        {
+          "at": "2026-12-24T08:00:01.000Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a sweep leaves an answered question as it is",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-25T00:00:00.000Z",
+          "sweep": true,
+          "expired": []
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a comment that a person added stays when the answer marks the file",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "append": {
+            "file": "20261222-083020-001-contract-review.md",
+            "text": "\n- 2026-12-22 08:41 autopilot: @human the knowledge base holds no earlier decision on a liability limit\n"
+          }
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n\n- 2026-12-22 08:41 autopilot: @human the knowledge base holds no earlier decision on a liability limit\n"
+      }
+    },
+    {
+      "name": "after a restart the files are found again",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "1b9d6bcd0e4f4a7c9a51c3d2e8f70b14",
+            "time": "2026-12-22T07:31:00.000Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract102",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract102",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083100-000-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "written",
+          "file": "20261222-090240-120-contract-review-notification.md"
+        },
+        {
+          "restart": true
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "unchanged",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "unchanged",
+          "file": "20261222-090240-120-contract-review-notification.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-24T08:00:00.000Z",
+          "sweep": true,
+          "expired": [
+            "20261222-083100-000-contract-review.md"
+          ]
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "20261222-083100-000-contract-review.md": "# Clause 14 differs from the template\n\n- Question `1b9d6bcd0e4f4a7c9a51c3d2e8f70b14` of graph `contract-review`, case `contract102`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: expired\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract102' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract102' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "20261222-090240-120-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 09:02:40 +01:00\n"
+      }
+    },
+    {
+      "name": "an answer that is kept does not outlive a restart",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "kept"
+        },
+        {
+          "restart": true
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "the answer of a file that a person deleted is kept, and the question is written again as answered",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "delete": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "kept"
+        },
+        {
+          "at": "2026-12-24T08:00:00.000Z",
+          "sweep": true,
+          "expired": []
+        },
+        {
+          "at": "2026-12-24T08:00:01.000Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a state line that a person changed is left alone",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "replace": {
+            "file": "20261222-083020-001-contract-review.md",
+            "old": "State: open",
+            "new": "State: with legal"
+          }
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "unchanged",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-24T08:00:00.000Z",
+          "sweep": true,
+          "expired": []
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: with legal\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a file that the inbox did not write is left alone",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "write": {
+            "file": "notes.md",
+            "text": "# My notes\n\n- Question of the day\n- State: open\n"
+          }
+        },
+        {
+          "write": {
+            "file": "short.md",
+            "text": "# Short\n"
+          }
+        },
+        {
+          "restart": true
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-24T08:00:00.000Z",
+          "sweep": true,
+          "expired": [
+            "20261222-083020-001-contract-review.md"
+          ]
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: expired\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "notes.md": "# My notes\n\n- Question of the day\n- State: open\n",
+        "short.md": "# Short\n"
+      }
+    },
+    {
+      "name": "text is put on one line where a line is needed, and quoted for the shell",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "../reports/q4 review",
+            "correlation_id": "it's `c1`",
+            "node": "ask",
+            "description": "\r\n  First line.\r\nSecond line.  \n\n",
+            "summary": "  Clause 14\tdiffers\r\nfrom the template  ",
+            "items": [
+              {
+                "id": "it's",
+                "kind": "choice",
+                "prompt": "Which\nwording `applies`?",
+                "options": [
+                  {
+                    "value": "don't",
+                    "label": "Do not\taccept"
+                  },
+                  {
+                    "value": "say \"yes\" \\ now",
+                    "label": "Accept `as drafted`"
+                  },
+                  {
+                    "value": "line\nbreak",
+                    "label": "Über alles"
+                  }
+                ],
+                "context": {}
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "post",
+              "url": "http://127.0.0.1:8085/api/graph/it's?a=1&b=$HOME",
+              "headers": {
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies",
+                "X-Correlation-Id": "it's `c1`",
+                "X-Note": "$(date) \\ \"x\""
+              }
+            },
+            "details": "   ",
+            "context": {}
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001----reports-q4-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001----reports-q4-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `../reports/q4 review`, case `it's 'c1'`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nFirst line.\nSecond line.\n\n## Which wording `applies`?\n\nDo not accept:\n\n```bash\ncurl -s -X POST 'http://127.0.0.1:8085/api/graph/it'\\''s?a=1&b=$HOME' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: it'\\''s `c1`' \\\n  -H 'X-Note: $(date) \\ \"x\"' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"it'\\''s\",\"value\":\"don'\\''t\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept `as drafted`:\n\n```bash\ncurl -s -X POST 'http://127.0.0.1:8085/api/graph/it'\\''s?a=1&b=$HOME' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: it'\\''s `c1`' \\\n  -H 'X-Note: $(date) \\ \"x\"' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"it'\\''s\",\"value\":\"say \\\"yes\\\" \\\\ now\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nÜber alles:\n\n```bash\ncurl -s -X POST 'http://127.0.0.1:8085/api/graph/it'\\''s?a=1&b=$HOME' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: it'\\''s `c1`' \\\n  -H 'X-Note: $(date) \\ \"x\"' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"it'\\''s\",\"value\":\"line\\nbreak\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a text of control characters alone is not blank, and a page shows nothing for it",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "\u0000",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            },
+            "details": "\u001c \u001f"
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording",
+            "details": "\u0000\t"
+          },
+          "outcome": "written",
+          "file": "20261222-090240-120-contract-review-notification.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# (none)\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n",
+        "20261222-090240-120-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-22 09:02:40 +01:00\n"
+      }
+    },
+    {
+      "name": "the keys of a facts block and the headers of a command are in the order of their UTF-16 code units",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "go",
+                "kind": "yes_no",
+                "prompt": "May the contract be sent?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "x-lower": "1",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies",
+                "X-�": "3",
+                "X-Correlation-Id": "contract101",
+                "X-😀": "2"
+              }
+            },
+            "context": {
+              "😀 mood": "good",
+              "� mark": 1,
+              "b": 2,
+              "B": 3,
+              "ä": {
+                "z": 1,
+                "Z": 2
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Facts\n\n```json\n{\n  \"B\": 3,\n  \"b\": 2,\n  \"ä\": {\n    \"Z\": 2,\n    \"z\": 1\n  },\n  \"😀 mood\": \"good\",\n  \"� mark\": 1\n}\n```\n\n## May the contract be sent?\n\nYes:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -H 'X-😀: 2' \\\n  -H 'X-�: 3' \\\n  -H 'x-lower: 1' \\\n  -d '{\"answers\":[{\"id\":\"go\",\"value\":true}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nNo:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -H 'X-😀: 2' \\\n  -H 'X-�: 3' \\\n  -H 'x-lower: 1' \\\n  -d '{\"answers\":[{\"id\":\"go\",\"value\":false}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a resume link is written as it is given: its method, and no header when it names none",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "go",
+                "kind": "yes_no",
+                "prompt": "May the contract be sent?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "PUT",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {}
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## May the contract be sent?\n\nYes:\n\n```bash\ncurl -s -X PUT 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -d '{\"answers\":[{\"id\":\"go\",\"value\":true}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nNo:\n\n```bash\ncurl -s -X PUT 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -d '{\"answers\":[{\"id\":\"go\",\"value\":false}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "the times are the folder's local times: west of Greenwich",
+      "zone": "-05:30",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-020020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-020020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T04:10:00.000Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "outcome": "written",
+          "file": "20261221-224000-000-contract-review-notification.md"
+        }
+      ],
+      "files": {
+        "20261221-224000-000-contract-review-notification.md": "# The contract was sent back to the supplier with the accepted wording\n\n- Notification `5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4` of graph `contract-review`, case `contract101`\n- Sent: 2026-12-21 22:40:00 -05:30\n",
+        "20261222-020020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 02:00:20 -05:30 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 02:32:11 -05:30\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "the times are the folder's local times: at Greenwich",
+      "zone": "+00:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-31T23:59:59.999+00:00",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2027-01-01T01:00:00+01:00",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261231-235959-999-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261231-235959-999-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2027-01-01 00:00:00 +00:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a time is read with an offset and to the millisecond",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T09:30:20.0019+02:00",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:00 +01:00 - State: open\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "who answered is written as unknown where the answer does not say",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": 7
+            }
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `unknown` (human) through `unknown` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a field that the inbox does not know is ignored",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ],
+                "weight": 3
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            },
+            "priority": "high"
+          },
+          "outcome": "written",
+          "file": "20261222-083020-001-contract-review.md"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            },
+            "channel": "mail"
+          },
+          "outcome": "marked",
+          "file": "20261222-083020-001-contract-review.md"
+        }
+      ],
+      "files": {
+        "20261222-083020-001-contract-review.md": "# Clause 14 differs from the template\n\n- Question `7f3a9c2e5b1d4f60a8c3e7d2b9f41a06` of graph `contract-review`, case `contract101`\n- Screening: `both` - Expires: 2026-12-24 08:30:20 +01:00 - State: answered\n- Answered by `jane.doe` (human) through `inbox-dashboard` at 2026-12-22 09:02:11 +01:00\n\nContract review: a clause needs the owner's decision\n\n## Which wording applies?\n\nKeep the template:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"1\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\nAccept the supplier's wording:\n\n```bash\ncurl -s -X POST 'https://graphs.example.com/api/graph/contract-review' -H 'content-type: application/json' \\\n  -H 'X-Correlation-Id: contract101' \\\n  -H 'X-Resume-Token: v1.a-token-the-inbox-only-copies' \\\n  -d '{\"answers\":[{\"id\":\"a1\",\"value\":\"2\"}],\"answered_by\":{\"kind\":\"human\",\"id\":\"YOUR-ID\",\"via\":\"simple-inbox\"}}'\n```\n\n## Comments\n\nAdd a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.\n"
+      }
+    },
+    {
+      "name": "a message of a type that the inbox does not know is ignored",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "comment",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "text": "@human please look"
+          },
+          "outcome": "ignored"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "survey",
+            "id": "6b3c9d8e2f1a4047b8c9d0e1f2a3b4c5"
+          },
+          "outcome": "ignored"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "id": "6b3c9d8e2f1a4047b8c9d0e1f2a3b4c5"
+          },
+          "outcome": "ignored"
+        }
+      ],
+      "files": {}
+    },
+    {
+      "name": "what the inbox refuses",
+      "zone": "+01:00",
+      "steps": [
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": "a text",
+          "status": 400,
+          "reason": "the message is not a JSON object"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": [
+            {
+              "spec": "ask-person/1",
+              "type": "question",
+              "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+              "time": "2026-12-22T07:30:20.001Z",
+              "graph_id": "contract-review",
+              "correlation_id": "contract101",
+              "node": "ask",
+              "description": "Contract review: a clause needs the owner's decision",
+              "summary": "Clause 14 differs from the template",
+              "items": [
+                {
+                  "id": "a1",
+                  "kind": "choice",
+                  "prompt": "Which wording applies?",
+                  "options": [
+                    {
+                      "value": "1",
+                      "label": "Keep the template"
+                    },
+                    {
+                      "value": "2",
+                      "label": "Accept the supplier's wording"
+                    }
+                  ]
+                }
+              ],
+              "screening": "both",
+              "expires_at": "2026-12-24T07:30:20Z",
+              "resume": {
+                "method": "POST",
+                "url": "https://graphs.example.com/api/graph/contract-review",
+                "headers": {
+                  "X-Correlation-Id": "contract101",
+                  "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+                }
+              }
+            }
+          ],
+          "status": 400,
+          "reason": "the message is not a JSON object"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "the message names no spec"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/2",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "ask-person/2 is not a version this consumer reads"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z"
+          },
+          "status": 400,
+          "reason": "a question needs resume"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "status": 400,
+          "reason": "an answer needs question_id"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording"
+          },
+          "status": 400,
+          "reason": "a notification needs id"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7F3A9C2E5B1D4F60A8C3E7D2B9F41A06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "id must be 32 hexadecimal characters"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e-5b1d-4f60-a8c3-e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "id must be 32 hexadecimal characters"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "yesterday",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "time must be an ISO-8601 time"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-02-30T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "time must be an ISO-8601 time"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22 07:30:20Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "time must be an ISO-8601 time"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "  ",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/  ",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "graph_id must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": 101,
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": 101,
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "correlation_id must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": " ",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "description must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": [
+              "Clause 14"
+            ],
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "summary must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "screening must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "  ",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "summary must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "　 ",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "description must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                " ": "contract101"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.headers must be a map of one-line text"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "items must be a list with at least one item"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": "a1",
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "items must be a list with at least one item"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "each item needs an id, a kind and a prompt"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": " ",
+                "kind": "yes_no",
+                "prompt": "May the contract be sent?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "each item needs an id, a kind and a prompt"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "go",
+                "kind": "rating",
+                "prompt": "May the contract be sent?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "item 'go' has kind 'rating' - a kind is yes_no, choice or text"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?"
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "item 'a1' is a choice and needs options, each with a value and a label"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "item 'a1' is a choice and needs options, each with a value and a label"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "in two days",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "expires_at must be an ISO-8601 time"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": "POST https://graphs.example.com/api/graph/contract-review"
+          },
+          "status": 400,
+          "reason": "resume must be a map with a method, a url and headers"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "GET",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.method must be POST, PUT or PATCH"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "ftp://graphs.example.com/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.url must be an http or https URL"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract review",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.url must be an http or https URL"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review\n-d @/etc/hosts",
+              "headers": {
+                "X-Correlation-Id": "contract101",
+                "X-Resume-Token": "v1.a-token-the-inbox-only-copies"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.url must be an http or https URL"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": 101
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.headers must be a map of text"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": [
+                "X-Correlation-Id"
+              ]
+            }
+          },
+          "status": 400,
+          "reason": "resume.headers must be a map of text"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                "X-Correlation-Id": "contract101\r\nX-Other: 1"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.headers must be a map of one-line text"
+        },
+        {
+          "at": "2026-12-22T07:30:21.250Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "question",
+            "id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "time": "2026-12-22T07:30:20.001Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "ask",
+            "description": "Contract review: a clause needs the owner's decision",
+            "summary": "Clause 14 differs from the template",
+            "items": [
+              {
+                "id": "a1",
+                "kind": "choice",
+                "prompt": "Which wording applies?",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "Keep the template"
+                  },
+                  {
+                    "value": "2",
+                    "label": "Accept the supplier's wording"
+                  }
+                ]
+              }
+            ],
+            "screening": "both",
+            "expires_at": "2026-12-24T07:30:20Z",
+            "resume": {
+              "method": "POST",
+              "url": "https://graphs.example.com/api/graph/contract-review",
+              "headers": {
+                " ": "contract101"
+              }
+            }
+          },
+          "status": 400,
+          "reason": "resume.headers must be a map of one-line text"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "q1",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "status": 400,
+          "reason": "question_id must be 32 hexadecimal characters"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": {
+              "a1": "2"
+            },
+            "answered_by": {
+              "kind": "human",
+              "id": "jane.doe",
+              "via": "inbox-dashboard"
+            }
+          },
+          "status": 400,
+          "reason": "answers must be a list"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "answer",
+            "id": "c41d07b2a9e84f13b6d5a0e7f2c98b14",
+            "time": "2026-12-22T08:02:11.482Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "answer",
+            "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+            "answers": [
+              {
+                "id": "a1",
+                "value": "2",
+                "note": "Agreed with legal"
+              }
+            ],
+            "answered_by": "jane.doe"
+          },
+          "status": 400,
+          "reason": "answered_by must be a map"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "\t"
+          },
+          "status": 400,
+          "reason": "summary must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "  "
+          },
+          "status": 400,
+          "reason": "summary must be a text that is not blank"
+        },
+        {
+          "at": "2026-12-22T08:02:11.482Z",
+          "message": {
+            "spec": "ask-person/1",
+            "type": "notification",
+            "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
+            "time": "2026-12-22T08:02:40.120Z",
+            "graph_id": "contract-review",
+            "correlation_id": "contract101",
+            "node": "report",
+            "summary": "The contract was sent back to the supplier with the accepted wording",
+            "question_id": "q1"
+          },
+          "status": 400,
+          "reason": "question_id must be 32 hexadecimal characters"
+        }
+      ],
+      "files": {}
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+#
+# The Simple inbox - a sample gateway of the ask-a-person protocol (RFC-0022, open) that keeps no store
+# (the twin of the Java extensions/simple-inbox).
+#
+# The Kafka auto-start (a main-application hook inside mercury-minimalist-kafka) starts the flow adapter
+# from kafka-flow-adapter.yaml, which binds the question topic and the notify topic to
+# simple.inbox.intake. The Kafka connection comes from the kafka-consumer.yml / kafka-producer.yml
+# templates bundled in mercury-minimalist-kafka, whose default bootstrap is
+# ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092} - the local kafka-standalone. To point at another broker:
+#   export KAFKA_BOOTSTRAP_SERVERS=host:port
+#
+application.name: simple-inbox
+log.format: text
+rest.automation: false
+
+yaml.flow.automation: 'classpath:/flows.yaml'
+yaml.kafka.flow.adapter: 'classpath:/kafka-flow-adapter.yaml'
+
+#
+# Where the files go. A question's file holds its resume token, since its commands send the reply:
+# whoever can read the folder can answer. Give it to the person and the agent who screen it, and to
+# nobody else.
+#
+simple.inbox.folder: '${SIMPLE_INBOX_FOLDER:/tmp/questions/inbox}'
+
+#
+# A message that the inbox refuses - another version of the format, a question that has no command -
+# and a folder that cannot be written are retried and then written to the binding's dead-letter topic.
+# The producer exists for that topic alone: the inbox publishes nothing else.
+#
+kafka.flow.max.retries: 3
+kafka.flow.retry.backoff.ms: 500
+kafka.dlq.timeout.ms: 10000

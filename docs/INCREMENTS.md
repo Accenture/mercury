@@ -7647,3 +7647,68 @@ test --workspace --locked --offline` (183 suites, 943 tests passed, none failed,
 as it was: the new test fails, the switch not being among the keys that the probe keeps; restored, it passes.
 Not run: a TLS cluster with a certificate that does not verify; `cargo audit`, the lock file being as it was.
 
+## Increment 256 — the Simple inbox, a sample gateway of the ask-a-person protocol (2026-12-25)
+
+The twin of the Java `extensions/simple-inbox`, the sixth step of the build of RFC-0022, which is open in the Java
+repository's register. On the maintainer's word there, while the Java module was built, the Simple inbox is a
+sample gateway among the extensions and not an example: a working utility that an auto-pilot AI agent and a
+person use together to screen an inbox and answer its questions.
+
+- **The application.** `extensions/simple-inbox` is the crate `simple-inbox`, a library target with a binary,
+  not published, as `extensions/api-playground` is not. It links `mercury-minimalist-kafka`, whose flow adapter
+  binds the question topic and the notify topic to `simple.inbox.intake` under the consumer group
+  `simple-inbox`, and `mercury-ask-person` for the message check of a consumer. A timer sends
+  `simple.inbox.sweep` an event every 30 seconds. No crate is new to the workspace: `jiff` gives the machine's
+  offset of UTC, and the folder's file work runs in the runtime's blocking pool.
+- **What it writes.** A question becomes a Markdown file in `simple.inbox.folder`, named by the message's local
+  time and the graph, with one `curl` command for each way to answer it. The answer message marks the file's
+  state line and adds who answered and when; a notification becomes a file of its own; a sweep marks an open
+  question whose expiry has passed. A message whose file exists changes nothing, an answer without a file is
+  kept until its question arrives - 1,000 at most - and the first answer to arrive stands. The application never
+  deletes a file.
+- **What a message cannot do.** Every word of a command is quoted for a POSIX shell, and a resume link whose URL
+  or headers hold a control character is refused, so a message cannot write a command that runs anything but
+  the reply. Only letters, digits, the hyphen and the underscore of a graph's id reach a file name. The log
+  names a message's type, outcome and file and never holds the message.
+- **The contract as cases.** `tests/resources/vectors/simple-inbox-vectors.json` is the Java repository's file
+  byte for byte, 33 cases of 128 steps, written there by `scripts/generate-simple-inbox-vectors.py`, an
+  implementation of its own. A case is a run in an empty folder - messages at a time of the clock, sweeps,
+  restarts, and what a person does to a file by hand - and the files that the folder then holds. The port
+  passed the 31 cases of the file as first written on its first run.
+- **What the port settled, in both engines.** The script, the Java module and this port could differ in three
+  points, and two cases were added for them: a text is blank when it holds nothing but the 24 characters of
+  white space that the Inbox dashboard of the language packs takes off a text; a details text is shown when
+  something is left of it as a paragraph; the keys of a facts block and the headers of a command are in the
+  order of their UTF-16 code units, as Java orders strings. Both cases failed here and in the Java module until
+  each took the rule.
+- **Decided in the port.** A time is read by the crate's own calendar arithmetic, so the whole of year 9999 is
+  accepted as in Java. A file whose name is not UTF-8 is skipped when the folder is read. A function finds the
+  application's inbox at its first event. The line of a folder that cannot be written holds the kind of the
+  failure and its reason, without a path.
+- **The run,** on a local broker and Redis beside the Java engine's Playground example: `contract-review` asked
+  and the file was there; the file's own command, its placeholders replaced, was answered 200 with the decision;
+  the answer message marked the file and the notification became a second file; the same command again was
+  answered 409; no log held the token. The gateway was stopped, a question was asked, and after its start the
+  file was written; the timer marked an open file with an expiry in the past, put into the folder by hand. Two
+  refused records were retried three times and written to `simple-inbox-dlq`. The application listens on no
+  port. The first question and the first answer reached it about three seconds after they were published, and
+  a tenth of that after its restart; the cause was not looked into in this increment. On the maintainer's
+  word, 2026-12-25, it is investigated during the live drive, the build's seventh step, after the code is
+  complete.
+- **Seen in passing, not changed:** the dead-letter line of `mercury-minimalist-kafka` prints the topic as
+  `Some("simple-inbox-dlq")`; and linking `mercury-ask-person` for its message check also registers the engine's
+  three functions in the gateway, as the Java dependency does.
+- **Also touched.** The workspace's `Cargo.toml` and `Cargo.lock`, one member and one package; CHANGELOG
+  Unreleased: `Added` item 6; the configuration reference's section *Simple inbox*; the root README's table of
+  what the repository holds; the Playground example's graph README, which names the gateway that reads the
+  two topics.
+
+Gates: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`; `cargo
+test --workspace --locked --offline` (188 suites, 957 tests passed, none failed, 11 ignored; of this crate 7 unit
+tests, 5 of the functions and 2 of the vector file); `cargo audit` (319 crates, no finding);
+`scripts/check-doc-claims.py`; `scripts/check-llms-links.py`; `scripts/check-test-reports.py`; `mkdocs build
+--strict`. The controls: four drifts planted in the vector file - a character of a file, an outcome, a refusal's
+reason, a sweep's list - failed four cases, and the file was restored byte for byte; the two added cases failed
+on the port as it was, 2 of 33, and pass. Not run: the gateway on a broker after the port took the two rules,
+where the binary was only started without one; the gateway beside the Inbox dashboard, which is the live drive
+of the build's seventh step; an agent that screens the folder; a broker with TLS or SASL.

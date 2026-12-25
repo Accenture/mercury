@@ -30,8 +30,9 @@ delivered increment become the next Current State (the VBDI loop — see `DECAY.
 
 Cargo workspace; sixteen crates that are published (fourteen on crates.io at v4.12.33, and
 `mercury-minigraph-deploy-redis` and `mercury-ask-person` from the release after 4.12.33) — the seven core
-crates under `crates/` and nine add-ons under `extensions/`; five workspace members stay unpublished (`publish = false`:
-the test support, the Redis test double, the API playground, the graph packager and the benchmark reporter):
+crates under `crates/` and nine add-ons under `extensions/`; six workspace members stay unpublished (`publish = false`:
+the test support, the Redis test double, the API playground, the Simple inbox, the graph packager and the
+benchmark reporter):
 
 ```
 crates/
@@ -56,6 +57,7 @@ extensions/
   ask-person             ← ask.person, ask.answer, notify.person: the engine side of RFC-0022, open (Increment 254)
   redis-test-double      ← test-only Redis double (publish = false)
   api-playground         ← Swagger UI in a Mercury page, the Java extension's twin (publish = false)
+  simple-inbox           ← the Simple inbox, a sample gateway of RFC-0022's protocol (Increment 256; publish = false)
 examples/<name>/         ← standalone workspace crates, never cargo examples in a library crate
                            (hello-world, hello-flow, minigraph-playground, sync-over-async-demo,
                            distributed-cache-example, kafka-demo)

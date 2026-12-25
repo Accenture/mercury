@@ -1,0 +1,5 @@
+#
+# The Simple inbox has no Event Script flow: both topics go to a function directly (task://).
+# The flow engine comes with mercury-minimalist-kafka and looks for a manifest, so this one lists none.
+#
+flows: []

@@ -179,6 +179,35 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    copied from the example: it links two more crates, `mercury-minimalist-kafka` among them, whose Kafka
    client is built with the application.
 
+6. **`extensions/simple-inbox`: the Simple inbox, a sample gateway of the ask-a-person protocol (Increment 256;
+   the sixth step of the build of RFC-0022, which is open).** The twin of the Java `extensions/simple-inbox`:
+   an application on `mercury-minimalist-kafka` that keeps no store. Its flow adapter binds the question topic
+   and the notify topic, under the consumer group `simple-inbox`, to the function `simple.inbox.intake`, which
+   writes a folder of Markdown files (`simple.inbox.folder`, by default `/tmp/questions/inbox`). A question
+   becomes a file named by the message's local time and the graph, with one `curl` command for each way to
+   answer it - yes and no, each option, a text to fill in, or one command with a placeholder for each item of
+   a question of several. The answer message marks the file's state line and adds who answered and when,
+   whichever gateway collected the answer; a notification becomes a file of its own; a timer marks an open
+   question whose expiry has passed. It is the inbox that an auto-pilot AI agent and a person screen
+   together, and the sample to start from for a gateway of one's own; on the maintainer's word it is an
+   application among the extensions and not an example. A message cannot write a command that runs anything
+   but the reply: every word is quoted for the shell, and a resume link that would not fit on a line of the
+   command is refused. It refuses what the Inbox dashboard of the language packs refuses, with status 400,
+   and the flow adapter retries a refusal and writes it to the dead-letter topic `simple-inbox-dlq`. Its log
+   names a message's type, outcome and file and never holds the message. The contract is the vector file
+   `simple-inbox-vectors.json`, 33 cases, the Java repository's file byte for byte: what the folder holds
+   after a run of messages, sweeps, restarts and a person's own changes. It passed the 31 cases of the file
+   as first written on its first run, and four planted drifts each failed their case; the port then added
+   two cases - which text is blank, and the order of keys - that failed in both engines until each took the
+   rule. Run on a local broker beside the Java engine's
+   Playground example: a question's file, the file's own command answered 200, the file marked from the
+   answer message, the notification's file, the same command again answered 409, no token in a log, a
+   question asked while the gateway was down written after its start, and two refused records on the
+   dead-letter topic. It is not published to crates.io: it is run with `cargo run -p simple-inbox`. The
+   reference is the crate's README; the configuration reference gains `simple.inbox.folder`. **Upgrade
+   note:** none - a new application that nothing depends on. READ: a question's file holds its resume token,
+   so whoever can read the folder can answer; the folder is given to the person and the agent who screen it.
+
 ### Changed
 
 1. **One switch, `graph.hot.deploy`, governs hot deploy and undeploy - `graph.hot.undeploy` is retired

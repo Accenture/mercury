@@ -8,9 +8,16 @@
     and `notify.person`; the contract's vector file, the Java repository's byte for byte; `x-iteration-index` in
     the graph context of `graph.task`; `contract-review`, `order-assistant-next` and `plan-assistant-next` in
     the Playground example, the Java example's files byte for byte.
-  - **Left here, in the build's order:** the Simple inbox, with the Java engine's (step 6); this engine's part of
+  - **Increment 256, #473, the Simple inbox (step 6):** `extensions/simple-inbox`, the crate `simple-inbox`, not
+    published - a sample gateway among the extensions and not an example, on the maintainer's word in the Java
+    repository (the Java spec's R19); the twin of mercury-composable #770. Its vector file,
+    `simple-inbox-vectors.json`, is the Java repository's byte for byte, 33 cases. The port settled which
+    text is blank, when a details text is shown and the order of keys, and both engines took the rules.
+  - **Left here, in the build's order:** this engine's part of
     the live drive, controls first, beside the Java engine and through both packs (step 7), whose record is the
-    Java repository's test report; the `comment` type in the Simple inbox (step 8); the retirement of ADR-0039's
+    Java repository's test report - the drive also looks into the Simple inbox's first delivery, about three
+    seconds here against under a tenth of a second in Java (the maintainer, 2026-12-25: "let's investigate
+    during the live drive after code complete"); the `comment` type in the Simple inbox (step 8); the retirement of ADR-0039's
     hold path, where the `-next` graphs take the shipped names, with the guides and the release's upgrade notes
     (step 9). The packs' `minimalist-kafka` and the Inbox dashboard (steps 4 and 5) are the packs'.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
@@ -25,4 +32,4 @@
   - **Not copied:** the Java draft guide `ask-a-person-protocol.md`. The pages it stands beside are not on
     this site; whether this site gets the page is asked when the guide leaves its draft state (step 9).
   → serves: vision-mercury
-  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-24 | uses: 1 | tier: working | origin: 2026-12-24-004207 -->
+  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 2 | tier: working | origin: 2026-12-24-004207 -->

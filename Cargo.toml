@@ -41,6 +41,10 @@ members = [
     # the API playground: Swagger UI in a Mercury page, loading a graph's OpenAPI document from a
     # MiniGraph application - the twin of the Java extensions/api-playground (publish = false)
     "extensions/api-playground",
+    # the Simple inbox: a sample gateway of the ask-a-person protocol of RFC-0022 that writes each
+    # question as a Markdown file of curl commands, the inbox that an auto-pilot AI agent and a person
+    # screen together - the twin of the Java extensions/simple-inbox (an application: publish = false)
+    "extensions/simple-inbox",
     "benchmark/benchmark-reporter",
     "system/ai-contract-provider",
     # the graph packager (RFC-0005): pack, unpack and inspect graph sets from the
