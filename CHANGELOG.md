@@ -207,6 +207,10 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    reference is the crate's README; the configuration reference gains `simple.inbox.folder`. **Upgrade
    note:** none - a new application that nothing depends on. READ: a question's file holds its resume token,
    so whoever can read the folder can answer; the folder is given to the person and the agent who screen it.
+   READ: create the two topics before the gateway starts - on a broker that creates a topic at its first
+   publish, the first message of each topic reaches a gateway that subscribed earlier seconds late, one to
+   five in the runs of the build, since its group assigns the new topic's partition only then (Increment
+   257).
 
 ### Changed
 

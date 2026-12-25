@@ -191,6 +191,13 @@ three topics are provisioned. The Kafka client's own settings - TLS, SASL - are 
 - **Line ends.** The application writes line feeds. A file saved with other line ends is not recognised and is
   left alone.
 - **A refusal is retried** by the flow adapter before it is dead-lettered, as every failure is.
+- **Create the topics before the gateway starts.** A consumer that subscribed before its topic existed is given
+  the topic only when its group next assigns partitions. On a broker that creates a topic at its first
+  publish, as the local `kafka-standalone` does, the first message of each topic therefore reaches the gateway
+  seconds after it was published - one to five in the runs of the build - and every later one within about
+  10 ms. The Java gateway does not show it: the Java client has such a broker create a subscribed topic at the
+  subscription, and this engine's client does not. With the topics created first, as in a production cluster,
+  the first message arrives as fast as the rest.
 
 ## The code, for a gateway of your own
 

@@ -31,7 +31,10 @@
     client's consumer has the broker create a subscribed topic at once (`allow.auto.create.topics`, on by
     default there and off in librdkafka), so the Java gateway's topics existed before its first question. The
     maintainer: "Generally in the field installations, Kafka topics are created administively ahead of
-    application startup." Nothing is changed in the engine.
+    application startup." Nothing is changed in the engine. Under the classic protocol the wait was 4.0
+    seconds in one run, from another cause: the broker holds a new group's first rebalance for three
+    seconds. **Written up on his word ("Write it up") as Increment 257:** the crate's README says that the
+    topics are created before the gateway starts, and the CHANGELOG's item has it as a READ.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
     generator, and the file is copied here - never edited here; a graph of the hold path is changed in the Java
     example and copied; the crate links no Kafka client and publishes through the route that
@@ -44,4 +47,4 @@
   - **Not copied:** the Java draft guide `ask-a-person-protocol.md`. The pages it stands beside are not on
     this site; whether this site gets the page is asked when the guide leaves its draft state (step 9).
   → serves: vision-mercury
-  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 2 | tier: working | origin: 2026-12-24-004207 -->
+  <!-- id: ask-person-protocol-twin | created: 2026-12-24 | last_used: 2026-12-25 | uses: 3 | tier: working | origin: 2026-12-24-004207 -->
