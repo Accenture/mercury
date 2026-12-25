@@ -26,7 +26,7 @@
     location), the Java example's files. The record is the Java repository's
     `docs/test-reports/ask-person-protocol-live-drive.md`, on its `main` since 2026-12-25
     (mercury-composable #772, squash `1c8b82d68`); this repository holds no copy.
-  - **Increment 258, the texts name the decision (2026-12-25; the maintainer, in the Java repository: "Do the
+  - **Increment 258, #475, the texts name the decision (2026-12-25; the maintainer, in the Java repository: "Do the
     Rust twin").** 26 statements in 18 files said that RFC-0022 is open or that the graphs wait for the live
     drive: the root README, the configuration reference, the reserved names, the READMEs of the two
     extensions and of the example, the crate documentation, two manifests' descriptions and the comments of
