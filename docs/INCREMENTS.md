@@ -7800,3 +7800,60 @@ and `minigraph-playground` - `cargo clippy --all-targets --locked --offline -- -
 page read; `cargo test` of the contract provider, which fails without the page in `files.list` and passes with
 it; the CHANGELOG's released sections against `v4.12.33`. Not run: the workspace's clippy and tests, since the
 changes in the three crates are comments and descriptions.
+
+## Increment 259 — a comment travels: the `comment` type of the ask-a-person protocol, its contract and the Simple inbox's half (2026-12-25)
+
+On the maintainer's word in the Java repository ("start step 8 please"): the eighth step of the build of the
+ask-a-person protocol, ADR-0043 in the Java repository's ledger. This Increment is the twin of the Java change
+(mercury-composable #774), built from the same two vector files in the same sitting. The Inbox dashboard's
+half, in the two language packs, is the step's next change.
+
+- **What a comment is.** The fourth message type of the format `ask-person/1`, which a gateway and not the
+  engine publishes to the notify topic, so that a comment or a hand-over that is written in one gateway shows
+  in the others. It names its question, its `text`, who wrote it (`by`) and optionally `refer_to`, the name of
+  whoever is asked to follow up. It carries no token and resumes no graph. The Java repository's design spec
+  holds it as section 9.7, and the maintainer's confirmation of the event flow and his agreement to the two
+  points that no ruling covered as R20: a gateway publishes its comments to the notify topic that its
+  configuration names, and the Simple inbox publishes the comments of its files by its sweep.
+- **The engine crate.** `MessageCheck` of `mercury-ask-person` says what a comment needs - its question, its
+  text and its writer - and the crate exports `COMMENT`. The three functions are unchanged: the engine neither
+  publishes nor reads a comment. `ask-person-vectors.json` is the Java repository's file byte for byte, 109
+  cases; the case of the reserved type that was ignored is accepted now, and three refusals are new.
+- **The Simple inbox.** `comment.rs` is the port of the Java `InboxComment`: a line of a file as a message, and
+  a message as a line. A person or an agent writes `- YYYY-MM-DD HH:MM name: text` below the file's last
+  comments heading; `name (ai)` is an agent; `@name` at the beginning of the text is the comment's `refer_to`.
+  The id is the first 32 hexadecimal characters of the SHA-256 of the question's id and the line's parts, so
+  the file is all that the gateway needs. A comment of another gateway is written as
+  `- YYYY-MM-DD HH:MM [gateway] name (kind): text`, once, and a line whose name begins with a bracket is never
+  published.
+- **The sweep** returns the files that it marked expired and the comments that it has not published, and is
+  told which the publisher took. It reads the file of every open question, and of a question that the inbox
+  marked answered or expired until it finds no new comment there. `InboxSweep` publishes through
+  `simple.kafka.notification` to the topic of `simple.inbox.comment.topic` and stops at the first comment that
+  the broker did not take.
+- **Where the port differs from the Java module, and why.** A line is read by hand and not by a pattern, since
+  the workspace's crates hold no pattern library that the gateway links. The SHA-256 is `ring`'s, which
+  `mercury-ask-person` and the TLS stack link already, so the lock file gains one line and no crate. A comment
+  line's time is read in the machine's zone by `jiff`: a time that the zone has twice is the earlier one and a
+  time that it skips is read with the offset before the gap, which is what the Java `LocalDateTime.atZone`
+  does. The vector file runs on fixed offsets, so no case holds that rule.
+- **The contract.** `simple-inbox-vectors.json`, 55 cases of 245 steps, the Java repository's file byte for
+  byte. The port passed the 55 on its first run. The six drifts that were planted in the Java module - the
+  punctuation after a name, a closed question that is not read, the inbox's own comment that is not
+  recognised, a line of another gateway that is published, an id without the kind, the blank line before a
+  comment - were planted here and failed 2, 2, 2, 4, 12 and 5 cases, the counts of the Java module.
+- **The run,** on one broker beside the Java engine's Playground example, the topics created first. A hand-over
+  written into the file of an open `contract-review` question was on the notify topic 21 seconds later, at the
+  next sweep, without a record key and with the headers `type`, `spec` and `graph_id`; it came back to the
+  gateway and changed nothing. A comment as the dashboard will publish it, sent twice, became one line. Nothing
+  was published again in the 40 seconds after. A comment written just before the reply was published after the
+  answer had marked the file. The gateway's log held neither a token nor a comment's text.
+- **The texts.** The crate's README, the guide *Ask a Person on a Topic* - the Java page's passage on comments,
+  with the twelve differences of Increment 258 kept and one more, that the Simple inbox takes comments in both
+  engines - the configuration reference with `simple.inbox.comment.topic`, `docs/llms.txt`, and the README of
+  `mercury-ask-person`.
+- **Checked:** `cargo fmt --all --check`; for `simple-inbox`, `mercury-ask-person` and `minigraph-playground`,
+  clippy with warnings denied on every target, the tests (18 test binaries, 53 tests) and `cargo doc` with
+  warnings denied for the two crates of the change.
+- **Not built:** the Inbox dashboard's half. **Not run:** two gateways that exchange comments, which waits for
+  it; a broker with TLS or SASL; a zone with a change of its offset at the time that a comment line names.

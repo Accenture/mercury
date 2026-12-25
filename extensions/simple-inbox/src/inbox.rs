@@ -20,47 +20,55 @@
 //! becomes a file of its own, and a question whose expiry has passed is marked expired. The
 //! gateway never deletes a file.
 //!
+//! A comment travels (section 9.7). A sweep reads the comments that a person or an agent wrote into
+//! the files of the questions that wait, and hands the ones it has not published to its caller,
+//! which publishes them and says so. The comment of another gateway becomes a line of its
+//! question's file.
+//!
 //! The folder is the record. What the gateway remembers beside it lasts until it stops: where each
-//! message's file is, read from the folder at the first message, and the answers that arrived
-//! before their questions. A person may add comments to a file, archive it or delete it; the first
-//! four lines are the gateway's.
+//! message's file is, read from the folder at the first message, the answers and the comments that
+//! arrived before their questions, and which comments it has published. A person may add comments
+//! to a file, archive it or delete it; the first four lines are the gateway's.
 //!
 //! Messages have no order and may repeat (section 9.6): a message whose file exists changes
-//! nothing, an answer without a file is kept until its question arrives, and the first answer to
-//! arrive stands.
+//! nothing, an answer or a comment without a file is kept until its question arrives, and the
+//! first answer to arrive stands.
 //!
 //! The type knows no platform: it is given its folder, its time zone and, with each call, the
 //! time, so the shared vector file drives it without a broker.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use ask_person::{ANSWER, NOTIFICATION};
+use ask_person::{ANSWER, COMMENT, NOTIFICATION};
 use platform_core::{AppConfigReader, AppError};
 use rmpv::Value;
 
-use crate::message::{self, EXPIRES_AT, ID, QUESTION_ID};
+use crate::comment;
+use crate::message::{self, EXPIRES_AT, ID, QUESTION_ID, TIME};
 use crate::page::{self, Header};
 use crate::text::{self, get, text_at, Zone};
 
 /// The key of the folder, and the folder of an application that sets none.
 pub const FOLDER_KEY: &str = "simple.inbox.folder";
 pub const DEFAULT_FOLDER: &str = "/tmp/questions/inbox";
-/// The answers that are kept for a question that has not arrived; the oldest goes when another
-/// comes.
+/// The answers that are kept for a question that has not arrived, and as many comments; the
+/// oldest goes when another comes.
 pub const KEPT_MOST: usize = 1000;
 /// What a message did.
 pub const WRITTEN: &str = "written";
 pub const MARKED: &str = "marked";
 pub const KEPT: &str = "kept";
+pub const ADDED: &str = "added";
 pub const UNCHANGED: &str = "unchanged";
 pub const IGNORED: &str = "ignored";
 const MARKDOWN: &str = ".md";
 
-/// What a message did - written, marked, kept, unchanged or ignored - and the file it concerns.
+/// What a message did - written, marked, added, kept, unchanged or ignored - and the file it
+/// concerns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub outcome: &'static str,
@@ -71,6 +79,15 @@ impl Outcome {
     fn of(outcome: &'static str, file: Option<String>) -> Outcome {
         Outcome { outcome, file }
     }
+}
+
+/// What a sweep did: the files that it marked expired, in the order of their names, and the
+/// comments of the files that the inbox has not published, as messages. The caller publishes each
+/// and tells [`SimpleInbox::published`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Swept {
+    pub expired: Vec<String>,
+    pub comments: Vec<Value>,
 }
 
 /// Why a message was not taken in.
@@ -93,10 +110,16 @@ impl From<io::Error> for InboxError {
 struct Memory {
     /// Where each message's file is, by the message's id.
     known: HashMap<String, String>,
-    /// The expiry of each open question.
-    open: HashMap<String, i64>,
+    /// The open questions: the ones that a sweep looks at, for their expiry and their comments.
+    watched: HashSet<String>,
     /// The answers that arrived before their questions, the oldest first.
     kept: VecDeque<(String, Value)>,
+    /// The comments that arrived before their questions, by their own ids, the oldest first.
+    kept_comments: VecDeque<(String, Value)>,
+    /// The questions that this inbox marked answered or expired and has not read to their end.
+    closed: HashSet<String>,
+    /// The comments of each question that a sweep handed over and the publisher took.
+    published: HashMap<String, HashSet<String>>,
     loaded: bool,
 }
 
@@ -146,35 +169,47 @@ impl SimpleInbox {
         self.load(&mut memory)?;
         Ok(if kind == ANSWER {
             self.answer(&mut memory, body)?
+        } else if kind == COMMENT {
+            self.comment(&mut memory, body)?
         } else {
             self.write(&mut memory, kind, body, now)?
         })
     }
 
-    /// Marks every open question whose expiry has passed, and answers with the files that were
-    /// marked, in the order of their names. Nobody announces an expiry (section 9.6), so the
-    /// application calls this on a timer.
-    pub fn sweep(&self, now: i64) -> io::Result<Vec<String>> {
+    /// Marks every open question whose expiry has passed, and reads the comments of every question
+    /// that is open, or that this inbox closed and has not read to its end. Nobody announces an
+    /// expiry (section 9.6), and a comment is a line that a person or an agent wrote into a file,
+    /// so the application calls this on a timer.
+    pub fn sweep(&self, now: i64) -> io::Result<Swept> {
         let mut memory = self.memory.lock().unwrap_or_else(|e| e.into_inner());
         self.load(&mut memory)?;
-        let mut due: Vec<(String, Option<String>)> = memory
-            .open
-            .iter()
-            .filter(|(_, expiry)| **expiry < now)
-            .map(|(id, _)| (id.clone(), memory.known.get(id).cloned()))
-            .collect();
-        // by file name, a question without one last
-        due.sort_by(|a, b| match (&a.1, &b.1) {
-            (Some(a), Some(b)) => text::java_cmp(a, b),
-            (a, b) => b.is_some().cmp(&a.is_some()),
-        });
-        let mut marked = Vec::new();
-        for (id, _) in due {
-            if self.expire(&mut memory, &id, now)? {
-                marked.extend(memory.known.get(&id).cloned());
+        let ids: Vec<String> = memory.watched.union(&memory.closed).cloned().collect();
+        let mut found = Vec::new();
+        for id in ids {
+            if let Some(name) = self.find(&mut memory, &id) {
+                found.push((name, id));
             }
         }
-        Ok(marked)
+        found.sort_by(|a, b| text::java_cmp(&a.0, &b.0));
+        let mut swept = Swept::default();
+        for (name, id) in found {
+            self.look(&mut memory, &id, &name, now, &mut swept)?;
+        }
+        Ok(swept)
+    }
+
+    /// A comment that a sweep handed over is published: no later sweep hands it over again. One
+    /// that the publisher did not take is not told here, and goes to the next sweep.
+    pub fn published(&self, comment: &Value) {
+        let mut memory = self.memory.lock().unwrap_or_else(|e| e.into_inner());
+        let id = text_at(comment, QUESTION_ID);
+        if memory.watched.contains(id) || memory.closed.contains(id) {
+            memory
+                .published
+                .entry(id.to_string())
+                .or_default()
+                .insert(text_at(comment, ID).to_string());
+        }
     }
 
     /// A question whose file exists changes nothing; otherwise the message becomes a file.
@@ -210,7 +245,10 @@ impl SimpleInbox {
                 page::OPEN
             };
             let name = self.free_name(&page::file_base(message, self.zone, ""));
-            let text = page::question(message, state, answer.as_ref(), self.zone);
+            let mut text = page::question(message, state, answer.as_ref(), self.zone);
+            for kept in kept_for(memory, &id) {
+                text = comment::with(&text, &comment::line(&kept, self.zone));
+            }
             self.save(&name, &text)?;
             remember(memory, &id, page::header_of(&text).as_ref());
             name
@@ -233,7 +271,7 @@ impl SimpleInbox {
         };
         let text = self.read(&name)?;
         let header = text.as_deref().and_then(page::header_of);
-        memory.open.remove(&id);
+        memory.watched.remove(&id);
         let (Some(text), Some(header)) = (text, header) else {
             return Ok(Outcome::of(UNCHANGED, Some(name)));
         };
@@ -245,36 +283,90 @@ impl SimpleInbox {
             &name,
             &page::with_state(&text, &header, page::ANSWERED, Some(&line)),
         )?;
+        memory.closed.insert(id);
         Ok(Outcome::of(MARKED, Some(name)))
     }
 
-    /// True when the question's file was marked expired; what the file says now decides, not what
-    /// is remembered.
-    fn expire(&self, memory: &mut Memory, id: &str, now: i64) -> io::Result<bool> {
-        let name = self.find(memory, id);
-        let text = match &name {
-            Some(name) => self.read(name)?,
-            None => None,
+    /// A comment of another gateway becomes a line of its question's file, once. A comment that
+    /// this inbox published is in the file already, and one without a file is kept until the
+    /// question arrives.
+    fn comment(&self, memory: &mut Memory, message: &Value) -> io::Result<Outcome> {
+        let question_id = text_at(message, QUESTION_ID).to_string();
+        let id = text_at(message, ID).to_string();
+        let Some(name) = self.find(memory, &question_id) else {
+            if !memory.kept_comments.iter().any(|(kept, _)| *kept == id) {
+                if memory.kept_comments.len() >= KEPT_MOST {
+                    memory.kept_comments.pop_front();
+                }
+                memory.kept_comments.push_back((id, message.clone()));
+            }
+            return Ok(Outcome::of(KEPT, None));
         };
+        let text = self.read(&name)?;
         let header = text
             .as_deref()
             .and_then(page::header_of)
-            .filter(|header| header.id == id);
-        let (Some(name), Some(text), Some(header)) = (name, text, header) else {
-            memory.open.remove(id);
-            return Ok(false);
+            .filter(|header| header.kind == page::QUESTION && header.id == question_id);
+        let (Some(text), Some(_)) = (text, header) else {
+            return Ok(Outcome::of(UNCHANGED, Some(name)));
         };
-        remember(memory, id, Some(&header));
-        if header.state.as_deref() != Some(page::OPEN) || !header.expiry.is_some_and(|at| at < now)
-        {
-            return Ok(false);
+        let line = comment::line(message, self.zone);
+        let held = text.split('\n').any(|each| each == line)
+            || comment::of(&text, self.zone)
+                .iter()
+                .any(|own| text_at(own, ID) == id);
+        if held {
+            return Ok(Outcome::of(UNCHANGED, Some(name)));
         }
-        self.save(
-            &name,
-            &page::with_state(&text, &header, page::EXPIRED, None),
-        )?;
-        memory.open.remove(id);
-        Ok(true)
+        self.save(&name, &comment::with(&text, &line))?;
+        Ok(Outcome::of(ADDED, Some(name)))
+    }
+
+    /// One question of a sweep. What the file says now decides, not what is remembered: an open
+    /// question whose expiry has passed is marked, and the comments of a question that is open, or
+    /// that this inbox closed, are read. A closed question is read until a sweep finds no comment
+    /// there that it has not handed over.
+    fn look(
+        &self,
+        memory: &mut Memory,
+        id: &str,
+        name: &str,
+        now: i64,
+        swept: &mut Swept,
+    ) -> io::Result<()> {
+        let text = self.read(name)?;
+        let header = text
+            .as_deref()
+            .and_then(page::header_of)
+            .filter(|header| header.kind == page::QUESTION && header.id == id);
+        let (Some(mut text), Some(header)) = (text, header) else {
+            forget(memory, id);
+            return Ok(());
+        };
+        let open = header.state.as_deref() == Some(page::OPEN);
+        let reads = open || memory.closed.contains(id);
+        remember(memory, id, Some(&header));
+        if open && header.expiry.is_some_and(|at| at < now) {
+            text = page::with_state(&text, &header, page::EXPIRED, None);
+            self.save(name, &text)?;
+            memory.watched.remove(id);
+            memory.closed.insert(id.to_string());
+            swept.expired.push(name.to_string());
+        }
+        if !reads {
+            forget(memory, id);
+            return Ok(());
+        }
+        let told = memory.published.get(id);
+        let fresh: Vec<Value> = comment::of(&text, self.zone)
+            .into_iter()
+            .filter(|comment| !told.is_some_and(|told| told.contains(text_at(comment, ID))))
+            .collect();
+        if fresh.is_empty() && memory.closed.remove(id) {
+            memory.published.remove(id);
+        }
+        swept.comments.extend(fresh);
+        Ok(())
     }
 
     /// Where a message's file is, or `None`: a file that a person moved or deleted is not there.
@@ -284,7 +376,7 @@ impl SimpleInbox {
             return Some(name);
         }
         memory.known.remove(id);
-        memory.open.remove(id);
+        forget(memory, id);
         None
     }
 
@@ -348,18 +440,36 @@ impl SimpleInbox {
     }
 }
 
-/// An open question with an expiry that can be read is one that a sweep looks at again.
+/// An open question is one that a sweep looks at again, for its expiry and for its comments.
 fn remember(memory: &mut Memory, id: &str, header: Option<&Header>) {
-    match header {
-        Some(Header {
-            state: Some(state),
-            expiry: Some(expiry),
-            ..
-        }) if state == page::OPEN => {
-            memory.open.insert(id.to_string(), *expiry);
-        }
-        _ => {
-            memory.open.remove(id);
-        }
+    if header.is_some_and(|header| header.state.as_deref() == Some(page::OPEN)) {
+        memory.watched.insert(id.to_string());
+    } else {
+        memory.watched.remove(id);
     }
+}
+
+/// A question that a sweep no longer looks at.
+fn forget(memory: &mut Memory, id: &str) {
+    memory.watched.remove(id);
+    memory.closed.remove(id);
+    memory.published.remove(id);
+}
+
+/// The comments that were kept for a question, in the order of their times, and no longer kept.
+fn kept_for(memory: &mut Memory, question_id: &str) -> Vec<Value> {
+    let mut waiting = Vec::new();
+    memory.kept_comments.retain(|(_, comment)| {
+        let mine = text_at(comment, QUESTION_ID) == question_id;
+        if mine {
+            waiting.push(comment.clone());
+        }
+        !mine
+    });
+    waiting.sort_by(|a, b| {
+        text::instant_of(get(a, TIME))
+            .cmp(&text::instant_of(get(b, TIME)))
+            .then_with(|| text::java_cmp(text_at(a, ID), text_at(b, ID)))
+    });
+    waiting
 }

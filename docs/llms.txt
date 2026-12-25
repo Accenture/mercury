@@ -62,7 +62,9 @@ These are self-contained; you should not need the engine source or the tutorial 
   `order-assistant-next` and `plan-assistant-next`; the Simple inbox (`extensions/simple-inbox`), a
   sample gateway that writes each question as a Markdown file of `curl` commands and marks it when
   the answer arrives, and the rules by which an auto-pilot AI agent and a person screen those files
-  together; the topics are created before the gateway starts.
+  together; the `comment` type, by which a comment or a hand-over that is written in one gateway is
+  published to the notify topic and shows in the others - in the Simple inbox a line of a question's
+  file, `- YYYY-MM-DD HH:MM name: text`; the topics are created before the gateway starts.
 - [Built-in skills reference](guides/knowledge-graph/skills-reference.md) — per-skill properties and
   examples.
 - [The graph contract](guides/knowledge-graph/graph-contract.md) — declare a graph's request and

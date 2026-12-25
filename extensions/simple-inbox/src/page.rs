@@ -29,6 +29,7 @@
 
 use rmpv::Value;
 
+use crate::comment;
 use crate::message::{
     self, ANSWERED_BY, CHOICE, CONTEXT, CORRELATION_ID, DESCRIPTION, DETAILS, EXPIRES_AT, GRAPH_ID,
     HEADERS, ID, ITEMS, KIND, LABEL, METHOD, OPTIONS, PROMPT, QUESTION_ID, RESUME, SCREENING,
@@ -50,8 +51,10 @@ const OF_GRAPH: &str = "` of graph ";
 const FENCE: &str = "```";
 const ITEM_FACTS: &str = "Facts of this item:";
 const YOUR_TEXT: &str = "YOUR-TEXT";
-const COMMENT_HINT: &str = "Add a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. \
-                            Begin the text with `@ai` or `@human` to hand the question over.";
+const COMMENT_HINT: &str = "Add a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`; \
+                            an agent signs as `name (ai)`. Begin the text with `@ai` or `@human` \
+                            to hand the question over. The inbox sends a comment to the other \
+                            gateways.";
 const ID_LENGTH: usize = 32;
 const HEADER_LINES: usize = 4;
 const GRAPH_MOST: usize = 80;
@@ -185,7 +188,7 @@ pub(crate) fn question(message: &Value, state: &str, answer: Option<&Value>, zon
     } else {
         several_items(&mut lines, items, resume);
     }
-    lines.push("## Comments".to_string());
+    lines.push(comment::HEADING.to_string());
     lines.push(String::new());
     lines.push(COMMENT_HINT.to_string());
     lines.join("\n") + "\n"

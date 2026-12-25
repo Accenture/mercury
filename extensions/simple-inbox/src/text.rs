@@ -134,7 +134,7 @@ pub(crate) fn java_cmp(a: &str, b: &str) -> Ordering {
 
 /// The 24 characters of white space: the tab to the carriage return, the space, and the Unicode
 /// spaces - what the Inbox dashboard of the language packs takes off a text.
-fn space(c: char) -> bool {
+pub(crate) fn space(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
@@ -146,6 +146,11 @@ fn space(c: char) -> bool {
 /// dashboard reads one, so that the two gateways refuse the same messages.
 pub(crate) fn said_text(text: &str) -> bool {
     !text.chars().all(space)
+}
+
+/// A text without the white space at its ends: the 24 characters that [`said_text`] looks past.
+pub(crate) fn trimmed(text: &str) -> &str {
+    text.trim_matches(space)
 }
 
 /// True for a value that a page shows as a paragraph: there is something left of it as one.
@@ -494,6 +499,61 @@ pub fn local(instant: i64, zone: Zone) -> String {
     )
 }
 
+/// A time as a comment line begins: the folder's local time to the minute, without its offset.
+pub(crate) fn minute(instant: i64, zone: Zone) -> String {
+    let at = local_parts(instant, zone);
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}",
+        at.year, at.month, at.day, at.hour, at.minute
+    )
+}
+
+/// A time as a message carries it: UTC, to the millisecond.
+pub(crate) fn iso(instant: i64) -> String {
+    let at = local_parts(instant, Zone::Fixed(0));
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        at.year, at.month, at.day, at.hour, at.minute, at.second, at.millis
+    )
+}
+
+/// The instant of a date and a time to the minute in a zone, as a comment line names one, or
+/// `None` for a date the calendar does not have, a time the clock does not have, and an instant
+/// outside the years 0001 to 9999 of UTC. A time that the zone has twice is the earlier one, and
+/// a time that it skips is read with the offset before the gap (Java `LocalDateTime.atZone`).
+pub(crate) fn minute_instant(
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    zone: Zone,
+) -> Option<i64> {
+    let written = utc(year, month, day, hour, minute, 0, 0)?;
+    let instant = match zone {
+        Zone::Fixed(seconds) => written - i64::from(seconds) * 1000,
+        Zone::System => {
+            let civil = jiff::civil::DateTime::new(
+                i16::try_from(year).ok()?,
+                i8::try_from(month).ok()?,
+                i8::try_from(day).ok()?,
+                i8::try_from(hour).ok()?,
+                i8::try_from(minute).ok()?,
+                0,
+                0,
+            )
+            .ok()?;
+            jiff::tz::TimeZone::system()
+                .to_ambiguous_timestamp(civil)
+                .compatible()
+                .ok()?
+                .as_millisecond()
+        }
+    };
+    let (in_utc, _, _) = civil_from_days(instant.div_euclid(DAY_MS));
+    (1..=LAST_YEAR).contains(&in_utc).then_some(instant)
+}
+
 /// A time as a file name begins: the folder's local time to the millisecond.
 pub(crate) fn stamp(instant: i64, zone: Zone) -> String {
     let at = local_parts(instant, zone);
@@ -690,6 +750,32 @@ mod tests {
         assert_eq!(None, Zone::fixed("Europe/Paris"));
         // the machine's zone answers with some offset, whatever it is
         assert_eq!(26, local(instant, Zone::System).len());
+    }
+
+    #[test]
+    fn the_time_of_a_comment_line_is_read_in_the_zone_and_written_to_the_minute() {
+        let east = Zone::fixed("+01:00").expect("an offset");
+        let west = Zone::fixed("-05:30").expect("an offset");
+        assert_eq!(
+            time("2026-12-22T07:41:00Z"),
+            minute_instant(2026, 12, 22, 8, 41, east)
+        );
+        assert_eq!(
+            time("2026-12-22T08:11:00Z"),
+            minute_instant(2026, 12, 22, 2, 41, west)
+        );
+        assert_eq!(None, minute_instant(2026, 2, 30, 8, 41, east));
+        assert_eq!(None, minute_instant(2026, 12, 22, 24, 0, east));
+        assert_eq!(None, minute_instant(0, 12, 22, 8, 41, east));
+        assert_eq!(None, minute_instant(1, 1, 1, 0, 30, east));
+        assert_eq!(None, minute_instant(9999, 12, 31, 23, 59, west));
+        let instant = time("2026-12-22T23:59:59.999Z").expect("a time");
+        assert_eq!("2026-12-23 00:59", minute(instant, east));
+        assert_eq!("2026-12-22T23:59:59.999Z", iso(instant));
+        // the machine's zone: noon is never in a change of the offset
+        let noon = minute_instant(2026, 7, 1, 12, 0, Zone::System).expect("a time");
+        assert_eq!("2026-07-01 12:00", minute(noon, Zone::System));
+        assert_eq!("a b", trimmed("\u{a0}\t a b \u{3000}"));
     }
 
     #[test]

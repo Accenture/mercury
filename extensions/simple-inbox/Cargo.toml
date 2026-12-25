@@ -21,6 +21,9 @@ async-trait = "0.1"
 # the machine's time zone, for the local times of a file name and of a page
 jiff = { version = "1", features = ["tzdb-bundle-always"] }
 log = "0.4"
+# the SHA-256 of a comment's id: the library that mercury-ask-person and the engine's TLS stack
+# already link, so no crate is added to the tree
+ring = "0.17"
 rmpv = { version = "1", features = ["with-serde"] }
 serde_json = "1.0.157"
 # the timer of the expiry sweep, and the folder's file work off the event workers

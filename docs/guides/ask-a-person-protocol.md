@@ -46,7 +46,9 @@ related:
 >   two pages of the Java site, the
 >   [Inbox Dashboard API](https://accenture.github.io/mercury-composable/guides/inbox-dashboard-api/) and the
 >   [Inbox Store Contract](https://accenture.github.io/mercury-composable/guides/inbox-store-contract/).
->   **Not released yet,** and not built: the Inbox page and the protocol's `comment` type. The current release
+>   The protocol's `comment` type, by which a comment that is written in one gateway shows in the others, is
+>   built in the Simple inbox of both engines; the dashboard's half is not.
+>   **Not released yet,** and not built: the Inbox page. The current release
 >   ships the path of *Ask a Person*, and its extensions stay in the language packs until they are retired.
 > - **This page** — the twin of the Java engine's page of the same name. The protocol, the messages, the graph
 >   models and the statuses of a reply are the same on both engines; a difference is in a note marked
@@ -317,6 +319,9 @@ Java engine ships the same gateway, and the two write the same file for the same
   answer message changes it and adds who answered and when, whichever gateway collected the answer. Nothing else
   in the file is touched, so a comment stays.
 - **A notification becomes a file of its own,** and a question whose expiry has passed is marked expired.
+- **A comment travels.** A line that a person or an agent adds under the file's comments heading is published
+  to the notify topic, and a comment of another gateway becomes a line of the file
+  ([below](#simple-inbox-comments)).
 - **The application never deletes a file,** and the folder is not a record: an installation that wants one runs
   the Inbox dashboard.
 
@@ -365,7 +370,10 @@ curl -s -X POST 'http://127.0.0.1:8085/api/graph/contract-review' -H 'content-ty
 
 ## Comments
 
-Add a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`. Begin the text with `@ai` or `@human` to hand the question over.
+Add a comment as a line of its own: `- YYYY-MM-DD HH:MM name: text`; an agent signs as `name (ai)`. Begin the text with `@ai` or `@human` to hand the question over. The inbox sends a comment to the other gateways.
+
+- 2026-12-22 08:41 autopilot (ai): @human the knowledge base holds no earlier decision on a liability limit
+- 2026-12-22 09:10 [inbox-dashboard] jane.doe (human): @ai Legal agreed to the supplier's wording last year
 ````
 
 > **The file holds the resume token,** since its commands send the reply: whoever can read the folder can answer.
@@ -382,11 +390,54 @@ is its interface. Its rules:
   what is missing and begins with `@human`, which hands the question to a person.
 - A person hands a question to the agent with a comment that begins with `@ai`. For a question screened `human`
   the agent adds what it finds as a comment, and the person answers.
+- It signs its comments as `name (ai)`.
 
-A comment is a line of its own under the file's `## Comments` heading. It stays in its file: the protocol's
-`comment` type, by which a comment reaches the other gateways, is a later step of the build. The crate's
-`README.md` holds the file's layout, what the application does with each message, its one configuration key
-([`simple.inbox.folder`](configuration-reference.md#simple-inbox)) and its limits.
+### A comment travels {#simple-inbox-comments}
+
+A comment is a message of the protocol's fourth type, `comment`, which a gateway publishes to the notify topic.
+It answers nothing: it carries no token, the engine does not read it, and the graph stays suspended until an
+answer arrives. Every gateway reads the notify topic, so a comment that is written in one gateway shows in every
+gateway that takes comments. The Simple inbox does, in both engines. The Inbox dashboard's half, which records
+the comments of every gateway and publishes its own, is not built yet.
+
+```json
+{
+  "spec": "ask-person/1", "type": "comment",
+  "id": "4761e644610803344902f17589bb63b9", "time": "2026-12-22T07:41:00.000Z",
+  "graph_id": "contract-review", "correlation_id": "contract101",
+  "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+  "text": "@human the knowledge base holds no earlier decision on a liability limit",
+  "by": {"kind": "ai", "id": "autopilot", "via": "simple-inbox"},
+  "refer_to": "human"
+}
+```
+
+In the Simple inbox a comment is a line of its own below the file's last `## Comments` heading:
+
+- **A line that a person or an agent writes** has the form `- YYYY-MM-DD HH:MM name: text`, with the time in the
+  machine's local time. A line without a kind is a person's, and an agent signs as `name (ai)`. A text that
+  begins with `@` and a name asks that one to follow up, and the name is the comment's `refer_to`: `@ai` and
+  `@human` hand the question over, and `@jane.doe` asks a person by name.
+- **The sweep publishes it.** Every 30 seconds the application reads the comments of the open questions and
+  publishes the ones it has not published, to the topic of
+  [`simple.inbox.comment.topic`](configuration-reference.md#simple-inbox), which is the notify topic unless it is
+  set. A comment's id is computed from the question and the line, so the same line is the same comment whenever
+  it is published, and a gateway that has seen it changes nothing.
+- **A comment of another gateway becomes a line,** in the form `- YYYY-MM-DD HH:MM [gateway] name (kind): text`.
+  The application never publishes a line whose name begins with a bracket, so a comment does not go round.
+
+Design rules for comments in a file, each declared and not engineered:
+
+- A comment is read while its question is open. One that is added after the question was answered or has
+  expired, and after a sweep has found no new comment in the file, stays in the file.
+- A line that is not in the form above is not published, and nothing says so.
+- A line that is changed after it was published is published as another comment.
+- The application publishes to one topic. An installation with several notify topics names the one that every
+  gateway reads.
+
+The crate's `README.md` holds the file's layout, what the application does with each message, its
+configuration keys ([`simple.inbox.folder`](configuration-reference.md#simple-inbox) and
+`simple.inbox.comment.topic`) and its limits.
 
 ## Running the reference graphs
 

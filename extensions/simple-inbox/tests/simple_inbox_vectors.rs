@@ -17,8 +17,9 @@
 //! The Rust twin of the Java `SimpleInboxVectorsTest`: runs the shared vector file
 //! `simple-inbox-vectors.json`, byte-identical with the Java repository, which holds its
 //! generator. Each case is a run of messages, sweeps, restarts and a person's own changes in an
-//! empty folder, and the folder must then hold the case's files byte for byte. No broker runs and
-//! nothing waits on real time.
+//! empty folder, and the folder must then hold the case's files byte for byte. A sweep also states
+//! the comments that it hands to its publisher, which publishes them unless the step says that it
+//! fails. No broker runs and nothing waits on real time.
 //!
 //! Every case runs, and every failing case is reported by name.
 
@@ -32,7 +33,7 @@ use simple_inbox::text::instant_of;
 use simple_inbox::{InboxError, SimpleInbox, Zone, KEPT_MOST, VIA};
 
 const VECTOR_FILE: &str = include_str!("resources/vectors/simple-inbox-vectors.json");
-const CASES: usize = 33;
+const CASES: usize = 55;
 
 fn vectors() -> &'static Value {
     static VECTORS: OnceLock<Value> = OnceLock::new();
@@ -126,16 +127,7 @@ fn run(case: &Value, folder: &Path) -> Result<(), String> {
         if let Some(message) = raw(step, "message") {
             a_message(&inbox, step, message, &place)?;
         } else if raw(step, "sweep").is_some() {
-            let expected: Vec<&str> = list(step, "expired")
-                .iter()
-                .filter_map(Value::as_str)
-                .collect();
-            let marked = inbox
-                .sweep(at(step)?)
-                .map_err(|error| format!("{place}: {error}"))?;
-            check(marked == expected, || {
-                format!("{place}: expected {expected:?} but was {marked:?}")
-            })?;
+            a_sweep(&inbox, step, &place)?;
         } else if raw(step, "restart").is_some() {
             inbox = SimpleInbox::new(folder, zone);
         } else {
@@ -143,6 +135,52 @@ fn run(case: &Value, folder: &Path) -> Result<(), String> {
         }
     }
     the_files(case, folder)
+}
+
+/// A sweep marks what has expired and hands over the comments; its publisher takes them, or
+/// fails.
+fn a_sweep(inbox: &SimpleInbox, step: &Value, place: &str) -> Result<(), String> {
+    let expected: Vec<&str> = list(step, "expired")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let swept = inbox
+        .sweep(at(step)?)
+        .map_err(|error| format!("{place}: {error}"))?;
+    check(swept.expired == expected, || {
+        format!("{place}: expected {expected:?} but was {:?}", swept.expired)
+    })?;
+    let comments: Vec<Value> = swept.comments.iter().map(sorted).collect();
+    let stated: Vec<Value> = list(step, "comments").iter().map(sorted).collect();
+    check(comments == stated, || {
+        format!("{place}: expected the comments {stated:?} but was {comments:?}")
+    })?;
+    match text(step, "publisher") {
+        None => swept
+            .comments
+            .iter()
+            .for_each(|comment| inbox.published(comment)),
+        Some("fails") => {}
+        Some(other) => return Err(format!("{place}: a publisher that {other}")),
+    }
+    Ok(())
+}
+
+/// A value with the keys of its maps in one order, so that two messages are compared by what
+/// they hold.
+fn sorted(value: &Value) -> Value {
+    match value {
+        Value::Map(entries) => {
+            let mut entries: Vec<(Value, Value)> = entries
+                .iter()
+                .map(|(key, value)| (key.clone(), sorted(value)))
+                .collect();
+            entries.sort_by(|a, b| a.0.as_str().cmp(&b.0.as_str()));
+            Value::Map(entries)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
+        other => other.clone(),
+    }
 }
 
 fn at(step: &Value) -> Result<i64, String> {

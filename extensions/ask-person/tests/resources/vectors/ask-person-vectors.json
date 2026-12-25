@@ -1,6 +1,6 @@
 {
   "spec": "ask-person/1",
-  "about": "The contract of RFC-0022 as cases: the resume token, the three functions of the engine's extension and what a consumer does with a message. Each implementation runs every case that applies to it. The signing texts are fixtures and sign nothing else.",
+  "about": "The contract of RFC-0022 as cases: the resume token, the three functions of the engine's extension and what a consumer does with a message - a question, an answer, a notification or a gateway's comment. Each implementation runs every case that applies to it. The signing texts are fixtures and sign nothing else.",
   "settings": {
     "token_key": "vector-signing-text-current",
     "previous_key": "vector-signing-text-previous",
@@ -5103,23 +5103,43 @@
         "expect": "accept"
       },
       {
-        "name": "the reserved type of a later version is ignored",
+        "name": "a comment",
         "message": {
           "spec": "ask-person/1",
           "type": "comment",
-          "id": "5a2b8c7d1e0f4936a7b8c9d0e1f2a3b4",
-          "time": "2026-12-22T08:02:40.120Z",
+          "id": "3d9c1b7e2a5f48c06e1d4b8a9f0c7e25",
+          "time": "2026-12-22T07:41:00.000Z",
           "graph_id": "contract-review",
           "correlation_id": "contract101",
           "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
-          "text": "@human no earlier decision",
+          "text": "@human the knowledge base holds no earlier decision on a liability limit",
+          "by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          },
+          "refer_to": "human"
+        },
+        "expect": "accept"
+      },
+      {
+        "name": "a comment that asks nobody to follow up",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "comment",
+          "id": "3d9c1b7e2a5f48c06e1d4b8a9f0c7e25",
+          "time": "2026-12-22T07:41:00.000Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "text": "@human the knowledge base holds no earlier decision on a liability limit",
           "by": {
             "kind": "ai",
             "id": "autopilot",
             "via": "simple-inbox"
           }
         },
-        "expect": "ignore"
+        "expect": "accept"
       },
       {
         "name": "a type that the consumer does not know is ignored",
@@ -5326,6 +5346,62 @@
         },
         "expect": "refuse",
         "reason": "a notification needs summary"
+      },
+      {
+        "name": "a comment that names no question",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "comment",
+          "id": "3d9c1b7e2a5f48c06e1d4b8a9f0c7e25",
+          "time": "2026-12-22T07:41:00.000Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "text": "@human the knowledge base holds no earlier decision on a liability limit",
+          "by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          },
+          "refer_to": "human"
+        },
+        "expect": "refuse",
+        "reason": "a comment needs question_id"
+      },
+      {
+        "name": "a comment without a text",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "comment",
+          "id": "3d9c1b7e2a5f48c06e1d4b8a9f0c7e25",
+          "time": "2026-12-22T07:41:00.000Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "by": {
+            "kind": "ai",
+            "id": "autopilot",
+            "via": "simple-inbox"
+          },
+          "refer_to": "human"
+        },
+        "expect": "refuse",
+        "reason": "a comment needs text"
+      },
+      {
+        "name": "a comment that does not say who wrote it",
+        "message": {
+          "spec": "ask-person/1",
+          "type": "comment",
+          "id": "3d9c1b7e2a5f48c06e1d4b8a9f0c7e25",
+          "time": "2026-12-22T07:41:00.000Z",
+          "graph_id": "contract-review",
+          "correlation_id": "contract101",
+          "question_id": "7f3a9c2e5b1d4f60a8c3e7d2b9f41a06",
+          "text": "@human the knowledge base holds no earlier decision on a liability limit",
+          "refer_to": "human"
+        },
+        "expect": "refuse",
+        "reason": "a comment needs by"
       },
       {
         "name": "a message without an id",

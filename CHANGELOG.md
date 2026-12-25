@@ -212,6 +212,39 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    five in the runs of the build, since its group assigns the new topic's partition only then (Increment
    257).
 
+7. **A comment travels: the protocol's `comment` type, its contract and the Simple inbox's half (Increment 259;
+   the eighth step of the build of ADR-0043 in the Java repository's ledger).** The twin of the Java change,
+   mercury-composable #774. A comment is the fourth message type of the format `ask-person/1`. A gateway, not
+   the engine, publishes it to the notify topic, so that a comment or a hand-over that is written in one gateway
+   shows in the others. It names its question, its `text`, who wrote it (`by`, in the shape of an answer's
+   `answered_by`) and optionally `refer_to`, the name of whoever is asked to follow up. It answers nothing: it
+   carries no token, the engine does not read it, and the graph stays suspended. `ask-person-vectors.json`
+   states what a consumer does with a comment - 109 cases, the Java repository's file byte for byte - and
+   `MessageCheck` of `mercury-ask-person` says what a comment needs; the crate exports `COMMENT`, and
+   `ask.person`, `ask.answer` and `notify.person` are unchanged. In the Simple inbox a person or an agent writes
+   a comment as a line of its own under a file's comments heading, `- YYYY-MM-DD HH:MM name: text`, and an agent
+   signs as `name (ai)`; a text that begins with `@` and a name asks that one to follow up, so `@ai` and
+   `@human` hand the question over. The sweep reads the comments of the open questions every 30 seconds and
+   publishes the ones it has not published through `simple.kafka.notification` to the topic of the new key
+   `simple.inbox.comment.topic`, the notify topic by default. A comment's id is computed from the question and
+   the line, so the file is all that the gateway needs: after a restart the same line is the same comment. A
+   comment of another gateway becomes one line of its question's file,
+   `- YYYY-MM-DD HH:MM [gateway] name (kind): text`, and a line whose name begins with a bracket is never
+   published. The maintainer confirmed the event flow and agreed where a comment goes and that the sweep
+   publishes, which the Java repository's design spec records as R20. `simple-inbox-vectors.json` holds 55
+   cases, 22 of them new, the Java repository's file byte for byte: the port passed them on its first run, and
+   the six drifts that were planted in the Java module failed the same cases here. The SHA-256 of an id is
+   `ring`'s, which the workspace links already, and a comment line's time is read in the machine's zone by the
+   zone library the crate has. Run on a local broker beside the Java engine's Playground example: a hand-over
+   written into a file was on the notify topic at the next sweep, a comment of another gateway sent twice became
+   one line, nothing was published twice, a comment written just before the reply was published after the
+   answer, and the log held neither a token nor a comment's text. The guide, the configuration reference and the
+   crate's README state it. **Not built in this change:** the Inbox dashboard's half in the two language packs.
+   **Upgrade note:** none for a released version - the protocol is not released. READ: the hint under a file's
+   comments heading has changed; a sweep now reads the file of every open question; the Simple inbox publishes
+   to the notify topic, so its Kafka principal needs the right to write there; `InboxSweep::over` and
+   `SimpleInbox::sweep` answer with the comments beside the expired files, for code that calls them itself.
+
 ### Changed
 
 1. **One switch, `graph.hot.deploy`, governs hot deploy and undeploy - `graph.hot.undeploy` is retired

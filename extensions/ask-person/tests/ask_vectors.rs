@@ -38,7 +38,7 @@ const VERIFY_CASES: usize = 17;
 const ASK_CASES: usize = 34;
 const ANSWER_CASES: usize = 33;
 const NOTIFY_CASES: usize = 5;
-const CONSUME_CASES: usize = 14;
+const CONSUME_CASES: usize = 18;
 
 fn vectors() -> &'static Value {
     static VECTORS: OnceLock<Value> = OnceLock::new();
