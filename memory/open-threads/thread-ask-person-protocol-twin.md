@@ -33,7 +33,7 @@
     maintainer: "Generally in the field installations, Kafka topics are created administively ahead of
     application startup." Nothing is changed in the engine. Under the classic protocol the wait was 4.0
     seconds in one run, from another cause: the broker holds a new group's first rebalance for three
-    seconds. **Written up on his word ("Write it up") as Increment 257, #474:** the crate's README says that the
+    seconds. **Written up on his word ("Write it up") as Increment 257, #474, merge `f5ed7bec`, MERGED 2026-12-25:** the crate's README says that the
     topics are created before the gateway starts, and the CHANGELOG's item has it as a READ.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
     generator, and the file is copied here - never edited here; a graph of the hold path is changed in the Java
