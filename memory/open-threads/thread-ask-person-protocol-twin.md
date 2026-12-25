@@ -15,11 +15,23 @@
     text is blank, when a details text is shown and the order of keys, and both engines took the rules.
   - **Left here, in the build's order:** this engine's part of
     the live drive, controls first, beside the Java engine and through both packs (step 7), whose record is the
-    Java repository's test report - the drive also looks into the Simple inbox's first delivery, about three
-    seconds here against under a tenth of a second in Java (the maintainer, 2026-12-25: "let's investigate
-    during the live drive after code complete"); the `comment` type in the Simple inbox (step 8); the retirement of ADR-0039's
+    Java repository's test report, with its topics created before the gateways start; the `comment` type in
+    the Simple inbox (step 8); the retirement of ADR-0039's
     hold path, where the `-next` graphs take the shipped names, with the guides and the release's upgrade notes
     (step 9). The packs' `minimalist-kafka` and the Inbox dashboard (steps 4 and 5) are the packs'.
+  - **The first delivery, measured (2026-12-25).** In the increment's run the first question and the first
+    answer reached the gateway 3.2 and 3.1 seconds after they were published, the Java gateway's in under a
+    tenth of a second. The maintainer named the experiment in the Java repository: a new topic first, then a
+    consumer that subscribes, then the time from a message's publication to its reception. With the topic
+    created first a plain librdkafka client received the first message after 14 ms and this gateway wrote
+    its first question after 23 ms. **It is not the gateway: in the increment's run the topics did not exist
+    when it subscribed.** The Java Playground's first publish created each, and under the consumer group
+    protocol a member is given the partition of a topic created after its subscription at its next heartbeat,
+    every five seconds - 1.2, 4.5 and 2.8 seconds with a plain client, 1.1 with the gateway again. The Java
+    client's consumer has the broker create a subscribed topic at once (`allow.auto.create.topics`, on by
+    default there and off in librdkafka), so the Java gateway's topics existed before its first question. The
+    maintainer: "Generally in the field installations, Kafka topics are created administively ahead of
+    application startup." Nothing is changed in the engine.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
     generator, and the file is copied here - never edited here; a graph of the hold path is changed in the Java
     example and copied; the crate links no Kafka client and publishes through the route that
