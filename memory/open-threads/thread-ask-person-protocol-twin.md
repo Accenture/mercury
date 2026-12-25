@@ -68,7 +68,7 @@
     the Java Playground on a local broker. Raised on the maintainer's word ("Open both PRs"), from the
     branch `feat/ask-person-comment`; the Java change is mercury-composable #774, squash `80371b7bf`. Left of the step: the
     Inbox dashboard's half in the two language packs.
-  - **Step 8, the dashboard's half is built in the packs; the texts here say so, Increment 260 (2026-12-25).**
+  - **Step 8, the dashboard's half is built in the packs; the texts here say so, Increment 260, #477 (2026-12-25).**
     On the maintainer's word in the Java repository ("Start the packs") the Inbox dashboard of both packs
     takes the `comment` type: it publishes the comments that people write in it, keeps the comments of every
     gateway and assigns a question to whoever its latest comment with a `refer_to` names (mercury-python
