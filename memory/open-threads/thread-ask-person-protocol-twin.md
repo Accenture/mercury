@@ -55,7 +55,7 @@
     seconds in one run, from another cause: the broker holds a new group's first rebalance for three
     seconds. **Written up on his word ("Write it up") as Increment 257, #474, merge `f5ed7bec`, MERGED 2026-12-25:** the crate's README says that the
     topics are created before the gateway starts, and the CHANGELOG's item has it as a READ.
-  - **Step 8, the `comment` type: the contract and the Simple inbox's half, Increment 259, #476 (2026-12-25).** On
+  - **Step 8, the `comment` type: the contract and the Simple inbox's half, Increment 259, #476, merge `bc73762c`, MERGED 2026-12-25.** On
     the maintainer's word in the Java repository ("start step 8 please"), built with the Java change from the
     same two vector files. A gateway, not the engine, publishes a comment to the notify topic; it names its
     question, its `text`, who wrote it and optionally `refer_to`; it resumes no graph. The maintainer
@@ -66,7 +66,7 @@
     published and `InboxSweep` publishes it to the topic of `simple.inbox.comment.topic`. The port passed the
     55 cases on its first run, the six planted drifts failed the same cases as in Java, and it ran beside
     the Java Playground on a local broker. Raised on the maintainer's word ("Open both PRs"), from the
-    branch `feat/ask-person-comment`; the Java change is mercury-composable #774. Left of the step: the
+    branch `feat/ask-person-comment`; the Java change is mercury-composable #774, squash `80371b7bf`. Left of the step: the
     Inbox dashboard's half in the two language packs.
   - **Rules that hold for the rest:** a case is added to the vector file in the Java repository, by its
     generator, and the file is copied here - never edited here; a graph of the hold path is changed in the Java
