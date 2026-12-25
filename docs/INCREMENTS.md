@@ -7857,3 +7857,30 @@ half, in the two language packs, is the step's next change.
   warnings denied for the two crates of the change.
 - **Not built:** the Inbox dashboard's half. **Not run:** two gateways that exchange comments, which waits for
   it; a broker with TLS or SASL; a zone with a change of its offset at the time that a comment line names.
+
+## Increment 260 — the guide and the Simple inbox's README say that the Inbox dashboard takes comments (2026-12-25)
+
+On the maintainer's word in the Java repository ("Start the packs", then "Please open the 4 PR"), after the
+Inbox dashboard's half of the protocol's `comment` type was built in the two language packs (mercury-python
+#125 and mercury-nodejs #179; step 8 of the build of ADR-0043 in the Java repository's ledger). Documentation
+only: no crate changes.
+
+- **What was false.** Three sentences here said that the dashboard's half is not built: the status block and
+  the section *Comments* of `docs/guides/ask-a-person-protocol.md`, and the section on comments of
+  `extensions/simple-inbox/README.md`.
+- **The change.** The guide says that the `comment` type is built in both gateways - the Simple inbox of both
+  engines and the Inbox dashboard of both packs - and what the dashboard does: it publishes the comments that
+  people write in it, keeps the comments of every gateway, and assigns a question to whoever its latest
+  comment with a `refer_to` names. The README says that the dashboard does what the Java Simple inbox does.
+- **The link goes to the Java site,** to the section *Comments and follow-up* of the Inbox Dashboard API: the
+  dashboard's two contract pages are the Java repository's and are not copied here, as Increment 258 set. The
+  Java page's text links its own page; this is the one place where the two sentences differ.
+- **Not changed.** The earlier items of the CHANGELOG and the entries of this ledger, each as written at its
+  change: Increment 259 says that the dashboard's half is not built, which was so on its day.
+- CHANGELOG Unreleased: `Documentation` item 5.
+
+Gates: `scripts/check-doc-claims.py`; `scripts/check-llms-links.py`; `scripts/check-test-reports.py`; `mkdocs
+build --strict`, the built page read; `cargo test` of the contract provider; the CHANGELOG's released sections
+against `v4.12.33`; the Java site's page answers and holds the anchor that the guide links. Not run: `cargo
+fmt`, clippy and the crates' tests, since no source file changed and the README is not part of the crate's
+documentation.

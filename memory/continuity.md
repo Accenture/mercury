@@ -294,7 +294,7 @@ layers shipped; the two above have held through every re-verify.)*
   suite that takes `MERCURY_TEST_REDIS` detects the topology of the server it names. The Java fact is
   `redis-clients-regular-and-cluster`, and the rollout's thread, `redis-clients-both-topologies`, is in the
   Java repository's memory. Relates [[blocking-trait-over-async-client-rust]].
-  <!-- id: redis-clients-regular-and-cluster-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-18-201353 -->
+  <!-- id: redis-clients-regular-and-cluster-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 2 | tier: archive-candidate | origin: 2026-12-18-201353 -->
 
 ## Conventions
 
@@ -429,7 +429,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-25 | uses: 27 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-25 | uses: 28 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen
@@ -511,7 +511,7 @@ layers shipped; the two above have held through every re-verify.)*
   third party reads - the subscriber's `Status` - is one value under one lock, read once, and it counts the
   subscriptions so that a step that ends late changes nothing (Increment 253, #470, merge `f5e55398`, MERGED 2026-12-18): held in three places, a read
   between two writes found an unhealthy instance with no reason. Relates [[hot-deploy-store-twin]].
-  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: active | origin: 2026-12-18-165009 -->
+  <!-- id: blocking-trait-over-async-client-rust | created: 2026-12-18 | last_used: 2026-12-18 | uses: 3 | tier: archive-candidate | origin: 2026-12-18-165009 -->
 
 ## Blueprint  *(gap from Current State → Vision; `(blueprint)` threads serve `vision-mercury`)*
 
