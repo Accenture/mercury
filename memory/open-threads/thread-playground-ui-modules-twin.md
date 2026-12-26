@@ -4,8 +4,8 @@
   `draft-design-specs/playground-ui-modules.md`, whose section 12 is the build plan of six steps and whose
   section 18 holds the build's notes. The web application is the Java repository's; this repository takes the
   bundle by its `npm run release:all` and builds the engine's functions.
-  - **Increment 261, step 1, the shell with the Playground as its first module (built 2026-12-25, #478;
-    the twin of mercury-composable #777):** `get.ui.config` at
+  - **Increment 261, step 1, the shell with the Playground as its first module (built 2026-12-25; #478,
+    merge `7ecd091b`, MERGED 2026-12-26; the twin of mercury-composable #777, squash `26e669db4`):** `get.ui.config` at
     `GET /api/ui/config` in every environment; one entry page, `template/webapp.html`, served by
     `get.index.html` and bound to `/json-path` as well; the plain page, the crate's `public/index.html` and
     the two legacy WebSocket consoles with `get.ws.html` removed. Checked by the crate's tests and in a
