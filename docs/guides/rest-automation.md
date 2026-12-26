@@ -304,9 +304,13 @@ Both `request` and `response` accept three directives, applied in this order:
 :   Remove the listed header names.
 
 `add`
-:   Insert `'name: value'` lines (after keep/drop, so an added header always survives).
+:   Insert `'name: value'` lines (after keep/drop, so an added header always survives). An added
+    header takes the place of one of the same name - a header that the function set, or a default
+    of the engine such as the `Cache-Control: no-cache` of a Server-Sent Events stream - so the
+    response carries it once.
 
-Header-name matching is case-insensitive throughout.
+Header-name matching is case-insensitive throughout: a name may be written `Cache-Control` or
+`cache-control`.
 
 ## What your function receives
 

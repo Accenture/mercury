@@ -8034,3 +8034,45 @@ as it is written. The Java engine sends the section's header alone. A dashboard 
 relayed call with 500 and its address in the message, as every Event-over-HTTP call does for a peer that is
 down; the Java repository's spec records it for the maintainer's ruling. Not run: the `oauth2` mode, a
 dashboard on another host or behind TLS, and a reverse proxy before the engine.
+
+## Increment 264 — a header that a `rest.yaml` section adds is sent once; the bundle with the Inbox page's unread count after a reload (2026-12-26)
+
+On the maintainer's word in the Java repository ("a follow up small PR is good"), for the two findings that
+Increment 263 and its Java twin left as they were: this engine's second `cache-control` on a streamed
+response, and the Inbox page's unread count after a reload. The first is a change of this repository; the
+second is written in the Java repository (mercury-composable #780) and arrives here as the bundle.
+
+- **`crates/platform-core/src/automation/routing.rs`.** `parse_transform` holds the name of a header that a
+  `headers` section adds in lower case, as the Java engine's loader does (`RoutingEntry.addHeaders`). The maps
+  that a response is built from hold lowercase names - a function's headers are lowercased as they are read,
+  and so are the CORS headers and the engine's own - and a section's name was the one exception. Written
+  `Cache-Control`, it was a second key beside `cache-control`: the stream head's default for Server-Sent
+  Events did not find the section's header and added its own, and a header that a function had set went out
+  beside the section's. One line; `apply` and the stream head are as they were.
+- **What it is not.** The first form of the fix taught the stream head and `apply` to compare names without
+  regard to case. It worked, and it left the cause where it was: every later lookup in those maps by a
+  lowercase name would have needed the same care. Reading the Java loader showed where the two engines
+  differ.
+- **Tests.** `an_added_header_is_held_under_its_lowercase_name` in the routing module. In
+  `tests/event_stream.rs`, a second entry behind a section that writes its names with capitals:
+  `a_header_section_that_writes_capitals_replaces_the_streams_default` and
+  `a_header_is_sent_once_whatever_the_case_of_its_name`, which also holds that a correlation id which the
+  function set goes out once. `crates/knowledge-graph/tests/inbox_relay.rs` asserts one `cache-control` on
+  the relayed stream. With the name kept as written, the four fail.
+- **`docs/guides/rest-automation.md`.** The `add` directive says that an added header takes the place of one
+  of the same name, and that a name may be written in either case.
+- **The bundle** (`crates/knowledge-graph/resources/public/assets/`, `resources/template/webapp.html`), by the
+  Java branch's `npm run release:all`: the Inbox's chunk is `inbox-BVRZ6G_T.js`, in which a device that was
+  here before reads the Inbox Dashboard API's replay from its baseline once the stream is ready, so that the
+  count of unread messages is the same on every view after a reload. The entry and the Playground's chunk
+  are the earlier ones under new names, `index-C8k3Fxbj.js` and `playground-dvbyKKyR.js`, since each names a
+  chunk that was renamed. The other chunks, the notices file and the help mirror are unchanged.
+- CHANGELOG Unreleased: `Fixed` items 6 and 7, and the sentence of `Added` item 9 that declared the second
+  header is gone.
+
+Gates: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo test -p
+mercury-platform-core -p mercury-knowledge-graph -p minigraph-playground`, 73 test binaries and 502 tests.
+Run live, without a model: this engine built from the branch with the Inbox dashboard of the Node.js pack.
+The relayed stream answered with one `cache-control: no-cache, no-store`, where the run of Increment 263
+showed two, and the engine served the Inbox's new chunk and answered 404 for the earlier one. The page's fix
+was checked in a browser on the Java engine, which holds the same bundle byte for byte.

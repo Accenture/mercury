@@ -402,7 +402,7 @@ layers shipped; the two above have held through every re-verify.)*
   **Increment 248 (2026-12-18; #465, merge `b43901f2`, MERGED the same day; the twin of the bundle of mercury-composable #748 and #750):** the bundle is `index-CRxbUkyR`, deployed from the Java repository's `main` with this engine's half of RFC-0021 in one pull request: the Deploy view names one switch, names the store and has a Sync action, and of the 45 help pages `help deploy.md` changed. The starter template's scripts and their README are the Java repository's, byte for byte, and are copied with a bundle that reads the same answers ([[hot-deploy-store-twin]]).
   **Increment 261 (2026-12-25; #478, merge `7ecd091b`, MERGED 2026-12-26; the twin of mercury-composable #777, the first step of RFC-0024's build in the Java repository):** the entry page is `resources/template/webapp.html`, the same page in every environment, and `template/playground.html`, `template/index.html` and the crate's `public/index.html` are gone. The bundle is a shell and a chunk for the Playground (`index-BVH1qHHR`, `playground-COQ094Po`): the page asks `GET /api/ui/config` (`get.ui.config`) what the application is and loads the Playground in development mode alone ([[playground-ui-modules-twin]]).
   **Increment 262 (2026-12-26; #479, merge `969bcf29`, MERGED the same day; the twin of mercury-composable #778, squash `a769103ca`, the second step of that build):** the bundle holds the Inbox page as a chunk of its own, `inbox-p3jb71Bt` with a stylesheet, and the entry is `index-Da1tr0BA`; no source of a crate changed, and no engine names the inbox among its modules yet. A step of the Java build that changes the web application is deployed here with that step, also when this engine has nothing to show for it: the two engines hold one bundle.
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-26 | uses: 41 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-26 | uses: 42 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -413,7 +413,7 @@ layers shipped; the two above have held through every re-verify.)*
   of its own, because the cleanup removes the holding area. Verify per test binary: a marker file, each binary run from its package
   folder, then `find -newer` over the system temp folder and `/tmp`. Java twin fact `conv-tests-remove-temp-files`; the thread is the
   Java repository's `test-temp-file-housekeeping`.
-  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-25 | uses: 17 | tier: active | origin: 2026-10-06-053150 -->
+  <!-- id: conv-tests-remove-temp-files-rust | created: 2026-10-06 | last_used: 2026-12-25 | uses: 17 | tier: archive-candidate | origin: 2026-10-06-053150 -->
 
 - **This repository's guides follow the Java repository's text closely, and a difference needs a reason stated where
   it is (the maintainer, 2026-11-24, on review of Increment 210: "The Rust doc should closely follow Java repo unless
@@ -461,7 +461,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-26 | uses: 19 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-26 | uses: 20 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
   Increment 251, #468, merge `813abc9d`, MERGED the same day, on the maintainer's word for both repositories;
@@ -495,7 +495,7 @@ layers shipped; the two above have held through every re-verify.)*
   `kafka.health.timeout`), since a route is no configuration key. The configuration reference states the rule
   (*Naming a key*). The Java fact is `conv-config-key-value-or-parent`; the design it came out of is the Java
   register's RFC-0021, whose build has a twin here in the same sprint.
-  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-25 | uses: 4 | tier: active | origin: 2026-12-18-005326 -->
+  <!-- id: conv-config-key-value-or-parent-rust | created: 2026-12-18 | last_used: 2026-12-25 | uses: 4 | tier: archive-candidate | origin: 2026-12-18-005326 -->
 
 - **A blocking trait over an asynchronous client owns a runtime of its own, and code that runs a Redis script
   is tested against the double with a twin of the script and against a real server (2026-12-18, Increment

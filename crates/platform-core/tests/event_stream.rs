@@ -46,11 +46,26 @@ rest:
     stream: true
     headers: header_2
 
+  # The same producer behind a header section that writes its names with capitals, as a
+  # rest.yaml usually does: a header name is case-insensitive, so the section's value takes
+  # the place of the stream's default and of a header that the function set.
+  - service: "hello.event.stream"
+    methods: ['GET']
+    url: "/api/hello/stream/capitals"
+    timeout: 15s
+    stream: true
+    headers: header_3
+
 headers:
   - id: header_2
     response:
       add: ["x-stream-transform: applied"]
       drop: ['x-secret-header']
+  - id: header_3
+    response:
+      add:
+        - "Cache-Control: no-cache, no-store"
+        - "X-Custom-Note: from the section"
 "#;
 
 const PACE_MS: u64 = 250;
@@ -190,6 +205,7 @@ impl ComposableFunction for MockEventStream {
                         .set_header("x-stream-id", "stream.fake.in")
                         .set_header("x-secret-header", "hide-me")
                         .set_header("x-custom-note", "visible")
+                        .set_header("x-correlation-id", "set-by-the-function")
                         .set_header("content-type", "text/event-stream")
                         .set_status(200)
                         .set_body("transformed")?,
@@ -699,6 +715,67 @@ async fn response_header_transform_applies_to_the_streamed_head() {
     let body = plain(&lines);
     assert!(body.contains(&"data: transformed".to_string()), "{body:?}");
     assert!(body.contains(&"event: done".to_string()), "{body:?}");
+}
+
+/// The values of one header in a response head, whose names the helper lowercases.
+fn values_of(head: &str, name: &str) -> Vec<String> {
+    head.lines()
+        .filter_map(|line| line.strip_prefix(&format!("{name}: ")))
+        .map(|value| value.trim().to_string())
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_header_section_that_writes_capitals_replaces_the_streams_default() {
+    test_support::run_at_exit(platform_core::util::elastic_queue::shutdown_cleanup);
+    // the SSE default, cache-control: no-cache, is a default: the section's Cache-Control
+    // takes its place, and the response carries the header once
+    let port = server().await;
+    let (status, head, _) = stream_request(
+        port,
+        "/api/hello/stream/capitals?mode=sse",
+        "text/event-stream",
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        vec!["no-cache, no-store"],
+        values_of(&head, "cache-control"),
+        "{head}"
+    );
+    // without a section the default stands, once
+    let (_, head, _) =
+        stream_request(port, "/api/hello/stream?mode=sse", "text/event-stream").await;
+    assert_eq!(
+        vec!["no-cache"],
+        values_of(&head, "cache-control"),
+        "{head}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_header_is_sent_once_whatever_the_case_of_its_name() {
+    test_support::run_at_exit(platform_core::util::elastic_queue::shutdown_cleanup);
+    let port = server().await;
+    let (status, head, _) = stream_request(
+        port,
+        "/api/hello/stream/capitals?mode=headers",
+        "text/event-stream",
+    )
+    .await;
+    assert_eq!(status, 200);
+    // the function set x-custom-note and the section adds X-Custom-Note: the section's stands
+    assert_eq!(
+        vec!["from the section"],
+        values_of(&head, "x-custom-note"),
+        "{head}"
+    );
+    // a correlation id that the function set wins over the edge's echo of the request's
+    assert_eq!(
+        vec!["set-by-the-function"],
+        values_of(&head, "x-correlation-id"),
+        "{head}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
