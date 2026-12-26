@@ -16,8 +16,8 @@
     Playground's chunk under new names. No source of a crate changed, `get.ui.config` names no inbox, and
     a user sees nothing new. Checked against a fresh build of the Java branch and by the engine crate's
     tests. Its log is 2026-12-26-011129.md.
-  - **Increment 263, step 3, the relay and the stream relay behind `inbox.ui.enabled` (built 2026-12-26
-    and raised the same day as #480; the twin of mercury-composable #779):** `inbox_relay`, one function under seven
+  - **Increment 263, step 3, the relay and the stream relay behind `inbox.ui.enabled` (built 2026-12-26;
+    #480, merge `60bf3c01`, MERGED the same day; the twin of mercury-composable #779, squash `a851b8b79`):** `inbox_relay`, one function under seven
     routes - the dashboard's route behind `relay.` - sends a call under `/api/inbox/` as REST automation
     built it to the dashboard's function over the Event-over-HTTP map and returns the reply as it came;
     `inbox_stream_relay`, an interceptor behind the `stream: true` entry, sends `GET /api/inbox/events` on
