@@ -81,5 +81,17 @@ ask.token.key: ${ASK_TOKEN_KEY:}
 #
 kafka.producer.enabled: false
 
+#
+# The Inbox page (RFC-0024 in the Java repository's register), at /inbox: the page of the ask-a-person
+# protocol's Inbox dashboard. The dashboard runs in a language pack - extensions/inbox-dashboard of
+# mercury-python or mercury-nodejs, port 8093. With inbox.ui.enabled: true this application relays the
+# page's calls under /api/inbox/ to the dashboard's functions, which event-over-http.yaml maps, and names
+# the inbox among the modules of GET /api/ui/config, so that the page shows it - in development mode and
+# outside it. It is off by default: the relay's entries in rest.yaml are then skipped at startup and answer
+# 404. Turn it on for a run with -Dinbox.ui.enabled=true, and select the dashboard's host with
+# -Dinbox.peer.host / -Dinbox.peer.port.
+#
+inbox.ui.enabled: false
+
 info.app.description: 'mercury MiniGraph Playground (active knowledge graph)'
 show.application.properties: 'application.name, app.env, rest.server.port'

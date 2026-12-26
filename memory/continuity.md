@@ -461,7 +461,7 @@ layers shipped; the two above have held through every re-verify.)*
   the handoff, since an annotation there is a finding; state a gate in a pull request's text only after it has
   run; a release has no ledger section; after the publish, read the registry - every crate at the version, none
   yanked, each checksum equal to the crate packaged from the tag with `--no-verify`.
-  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-26 | uses: 18 | tier: active | origin: 2026-12-02-223744 -->
+  <!-- id: conv-release-gates-rust | created: 2026-12-02 | last_used: 2026-12-26 | uses: 19 | tier: active | origin: 2026-12-02-223744 -->
 
 - **A test report is no entry of the site's navigation: it is listed on the Test Reports page (2026-12-18,
   Increment 251, #468, merge `813abc9d`, MERGED the same day, on the maintainer's word for both repositories;

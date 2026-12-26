@@ -7967,3 +7967,70 @@ the Java help folder; `cargo test` of `mercury-knowledge-graph` and `minigraph-p
 clippy and the other crates' tests, since no source changed. One finding of the run: the engine crate's test
 binaries and the Java engine module's suite both bind port 8090, so the two cannot run side by side - the first
 run here failed on the port while the Java build ran, and passed alone.
+
+## Increment 263 — an engine offers the Inbox page: the relay and the stream relay, behind `inbox.ui.enabled` (2026-12-26)
+
+On the maintainer's word in the Java repository ("Start step 3"): the third step of the build plan of
+RFC-0024 in the Java repository's register - the relay and the stream relay - and the twin of the Java change
+of the same day, mercury-composable #779. The Inbox dashboard runs in a language pack, and an entry of
+`rest.yaml` cannot name a function of another process, so the engine crate holds two functions that forward.
+No file of the bundle changed: the page is the one of Increment 262.
+
+- **`crates/knowledge-graph/src/rest.rs`.** `inbox_relay` (Java `InboxRelay`): the request as REST automation
+  built it goes to the dashboard's function, and the reply's status, headers and body come back as they
+  came. The target is the route the function was called by without `relay.` (`relay_target`), so `rest.yaml`
+  is the one place that maps a URL to a function. A target that neither the Event-over-HTTP map nor this
+  application holds answers 503 with the route's name (`relay_reachable`, `relay_not_configured`). The time a
+  call may take is its entry's timeout (`relay_timeout`). `inbox_stream_relay` (Java `InboxStreamRelay`): the
+  request goes on with the caller's reply address and correlation id, `accept: text/event-stream` and the
+  entry's timeout as `x-ttl`; a stream with nowhere to go fails its caller through the stream writer.
+  `ui_config` takes the switch and names `inbox` after `playground`. `relay_targets`, `relay_unmapped` and
+  `report_inbox_relay`: the line at start-up that says the relay is on, or the warning that lists the
+  dashboard's routes without a target in the map, the stream's among them.
+- **`crates/knowledge-graph/src/lib.rs`.** `InboxRelay`, one `#[preload]` under seven routes, and
+  `InboxStreamRelay`, an interceptor, each `#[optional_service("inbox.ui.enabled=true")]`; `InboxRelayReport`,
+  a `#[before_application]` behind the same switch.
+- **`examples/minigraph-playground/resources/`.** `rest.yaml`: two entries that bind `get.index.html` to
+  `/inbox` and `/inbox/*`, the eight entries under `/api/inbox/`, and a `headers` section with `header_inbox`
+  and `header_stream`; no entry names an authentication function or a CORS section. `event-over-http.yaml`:
+  the dashboard's eight routes, on `inbox.peer.host` and `inbox.peer.port`. `application.yml`: the switch,
+  off, with its description.
+- **`crates/knowledge-graph/tests/inbox_relay.rs`** with `tests/resources/inbox-rest.yaml` and
+  `inbox-event-over-http.yaml`: one test of fourteen steps in lock-step with the Java `InboxRelayTest`, on
+  port 8393. The stand-ins answer as the packs' functions do; the list and the stream cross the wire to this
+  application's own event endpoint, and the others are local.
+- **Guides:** `inbox.ui.enabled` in the configuration reference, `relay.inbox.*` among the reserved names, a
+  note in the Playground guide, the state of the Inbox page in the ask-a-person guide, and a section of the
+  example's README.
+- CHANGELOG Unreleased: `Added` item 9.
+
+Gates: `cargo fmt --check`; clippy on the workspace with `-D warnings`; `cargo test` of
+`mercury-knowledge-graph` and `minigraph-playground`, 35 test binaries and 178 tests; eleven defects planted
+one at a time, each caught - the request rebuilt empty, the reply's status dropped, its headers dropped, a
+route with nowhere to go not refused, the stream not asked for as a stream, the stream relay silent with
+nowhere to go, the engine never naming the inbox, the stream's entry without `stream: true`, `/inbox/*` not
+bound, the report without the stream's route, and the report listing the routes that the map names; the
+guides' claims and links, and the site's build; the CHANGELOG's released sections against `v4.12.33`.
+
+The live run, with no model: this engine's Playground example with the relay on, a local broker whose topics
+exist before the applications start, and the Inbox dashboard of the Node.js pack and then of the Python pack,
+each with its inbox in memory and nobody signing in. Fifteen calls of the API answered the same on the
+dashboard's own port and through the relay - eight byte for byte, and seven refusals as the same JSON object,
+whose keys this engine's REST automation writes in its own order. The stream through the relay began with
+`ready` and replayed the record. Through the relay an answer was accepted and made its question answered, a
+second answer was refused with 409, and a comment was published. In a browser the page served by this engine
+listed the questions and showed the stream as live, a question asked meanwhile arrived by the stream as
+unread, an answer sent through the page showed the engine's notification below it, and a reload on the
+question's page opened it again; with `app.env=prod` the home view listed the Inbox, and the page fetched the
+Inbox's chunk and no file of the Playground. The engine's log held no `X-Inbox-User` value and no name.
+With the switch off, the example's default, the config named the Playground alone, the calls answered 404,
+`/inbox` returned the page, and eight warnings at start-up said which entries were skipped. With the relay
+on and no map, the warning at start-up listed the eight routes and a call answered 503 with its route's name.
+
+Found, and not changed here: the stream's response carries `cache-control` twice. The stream head of REST
+automation (`crates/platform-core/src/automation/server.rs`) sets `no-cache` as a default that a header
+section is meant to replace, and looks for the header in lower case, while a section's `add` keeps the name
+as it is written. The Java engine sends the section's header alone. A dashboard that is down answers a
+relayed call with 500 and its address in the message, as every Event-over-HTTP call does for a peer that is
+down; the Java repository's spec records it for the maintainer's ruling. Not run: the `oauth2` mode, a
+dashboard on another host or behind TLS, and a reverse proxy before the engine.

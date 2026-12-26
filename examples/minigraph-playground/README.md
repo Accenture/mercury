@@ -142,6 +142,27 @@ cargo run -p minigraph-playground -- -Dllm.peer.port=8086 -Dmcp.peer.port=8088 -
 Without the Playground a run is one request, `POST /api/graph/<graph>`, or `POST /api/stream/graph/<graph>` with
 `accept: text/event-stream` to watch the loop's events before the result.
 
+## The Inbox page
+
+The web application's second module is the page of the ask-a-person protocol's Inbox dashboard: the questions that
+`contract-review`, `order-assistant-next` and `plan-assistant-next` ask, their answers and their comments. The
+dashboard runs in a language pack (`extensions/inbox-dashboard` of mercury-python or mercury-nodejs, port 8093), and
+this application relays the page's calls to it. The page is off by default:
+
+1. Start the dashboard beside the broker, as its README says, for example
+   `KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092 mercury-serve extensions/inbox-dashboard/inbox_dashboard.py`.
+2. Start this application with `-Dinbox.ui.enabled=true` after `--`, and with what the graphs of the hold path need
+   (`resources/graph/README.md`).
+3. Open `http://127.0.0.1:8085/inbox`. In dev mode the Playground's Tools menu lists the Inbox as well; with another
+   `app.env` the home view does.
+
+`resources/rest.yaml` binds each call under `/api/inbox/` to the relay - the dashboard's function behind `relay.` -
+and `resources/event-over-http.yaml` maps the dashboard's eight routes; `-Dinbox.peer.host` and `-Dinbox.peer.port`
+select another dashboard. The dashboard decides who is at the page, and the relay passes each request as it came. The
+page has no sign-in of its own yet, so it works with a dashboard that runs with `inbox.auth=none`, where it sends the
+name that a person types (RFC-0024 in the Java repository's register). `crates/knowledge-graph/tests/inbox_relay.rs`
+runs the relay through the HTTP edge on stand-ins for the dashboard.
+
 ## Where things live
 
 | File | Role |
