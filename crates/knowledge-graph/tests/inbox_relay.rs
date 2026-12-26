@@ -621,6 +621,13 @@ async fn the_stream_reaches_the_caller_as_server_sent_events() {
     assert_eq!(200, status);
     assert_eq!("text/event-stream", header_value(&head, "content-type"));
     assert_eq!("no", header_value(&head, "x-accel-buffering"));
+    // the entry's Cache-Control takes the place of the stream's default: the header is sent once
+    let cache_control: Vec<&str> = head
+        .lines()
+        .filter_map(|line| line.strip_prefix("cache-control: "))
+        .map(str::trim)
+        .collect();
+    assert_eq!(vec!["no-cache, no-store"], cache_control);
     let lines: Vec<&str> = body
         .lines()
         .filter(|line| !line.trim().is_empty() && !line.starts_with(':'))

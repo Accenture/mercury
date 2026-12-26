@@ -298,9 +298,6 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
      asks nobody to sign in. A refusal's JSON has the engine's key order, since the engine's REST automation
      writes it. A dashboard that is down answers a relayed call with 500 and the message of the engine's HTTP
      client, which holds the dashboard's address, as every Event-over-HTTP call does for a peer that is down.
-     The stream's response carries `Cache-Control` twice, the entry's value and the stream head's own
-     `no-cache`: the stream head looks for the header in lower case, and a header section keeps a name as it
-     is written.
    - **Upgrade note:** none for an application that does not want the page. One that does copies the entries,
      the map and the switch from the Playground example, and runs the Inbox dashboard of a language pack.
 
@@ -494,6 +491,30 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    consumer's whole template. The filter is a function of its own, and
    `the_probe_of_a_producer_keeps_the_certificate_switch` holds what it keeps and what it leaves out.
    **Upgrade note:** no action.
+
+6. **A header that a `rest.yaml` section adds is sent once, however its name is written (Increment 264).** A
+   `headers` section's `add` kept a name as it was written, while the maps that a response is built from hold
+   lowercase names. A name written with capitals was therefore a second key beside a header that was already
+   there, and both went out: `Cache-Control: no-cache, no-store` in a section gave a Server-Sent Events stream
+   two `cache-control` headers, the section's and the stream's own default `no-cache`, and a header that a
+   function set went out beside the section's. The guide has said that header names are matched without
+   regard to case. In 4.9.0 to 4.12.33. The loader now holds an added name in lower case, as the Java engine's
+   loader does, so the section's value takes the place of the default and of the function's. Seen on the
+   relayed stream of the Inbox page in the live run of Increment 263. A header goes out under a lowercase
+   name in any case, so nothing else that a client sees changes. `an_added_header_is_held_under_its_lowercase_name`
+   holds the loader; two tests of a streamed response and the relay's test hold the wire, and each fails with
+   the name kept as written. **Upgrade note:** no action for a function that reads a request header through
+   `AsyncHttpRequest::header`, which matches without regard to case. One that read the raw header map for a
+   name which a section's `request.add` wrote with capitals finds the name in lower case.
+
+7. **The bundle: the Inbox page counts what is unread the same after a reload (Increment 264; the twin of
+   mercury-composable #780).** The page counted the unread messages among the rows it held, and a view
+   reads the list it shows and no more: after a reload on a question's page the count was empty until the
+   inbox or the history had been opened. A device that was here before now reads the Inbox Dashboard API's
+   replay from its baseline once the stream is ready. The fix is written in the Java repository and deployed
+   here by its `npm run release:all`: the Inbox's chunk is `inbox-BVRZ6G_T.js`, and the entry and the
+   Playground's chunk are the earlier ones under new names, `index-C8k3Fxbj.js` and `playground-dvbyKKyR.js`.
+   The deployed files equal a fresh build of the Java branch, file for file. **Upgrade note:** none.
 
 ### Security
 

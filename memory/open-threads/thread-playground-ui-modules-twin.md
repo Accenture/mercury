@@ -26,11 +26,14 @@
     by eleven planted defects, and by a run with each pack's dashboard behind this engine: fifteen calls of
     the API answered the same on both paths, and the page served by this engine listed, received by the
     stream, answered and reloaded. Its log is 2026-12-26-022649.md.
-  - **Found in that run and not changed:** the stream head of REST automation
-    (`crates/platform-core/src/automation/server.rs`) sends `cache-control` twice when a header section
-    writes the name with capitals - its own default `no-cache` beside the section's value - since it looks
-    the header up in lower case. The Java engine sends one. A fix is a change of its own.
+  - **Found in that run, and closed by Increment 264 (built and raised 2026-12-26 as #481 on the maintainer's
+    word, "a follow up small PR is good"; the twin of mercury-composable #780):** a streamed response carried
+    `cache-control` twice when a header section wrote the name with capitals - the stream head's default
+    `no-cache` beside the section's value. The cause was the loader: it kept a section's added name as
+    written, where the Java loader lowercases it and the response's maps hold lowercase names.
+    `parse_transform` lowercases the name now. The same increment holds the bundle with the Inbox page's
+    unread count after a reload, the Java repository's fix.
   - **Left:** this repository's share of the later steps - the bundle of each step that changes the web
     application; the live drive on this engine (step 5) and the guides (step 6).
   → serves: vision-mercury
-  <!-- id: playground-ui-modules-twin | created: 2026-12-25 | last_used: 2026-12-26 | uses: 3 | tier: working | origin: 2026-12-25-235650 -->
+  <!-- id: playground-ui-modules-twin | created: 2026-12-25 | last_used: 2026-12-26 | uses: 4 | tier: working | origin: 2026-12-25-235650 -->

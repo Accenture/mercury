@@ -624,9 +624,12 @@ fn parse_transform(section: Option<&ConfigValue>) -> HeaderTransform {
     if let Some(ConfigValue::List(add)) = map.get("add") {
         for line in add {
             if let Some((name, value)) = line.as_text().and_then(|l| l.split_once(':')) {
+                // a header name is case-insensitive and the maps it is added to hold lowercase
+                // names (Java `RoutingEntry.addHeaders` lowercases the same way): written with
+                // capitals it would be a second key beside a header that is already there
                 transform
                     .add
-                    .push((name.trim().to_string(), value.trim().to_string()));
+                    .push((name.trim().to_lowercase(), value.trim().to_string()));
             }
         }
     }
@@ -749,6 +752,47 @@ headers:
     response:
       add: ["x-served-by: mercury"]
 "#;
+
+    #[test]
+    fn an_added_header_is_held_under_its_lowercase_name() {
+        let yaml = r#"
+rest:
+  - service: "greeting.api"
+    methods: ['GET']
+    url: "/api/greeting"
+    headers: header_1
+headers:
+  - id: header_1
+    request:
+      add: ["X-Added-By: the edge"]
+    response:
+      add: ["Cache-Control: no-cache, no-store", "x-served-by: mercury"]
+"#;
+        let table = table(yaml).unwrap();
+        let info = table.routes()[0]
+            .headers
+            .as_ref()
+            .expect("the header section");
+        assert_eq!(
+            vec![("x-added-by".to_string(), "the edge".to_string())],
+            info.request.add
+        );
+        assert_eq!(
+            vec![
+                (
+                    "cache-control".to_string(),
+                    "no-cache, no-store".to_string()
+                ),
+                ("x-served-by".to_string(), "mercury".to_string())
+            ],
+            info.response.add
+        );
+        // so a header that is already there under that name is replaced, not doubled
+        let mut headers = HashMap::from([("cache-control".to_string(), "no-cache".to_string())]);
+        info.response.apply(&mut headers);
+        assert_eq!(2, headers.len(), "{headers:?}");
+        assert_eq!("no-cache, no-store", headers["cache-control"]);
+    }
 
     #[test]
     fn parses_valid_rest_yaml() {
