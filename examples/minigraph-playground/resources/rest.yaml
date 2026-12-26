@@ -4,23 +4,35 @@
 # /ws/json — handled by the upgrade path, not routed here); these are the
 # companion/API hops. The compiled React bundle's assets are static content from
 # the engine crate's resources/public; its entry page is served by get.index.html
-# (routed at /index.html, reached at "/") only when app.env=dev.
+# (routed at /index.html, reached at "/") in every environment, and shows the
+# Playground only when app.env=dev.
 #
 # The demo-mock data providers (mock.mdm.profile, mock.account.details) are
 # dev-only engine services (#[optional_service("app.env=dev")]); the tutorials'
 # data-dictionary / API-fetcher exercises call them over HTTP.
 #
 rest:
+  # The web application's entry page - one page in every environment, also reached at "/".
+  # The page asks GET /api/ui/config what the application is and shows the modules on offer:
+  # the Playground when app.env=dev, and the home view with the service endpoints otherwise.
   - service: 'get.index.html'
     methods: ['GET']
     url: '/index.html'
     timeout: 10s
 
-  - service: 'get.ws.html'
+  # The route of a view of the web application returns the entry page too, so that a reload
+  # on the view opens it again. One entry for each view below "/".
+  - service: 'get.index.html'
     methods: ['GET']
-    url: '/api/ws/{id}'
+    url: '/json-path'
     timeout: 10s
-    tracing: true
+
+  # What the application is, for the web application: the mode, the application's name, the
+  # name of the Minigraph panel and the modules on offer. Served in every environment.
+  - service: 'get.ui.config'
+    methods: ['GET']
+    url: '/api/ui/config'
+    timeout: 10s
 
   - service: 'http.flow.adapter'
     methods: ['POST', 'GET']

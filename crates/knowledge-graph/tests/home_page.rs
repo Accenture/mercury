@@ -14,26 +14,20 @@
 // limitations under the License.
 //
 
-//! The home page follows the dev-mode gate. `get.index.html` serves the Playground
-//! web app ONLY when `app.env=dev` (the same gate as every Playground service); any
-//! other value serves the plain service page, so a production deployment never
-//! shows the Playground UI. The Playground page lives outside the static folder, and
-//! the static `resources/public/index.html` is the same plain page — so an
-//! application that does not route `get.index.html` never serves the Playground by
-//! accident either (Java `GetIndexHtml` parity). `playground.panel.name` renames the
-//! Minigraph panel through the Playground page's panel-name tag (Java `GetIndexHtmlTest`).
+//! The web application's entry page is one page in every environment (Java `GetIndexHtmlTest`):
+//! `get.index.html` serves `template/webapp.html` of the bundle as it is, whatever `app.env`
+//! says, and writes nothing into it. What differs by environment is what the application tells
+//! the page - `get.ui.config`, `GET /api/ui/config` (Java `GetUiConfigTest`): development mode,
+//! the Playground on offer and the name of the Minigraph panel, in development mode alone.
 //! The bundle that the page loads carries the license notices of the npm packages compiled
 //! into it (Java `BundleNoticesTest`).
 //!
 //! Its own test binary on purpose: it flips the process-wide `app.env` override.
 
-use knowledge_graph::rest::{
-    get_index_html, PANEL_NAME, PANEL_NAME_TAG, PLAIN_PAGE, PLAYGROUND_PAGE,
-};
+use knowledge_graph::rest::{get_index_html, get_ui_config, ENTRY_PAGE, PANEL_NAME};
 use platform_core::{overrides, EventEnvelope};
 
-const PLAYGROUND_TITLE: &str = "<title>Minigraph Playground</title>";
-const PLAIN_TITLE: &str = "<h2>MiniGraph Service</h2>";
+const REBUILD: &str = "run npm run release:rust in the Java repository's webapp";
 
 fn resources() {
     platform_core::resources::append_resource_root(concat!(
@@ -53,61 +47,157 @@ async fn home_page() -> String {
     page.body().as_str().expect("html text").to_string()
 }
 
+async fn ui_config() -> serde_json::Value {
+    let answer = get_ui_config(EventEnvelope::new())
+        .await
+        .expect("ui config");
+    serde_json::to_value(answer.body()).expect("json")
+}
+
+fn deployed_page() -> String {
+    std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/resources/template/webapp.html"
+    ))
+    .unwrap_or_else(|_| panic!("no entry page - {REBUILD}"))
+}
+
+/// The assets that the entry page names in a `src` or an `href`.
+fn assets_of(page: &str) -> Vec<String> {
+    let mut assets = Vec::new();
+    for marker in ["src=\"", "href=\""] {
+        for part in page.split(marker).skip(1) {
+            if let Some(asset) = part.split('"').next() {
+                if asset.starts_with("/assets/") {
+                    assets.push(asset.to_string());
+                }
+            }
+        }
+    }
+    assets
+}
+
 #[tokio::test]
-async fn home_page_follows_the_dev_mode_gate() {
+async fn one_page_in_every_environment_and_the_application_says_what_it_is() {
     resources();
-    // dev: the Playground web app
-    overrides::set("app.env", "dev");
-    let page = home_page().await;
-    assert!(
-        page.contains(PLAYGROUND_TITLE),
-        "dev mode must serve the Playground page: {page}"
-    );
-    // any other environment: the plain service page
-    overrides::set("app.env", "prod");
-    let page = home_page().await;
-    assert!(
-        page.contains(PLAIN_TITLE),
-        "prod must serve the plain page: {page}"
-    );
-    assert!(!page.contains(PLAYGROUND_TITLE));
-    // playground.panel.name renames the Minigraph panel in the served Playground page only
+    let deployed = deployed_page();
+    for env in ["dev", "prod"] {
+        overrides::set("app.env", env);
+        assert_eq!(home_page().await, deployed, "app.env={env}");
+    }
+    // a panel name changes nothing in the page: the engine writes nothing into it
     overrides::set(PANEL_NAME, "  My Awesome Dev Dashboard ");
-    let page = home_page().await;
-    assert!(!page.contains("playground-panel-name"), "prod: {page}");
-    overrides::set("app.env", "dev");
-    let page = home_page().await;
-    assert!(
-        page.contains(r#"<meta name="playground-panel-name" content="My Awesome Dev Dashboard">"#),
-        "the served page must carry the panel name: {page}"
-    );
-    assert!(page.contains(PLAYGROUND_TITLE));
+    assert_eq!(home_page().await, deployed);
     overrides::clear(PANEL_NAME);
-    let page = home_page().await;
-    assert!(
-        page.contains(PANEL_NAME_TAG),
-        "without the property the tag stays empty: {page}"
-    );
     overrides::clear("app.env");
+    assert_eq!(home_page().await, deployed, "no app.env");
+
+    // What differs by environment is what the application tells the page. One test for both
+    // halves: each flips the process-wide app.env override, so they must not run side by side.
+    overrides::set("application.name", "my-app");
+    // dev: development mode, the Playground on offer
+    overrides::set("app.env", "dev");
+    let config = ui_config().await;
+    assert_eq!(config["dev"], true);
+    assert_eq!(config["name"], "my-app");
+    assert_eq!(config["panel_name"], "");
+    assert_eq!(config["modules"], serde_json::json!(["playground"]));
+    // playground.panel.name renames the Minigraph panel, in development mode alone
+    overrides::set(PANEL_NAME, "  My Awesome Dev Dashboard ");
+    assert_eq!(ui_config().await["panel_name"], "My Awesome Dev Dashboard");
+    // any other environment, or none: no development mode, nothing on offer, no panel name
+    overrides::set("app.env", "prod");
+    let config = ui_config().await;
+    assert_eq!(config["dev"], false);
+    assert_eq!(config["name"], "my-app");
+    assert_eq!(config["panel_name"], "");
+    assert_eq!(config["modules"], serde_json::json!([]));
+    overrides::clear("app.env");
+    let config = ui_config().await;
+    assert_eq!(config["dev"], false);
+    assert_eq!(config["modules"], serde_json::json!([]));
+    overrides::clear(PANEL_NAME);
+    overrides::clear("application.name");
 }
 
 #[test]
-fn playground_page_is_outside_the_static_folder() {
+fn the_entry_page_is_the_shell_and_carries_no_panel_name_tag() {
+    let page = deployed_page();
+    assert!(
+        page.contains(r#"<div id="root"></div>"#),
+        "the entry page has no root element - {REBUILD}"
+    );
+    assert!(
+        page.contains(r#"<script type="module" crossorigin src="/assets/index-"#),
+        "the entry page loads no entry chunk - {REBUILD}"
+    );
+    // the panel name comes from GET /api/ui/config
+    assert!(
+        !page.contains("playground-panel-name"),
+        "the entry page still has a panel-name tag - {REBUILD}"
+    );
+}
+
+#[test]
+fn every_asset_of_the_entry_page_is_in_the_bundle_and_none_is_the_playgrounds() {
     resources();
-    // the Playground page is reachable only through get.index.html ...
-    assert!(PLAYGROUND_PAGE.starts_with("/template/"));
-    assert!(platform_core::resources::resolve_classpath(PLAYGROUND_PAGE).is_some());
-    assert!(platform_core::resources::resolve_classpath("/public/playground.html").is_none());
-    // ... and the static index.html is the plain page, never the web app
-    let static_page = platform_core::resources::resolve_classpath("/public/index.html")
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .expect("static public/index.html");
-    assert!(static_page.contains(PLAIN_TITLE));
-    assert!(!static_page.contains(PLAYGROUND_TITLE));
-    let plain_page = platform_core::resources::resolve_classpath(PLAIN_PAGE)
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .expect("template/index.html");
-    assert!(plain_page.contains(PLAIN_TITLE));
+    let assets = assets_of(&deployed_page());
+    assert!(
+        !assets.is_empty(),
+        "the entry page names no asset - {REBUILD}"
+    );
+    for asset in &assets {
+        assert!(
+            platform_core::resources::resolve_classpath(&format!("/public{asset}")).is_some(),
+            "{asset} is not in the bundle - {REBUILD}"
+        );
+        // The Playground is a chunk of its own that the shell loads in development mode. A
+        // page outside development must fetch neither that chunk nor the libraries that only
+        // the Playground uses.
+        for playground_only in [
+            "playground-",
+            "vendor-xyflow-",
+            "vendor-markdown-",
+            "vendor-json-view-",
+            "vendor-panels-",
+        ] {
+            assert!(
+                !asset.starts_with(&format!("/assets/{playground_only}")),
+                "the entry page loads {asset}, which belongs to the Playground"
+            );
+        }
+    }
+    assert!(assets
+        .iter()
+        .any(|a| a.starts_with("/assets/vendor-react-")));
+    assert!(assets
+        .iter()
+        .any(|a| a.starts_with("/assets/vendor-router-")));
+}
+
+#[test]
+fn the_entry_page_is_outside_the_static_folder_and_the_old_pages_are_gone() {
+    resources();
+    // the entry page is reachable only through get.index.html, under a name of its own ...
+    assert!(ENTRY_PAGE.starts_with("/template/"));
+    assert!(platform_core::resources::resolve_classpath(ENTRY_PAGE).is_some());
+    // ... the crate carries no static index page, so an application that neither routes
+    // get.index.html nor has a public/index.html of its own has no page at "/" ...
+    let crate_resources = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/resources"));
+    assert!(!crate_resources.join("public/index.html").exists());
+    assert!(platform_core::resources::resolve_classpath("/public/index.html").is_none());
+    // ... and the two pages of the old choice and the legacy consoles are gone
+    for page in [
+        "index.html",
+        "playground.html",
+        "ws-graph.html",
+        "ws-json.html",
+    ] {
+        assert!(
+            !crate_resources.join("template").join(page).exists(),
+            "template/{page} is still in the crate"
+        );
+    }
 }
 
 #[test]

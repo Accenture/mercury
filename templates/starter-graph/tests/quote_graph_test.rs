@@ -99,12 +99,18 @@ async fn deployed_graph_end_to_end() {
     let (status, _) = http_post(port, "/api/graph/no-such-graph", r#"{"item": "widget"}"#).await;
     assert_eq!(status, 404);
 
-    // application.yml ships app.env: dev, so get.index.html (also reached at "/") serves the
-    // Playground web app; without that switch the same route serves the plain service page
+    // get.index.html (also reached at "/") serves the web application's entry page in every
+    // environment; the page asks /api/ui/config what to show - the Playground when app.env is
+    // dev, as application.yml ships it, and the home view otherwise
     let (status, page) = http_get(port, "/").await;
     assert_eq!(status, 200, "unexpected: {page}");
     assert!(
-        page.contains("<title>Minigraph Playground</title>"),
-        "dev mode must serve the Playground page at /: {page}"
+        page.contains(r#"<div id="root"></div>"#),
+        "the entry page must be served at /: {page}"
     );
+    let (status, config) = http_get(port, "/api/ui/config").await;
+    assert_eq!(status, 200, "unexpected: {config}");
+    let config: serde_json::Value = serde_json::from_str(&config).expect("json");
+    assert_eq!(config["dev"], true);
+    assert_eq!(config["modules"], serde_json::json!(["playground"]));
 }

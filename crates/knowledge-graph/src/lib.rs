@@ -350,9 +350,11 @@ impl ComposableFunction for GraphExceptionHandler {
 // services + the `@WebSocketService` handlers in `ws_ui`). Each Playground
 // service registers only when `app.env=dev` (via `#[optional_service]`); in any
 // other environment none of it exists — production graphs run only through
-// `POST /api/graph/{graph-id}`. The home page (`get.index.html`) is registered
-// regardless - it serves the Playground page only when `app.env=dev` and the plain
-// service page otherwise - matching Java's non-optional `GetIndexHtml`.
+// `POST /api/graph/{graph-id}`. The web application's entry page (`get.index.html`)
+// and what the application tells it (`get.ui.config`) are registered regardless,
+// matching Java's non-optional `GetIndexHtml` and `GetUiConfig`: the page is the
+// same in every environment and shows the Playground only when the engine reports
+// development mode.
 
 /// Dev-only: start the Playground's temp-graph housekeeping sweep. A
 /// `#[before_application]` gated by `#[optional_service]`. This hook plus the
@@ -373,8 +375,8 @@ impl EntryPoint for PlaygroundHousekeeping {
     }
 }
 
-/// Java `GetIndexHtml` (`get.index.html`) — the home page; registered in **all**
-/// environments (the Playground page only when `app.env=dev`, the plain page otherwise).
+/// Java `GetIndexHtml` (`get.index.html`) — the web application's entry page; registered in
+/// **all** environments, and the same page in each.
 #[preload(route = "get.index.html", instances = 10)]
 pub struct GetIndexHtml;
 
@@ -387,6 +389,23 @@ impl ComposableFunction for GetIndexHtml {
         _instance: usize,
     ) -> Result<EventEnvelope, AppError> {
         rest::get_index_html(input).await
+    }
+}
+
+/// Java `GetUiConfig` (`get.ui.config`) — what the application is, for the web application's
+/// shell: the mode, the names and the modules on offer; registered in **all** environments.
+#[preload(route = "get.ui.config", instances = 10)]
+pub struct GetUiConfig;
+
+#[async_trait]
+impl ComposableFunction for GetUiConfig {
+    async fn handle_event(
+        &self,
+        _headers: HashMap<String, String>,
+        input: EventEnvelope,
+        _instance: usize,
+    ) -> Result<EventEnvelope, AppError> {
+        rest::get_ui_config(input).await
     }
 }
 
@@ -441,23 +460,6 @@ impl ComposableFunction for GraphTravelerService {
         _instance: usize,
     ) -> Result<EventEnvelope, AppError> {
         traveler::handle(&Platform::get_instance(), headers, input).await
-    }
-}
-
-/// Java `GetWsHtml` (`get.ws.html`) — the raw websocket workbench pages.
-#[preload(route = "get.ws.html", instances = 10)]
-#[optional_service("app.env=dev")]
-pub struct GetWsHtml;
-
-#[async_trait]
-impl ComposableFunction for GetWsHtml {
-    async fn handle_event(
-        &self,
-        _headers: HashMap<String, String>,
-        input: EventEnvelope,
-        _instance: usize,
-    ) -> Result<EventEnvelope, AppError> {
-        rest::get_ws_html(input).await
     }
 }
 

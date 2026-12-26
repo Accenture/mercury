@@ -59,8 +59,9 @@ Every Playground service is gated by `#[optional_service("app.env=dev")]`, so **
 line from `application.yml` closes the whole surface** — the matching `rest.yaml` entries are then
 skipped at start-up. Do that before you ship to production; there is no auth on these endpoints.
 The home page follows the same switch: `get.index.html` (routed at `/index.html`, also reached at
-`/`) serves the Playground web app in dev mode and a plain service page otherwise, so a production
-deployment never shows the Playground UI.
+`/`) serves the web application's entry page, which asks `GET /api/ui/config` what the application
+is - it shows the Playground in dev mode and a home view with the service endpoints otherwise, so a
+production deployment never shows the Playground UI.
 
 ## What to look at
 

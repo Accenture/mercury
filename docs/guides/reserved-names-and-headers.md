@@ -90,7 +90,8 @@ Registered whenever the knowledge-graph crate is part of the application:
 | `graph.health` | Health probe for the graph engine |
 | `graph.progress.*` | The relay of one node of a watched graph run: its progress events to the caller ([Progress events](knowledge-graph/skills-reference.md#progress)) |
 | `graph.run.socket.reply` | The flow reply of a graph run started from a WebSocket session (`/ws/graph-run/{graph_id}`), registered when `graph.websocket.enabled=true` |
-| `get.index.html` | The home page (the Playground page when `app.env=dev`, the plain service page otherwise) |
+| `get.index.html` | The web application's entry page, the same page in every environment |
+| `get.ui.config` | What the application tells that page (`GET /api/ui/config`): the mode, the names and the modules on offer |
 
 The knowledge graph additionally reserves the node **alias** `suspend` (bound to the
 `graph.suspend` skill — traversal jumps to it by name, the `root`/`end` pattern), the node
@@ -126,7 +127,6 @@ Routes marked * — and the whole Playground developer surface below — are gat
 | `post.companion.command.sync` | AI-companion `/sync` endpoint (in-band outcome) |
 | `show.graph.model`, `get.live.graph`, `inspect.state.machine` | Model and state inspection |
 | `upload.json.content`, `upload.mock.content` | Playground uploads |
-| `get.ws.html` | The raw websocket workbench pages |
 | `mock.mdm.profile`, `mock.account.details` | Dev mock functions for the tutorials |
 
 The **`companion.sync.` prefix** is reserved in dev: the `/sync` endpoint opens an

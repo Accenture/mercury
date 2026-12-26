@@ -14,12 +14,14 @@
 // limitations under the License.
 //
 
-//! The Playground REST endpoints (Java `rest` package, all dev-gated):
-//! home/workbench pages, the AI-companion command hop, uploads into live
-//! sessions, draft-graph description, live-graph download and state-machine
-//! inspection. Registered declaratively in [`crate`] via `#[preload]` +
-//! `#[optional_service("app.env=dev")]` (the Java `@RestEndpoint`/`@PreLoad`
-//! + `@OptionalService` analog), so they register only when `app.env=dev`.
+//! The engine's REST endpoints (Java `rest` package). The web application's
+//! entry page and what the application tells it are registered in every
+//! environment. The Playground's are dev-gated: the AI-companion command hop,
+//! uploads into live sessions, draft-graph description, live-graph download and
+//! state-machine inspection. Registered declaratively in [`crate`] via
+//! `#[preload]` + `#[optional_service("app.env=dev")]` (the Java
+//! `@RestEndpoint`/`@PreLoad` + `@OptionalService` analog), so they register
+//! only when `app.env=dev`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
@@ -70,109 +72,75 @@ fn request_view(event: &EventEnvelope) -> (HashMap<String, String>, Value, Strin
     (path_parameters, body, method)
 }
 
-/// The Playground web app's entry page - deliberately OUTSIDE the static
-/// `resources/public` folder, so it is reachable only through `get_index_html`.
-pub const PLAYGROUND_PAGE: &str = "/template/playground.html";
-/// The plain service page: the home page outside dev mode.
-pub const PLAIN_PAGE: &str = "/template/index.html";
-/// The application property that renames the Minigraph panel (Java `GetIndexHtml.PANEL_NAME`).
+/// The web application's entry page: one page in every environment (Java `GetIndexHtml.ENTRY_PAGE`).
+/// It lies OUTSIDE the static `resources/public` folder, under a name of its own, so it is
+/// reachable only through `get_index_html`: in the Java engine three jars carry a
+/// `public/index.html`, and the first one on the classpath is served. The bundle is deployed
+/// to both engines in one layout.
+pub const ENTRY_PAGE: &str = "/template/webapp.html";
+/// The application property that renames the Minigraph panel (Java `GetUiConfig.PANEL_NAME`).
 pub const PANEL_NAME: &str = "playground.panel.name";
-const PANEL_NAME_META: &str = "<meta name=\"playground-panel-name\" content=\"";
-/// The tag the web app reads the panel name from, as the bundle ships it: empty keeps the
-/// built-in title (Java `GetIndexHtml.PANEL_NAME_TAG`).
-pub const PANEL_NAME_TAG: &str = "<meta name=\"playground-panel-name\" content=\"\">";
+/// The module that holds the MiniGraph playground and the JSON-Path playground
+/// (Java `GetUiConfig.PLAYGROUND_MODULE`).
+pub const PLAYGROUND_MODULE: &str = "playground";
 
-/// Java `GetIndexHtml` (`get.index.html`): the home page. The Playground web app
-/// is served ONLY when `app.env=dev` - the same gate as every Playground service;
-/// any other value, or no `app.env` at all, serves the plain service page, so a
-/// production deployment never shows the Playground UI. The static
-/// `resources/public/index.html` is that same plain page, so an application that
-/// does not route this function never serves the Playground by accident either.
-/// The Playground page carries the panel name from `playground.panel.name`
-/// ([`with_panel_name`]).
+/// Java `GetIndexHtml` (`get.index.html`): the web application's entry page, the same page in
+/// every environment. The page is the shell of the web application: it asks the engine what
+/// the application is (`GET /api/ui/config`, [`get_ui_config`]) and shows the modules on
+/// offer - the Playground in development mode, and the home view with the service endpoints
+/// where no module is offered. So this function no longer chooses between two pages, and it
+/// writes nothing into the page. An application binds it in `rest.yaml` to `/index.html`,
+/// which `/` reaches too, and to the route of every view of the web application, so that a
+/// reload on a view returns the page and the web application opens the view again.
 pub async fn get_index_html(_event: EventEnvelope) -> Result<EventEnvelope, AppError> {
-    let config = AppConfigReader::get_instance();
-    let playground = config.get_property("app.env").as_deref() == Some("dev");
-    let resource = if playground {
-        PLAYGROUND_PAGE
-    } else {
-        PLAIN_PAGE
-    };
-    let resolved = platform_core::resources::resolve_classpath(resource)
-        .ok_or_else(|| AppError::new(404, format!("{resource} not found")))?;
+    let resolved = platform_core::resources::resolve_classpath(ENTRY_PAGE)
+        .ok_or_else(|| AppError::new(404, format!("{ENTRY_PAGE} not found")))?;
     let page = std::fs::read_to_string(resolved).map_err(|e| invalid(e.to_string()))?;
-    let content = if playground {
-        with_panel_name(&page, config.get_property(PANEL_NAME).as_deref())
+    Ok(EventEnvelope::new()
+        .set_header("Content-Type", "text/html; charset=utf-8")
+        .set_raw_body(Value::from(page.as_str())))
+}
+
+/// What the application is, for the web application's shell (Java `GetUiConfig.describe`):
+/// development mode is `app.env=dev` and nothing else, the Playground is on offer in
+/// development mode alone, and the panel name belongs to the Playground. Every key is present.
+pub fn ui_config(env: Option<&str>, name: Option<&str>, panel_name: Option<&str>) -> Value {
+    let dev = env == Some("dev");
+    let panel_name = if dev {
+        panel_name.map(crate::common::java_trim).unwrap_or_default()
     } else {
-        page
+        ""
     };
-    Ok(EventEnvelope::new()
-        .set_header("Content-Type", "text/html; charset=utf-8")
-        .set_raw_body(Value::from(content.as_str())))
-}
-
-/// The Playground page with its panel renamed (Java `GetIndexHtml.withPanelName`): the name
-/// goes into the page's empty panel-name tag, escaped for an HTML attribute, and the web app
-/// shows it in place of its built-in title. No name, or a blank one, leaves the page as the
-/// bundle built it, and so does a page without the tag, with a warning. The page is read on
-/// every request, where Java reads it once, so the name or the warning is logged once.
-pub fn with_panel_name(page: &str, name: Option<&str>) -> String {
-    static LOGGED: std::sync::Once = std::sync::Once::new();
-    let Some(name) = name.filter(|name| !name.trim().is_empty()) else {
-        return page.to_string();
+    let modules = if dev {
+        vec![Value::from(PLAYGROUND_MODULE)]
+    } else {
+        Vec::new()
     };
-    if !page.contains(PANEL_NAME_TAG) {
-        LOGGED.call_once(|| {
-            log::warn!("{PANEL_NAME} is ignored - the Playground page has no panel-name tag")
-        });
-        return page.to_string();
-    }
-    let panel_name = crate::common::java_trim(name);
-    LOGGED.call_once(|| log::info!("Playground panel name - {panel_name}"));
-    page.replace(
-        PANEL_NAME_TAG,
-        &format!("{PANEL_NAME_META}{}\">", escape_attribute(panel_name)),
-    )
+    Value::Map(vec![
+        (Value::from("dev"), Value::Boolean(dev)),
+        (
+            Value::from("name"),
+            Value::from(name.map(crate::common::java_trim).unwrap_or_default()),
+        ),
+        (Value::from("panel_name"), Value::from(panel_name)),
+        (Value::from("modules"), Value::Array(modules)),
+    ])
 }
 
-/// Escape text for a double- or single-quoted HTML attribute (Java `GetIndexHtml.escapeAttribute`).
-fn escape_attribute(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => escaped.push_str("&amp;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            _ => escaped.push(c),
-        }
-    }
-    escaped
-}
-
-/// Java `GetWsHtml` (`get.ws.html`): the raw websocket workbench pages.
-pub async fn get_ws_html(event: EventEnvelope) -> Result<EventEnvelope, AppError> {
-    let (path_parameters, _, _) = request_view(&event);
-    let id = path_parameters.get("id").cloned().unwrap_or_default();
-    if id != "graph" && id != "json" {
-        return Err(invalid("Path parameter must be graph or json"));
-    }
-    let resolved = platform_core::resources::resolve_classpath(&format!("/template/ws-{id}.html"))
-        .ok_or_else(|| invalid("Template not found"))?;
+/// Java `GetUiConfig` (`get.ui.config`): `GET /api/ui/config`. The page asks once when it
+/// starts and registers its modules from the answer. The function exists in every
+/// environment. Its answer is a courtesy to the page and not a gate: every Playground service
+/// is absent outside development, whatever a page shows.
+pub async fn get_ui_config(_event: EventEnvelope) -> Result<EventEnvelope, AppError> {
     let config = AppConfigReader::get_instance();
-    let Some(port) = config.get_property("rest.server.port") else {
-        return Err(invalid(
-            "Missing rest.server.port in application configuration",
-        ));
-    };
-    let url = format!("http://127.0.0.1:{port}/ws/{id}/playground");
-    let html = std::fs::read_to_string(resolved)
-        .map_err(|e| invalid(e.to_string()))?
-        .replace("$WS_URL", &url);
+    let name = Platform::name();
     Ok(EventEnvelope::new()
-        .set_header("Content-Type", "text/html; charset=utf-8")
-        .set_raw_body(Value::from(html.as_str())))
+        .set_header("Content-Type", "application/json")
+        .set_raw_body(ui_config(
+            config.get_property("app.env").as_deref(),
+            Some(name.as_str()),
+            config.get_property(PANEL_NAME).as_deref(),
+        )))
 }
 
 /// Sentinel appended after a synchronous command so the capture route knows the
@@ -1372,38 +1340,84 @@ pub async fn unpack_graph_set(event: EventEnvelope) -> Result<EventEnvelope, App
 mod tests {
     use super::*;
 
-    const PAGE: &str = "<head><meta name=\"playground-panel-name\" content=\"\"><title>Minigraph Playground</title></head>";
+    fn text<'a>(config: &'a Value, key: &str) -> &'a str {
+        field(config, key).as_str().expect("text")
+    }
 
-    #[test]
-    fn the_deployed_page_carries_the_empty_tag_once() {
-        let page = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/resources/template/playground.html"
-        ))
-        .expect("the deployed Playground page");
-        assert_eq!(page.matches(PANEL_NAME_TAG).count(), 1);
+    fn field<'a>(config: &'a Value, key: &str) -> &'a Value {
+        config
+            .as_map()
+            .expect("a map")
+            .iter()
+            .find(|(k, _)| k.as_str() == Some(key))
+            .map(|(_, v)| v)
+            .unwrap_or_else(|| panic!("no key {key}"))
+    }
+
+    fn modules(config: &Value) -> Vec<&str> {
+        field(config, "modules")
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|module| module.as_str().expect("text"))
+            .collect()
     }
 
     #[test]
-    fn a_name_is_escaped_and_trimmed() {
-        let page = with_panel_name(PAGE, Some("  Tom & Jerry's \"<Dev>\" Board \t"));
-        assert!(page.contains(
-            "<meta name=\"playground-panel-name\" content=\"Tom &amp; Jerry&#39;s &quot;&lt;Dev&gt;&quot; Board\">"
-        ));
-        assert!(!page.contains(PANEL_NAME_TAG));
-        assert!(page.contains("<title>Minigraph Playground</title>"));
+    fn development_mode_offers_the_playground() {
+        let config = ui_config(Some("dev"), Some("my-app"), None);
+        assert_eq!(field(&config, "dev"), &Value::Boolean(true));
+        assert_eq!(text(&config, "name"), "my-app");
+        assert_eq!(text(&config, "panel_name"), "");
+        assert_eq!(modules(&config), vec!["playground"]);
+        let keys: Vec<&str> = config
+            .as_map()
+            .unwrap()
+            .iter()
+            .map(|(k, _)| k.as_str().unwrap())
+            .collect();
+        assert_eq!(keys, vec!["dev", "name", "panel_name", "modules"]);
     }
 
     #[test]
-    fn no_name_or_a_blank_one_leaves_the_page_as_built() {
-        assert_eq!(with_panel_name(PAGE, None), PAGE);
-        assert_eq!(with_panel_name(PAGE, Some("")), PAGE);
-        assert_eq!(with_panel_name(PAGE, Some(" \t ")), PAGE);
+    fn any_other_mode_or_none_offers_nothing() {
+        for env in [
+            None,
+            Some(""),
+            Some("prod"),
+            Some("DEV"),
+            Some("dev "),
+            Some("development"),
+            Some("test"),
+        ] {
+            let config = ui_config(env, Some("my-app"), Some("My Awesome Dev Dashboard"));
+            assert_eq!(field(&config, "dev"), &Value::Boolean(false), "{env:?}");
+            assert_eq!(text(&config, "name"), "my-app");
+            assert_eq!(text(&config, "panel_name"), "", "{env:?}");
+            assert!(modules(&config).is_empty(), "{env:?}");
+        }
     }
 
     #[test]
-    fn a_page_without_the_tag_is_served_unchanged() {
-        let page = "<head><title>Minigraph Playground</title></head>";
-        assert_eq!(with_panel_name(page, Some("My Dashboard")), page);
+    fn the_panel_name_is_reported_trimmed_in_development_mode_alone() {
+        let named = ui_config(
+            Some("dev"),
+            Some("my-app"),
+            Some("  Tom & Jerry's \"<Dev>\" Board \t"),
+        );
+        assert_eq!(text(&named, "panel_name"), "Tom & Jerry's \"<Dev>\" Board");
+        let blank = ui_config(Some("dev"), Some("my-app"), Some(" \t "));
+        assert_eq!(text(&blank, "panel_name"), "");
+        let production = ui_config(Some("prod"), Some("my-app"), Some("Ops Board"));
+        assert_eq!(text(&production, "panel_name"), "");
+    }
+
+    #[test]
+    fn an_application_without_a_name_reports_an_empty_one() {
+        assert_eq!(text(&ui_config(Some("dev"), None, None), "name"), "");
+        assert_eq!(
+            text(&ui_config(Some("dev"), Some("  my-app "), None), "name"),
+            "my-app"
+        );
     }
 }

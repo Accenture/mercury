@@ -9,12 +9,16 @@ code.
 Both are **dev-only**: the workbench (WebSocket UI, command service, companion endpoints)
 registers only when `app.env=dev`, and there is no authentication — never expose them beyond
 a trusted development host. Their `rest.yaml` entries are skipped at load in any other environment
-(`Skip … - Service … not available`), so one `rest.yaml` serves both modes, and the home page
-(`get.index.html`, also reached at `/`) serves the plain page instead of the Playground UI — for any
-`app.env` other than `dev`, including none. The Playground page lives outside the static folder
-(`resources/template/playground.html`), so an application that does not route `get.index.html` gets
-the plain page at `/` in both modes — never the Playground by accident. Deployed graphs still run in
-production through `POST /api/graph/{graph-id}`. `playground.panel.name` renames the panel's heading,
+(`Skip … - Service … not available`), so one `rest.yaml` serves both modes. The home page
+(`get.index.html`, also reached at `/`) is the web application's entry page, the same page in every
+environment: it asks `GET /api/ui/config` (`get.ui.config`) what the application is and shows the
+Playground when the answer reports dev mode. For any `app.env` other than `dev`, including none, it
+shows a home view with the application's name and the service endpoints, and fetches none of the
+Playground's code; without the `get.ui.config` entry it shows the home view in dev mode too. A third
+entry binds `get.index.html` to `/json-path`, the route of the JSON-Path playground, so that a reload
+there returns the page. The entry page lives outside the static folder
+(`resources/template/webapp.html`), so an application that does not route `get.index.html` has no
+page at `/`. Deployed graphs still run in production through `POST /api/graph/{graph-id}`. `playground.panel.name` renames the panel's heading,
 for example `-Dplayground.panel.name='My Awesome Dev Dashboard'`; without it the panel reads
 `Minigraph Playground` ([Configuration Reference](../configuration-reference.md#playground-panel-name)).
 

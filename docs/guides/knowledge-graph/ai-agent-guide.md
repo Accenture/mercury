@@ -725,17 +725,24 @@ rest:
     tracing: true
 
   # ── [playground-enabled] UI plumbing — required when a human opens the UI ─
-  # Serves the Playground web app when app.env=dev, a plain service page otherwise
+  # The web application's entry page, also reached at "/": the same page in every environment
   - service: 'get.index.html'
     methods: ['GET']
     url: '/index.html'
     timeout: 10s
 
-  - service: 'get.ws.html'
+  # The route of a view returns the entry page too, so that a reload on the view opens it again
+  - service: 'get.index.html'
     methods: ['GET']
-    url: '/api/ws/{id}'
+    url: '/json-path'
     timeout: 10s
-    tracing: true
+
+  # What the application is: the page shows the Playground when this reports dev mode.
+  # Without this entry the page shows its home view, in dev mode too.
+  - service: 'get.ui.config'
+    methods: ['GET']
+    url: '/api/ui/config'
+    timeout: 10s
 
   # The Graph tab's model fetch after `describe graph` / `export graph`
   - service: 'show.graph.model'

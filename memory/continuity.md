@@ -239,7 +239,7 @@ layers shipped; the two above have held through every re-verify.)*
   Java shape, check what that shape needs from this engine, and measure the cheap alternative before building a
   seam; a throughput figure names the caller's shape. Not decided by the ADR: the HTTP client stays on its 500
   workers, and what a release of the route or a shutdown does with a pending answer has no test.
-  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-18 | uses: 2 | tier: active | origin: 2026-12-11-014042 -->
+  <!-- id: answer-later-frees-the-worker-rust | created: 2026-12-11 | last_used: 2026-12-18 | uses: 2 | tier: archive-candidate | origin: 2026-12-11-014042 -->
 
 - **The shipped producer template is idempotent and sends without a wait, and the publisher replaces a producer
   that the Kafka client has stopped (the maintainer, 2026-12-11; Increments 242 and 243, #455 merge `e19af8b3` and
@@ -400,7 +400,8 @@ layers shipped; the two above have held through every re-verify.)*
   **Increment 247 (2026-12-18; #464, merge `d6252db2`, MERGED the same day; the twin of mercury-composable #746, squash `3425349d3`):** the bundle is rebuilt from the lock file, Vite 8.4.4 with Rolldown 1.5.1, and is `index-DXQ5RduE`; every chunk, the application's stylesheet and the
   entry page changed, and the two vendor stylesheets and the notices did not. A bundler update in the Java repository that rebuilds no bundle leaves both engines' copies behind the lock: read its merge for bundle files.
   **Increment 248 (2026-12-18; #465, merge `b43901f2`, MERGED the same day; the twin of the bundle of mercury-composable #748 and #750):** the bundle is `index-CRxbUkyR`, deployed from the Java repository's `main` with this engine's half of RFC-0021 in one pull request: the Deploy view names one switch, names the store and has a Sync action, and of the 45 help pages `help deploy.md` changed. The starter template's scripts and their README are the Java repository's, byte for byte, and are copied with a bundle that reads the same answers ([[hot-deploy-store-twin]]).
-  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-18 | uses: 39 | tier: archive-candidate | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
+  **Increment 261 (2026-12-25; the twin of mercury-composable #777, the first step of RFC-0024's build in the Java repository):** the entry page is `resources/template/webapp.html`, the same page in every environment, and `template/playground.html`, `template/index.html` and the crate's `public/index.html` are gone. The bundle is a shell and a chunk for the Playground (`index-BVH1qHHR`, `playground-COQ094Po`): the page asks `GET /api/ui/config` (`get.ui.config`) what the application is and loads the Playground in development mode alone ([[playground-ui-modules-twin]]).
+  <!-- id: webapp-single-source-java-repo | created: 2026-10-02 | last_used: 2026-12-25 | uses: 40 | tier: active | supersedes: webapp-bundle-follows-help-edits | origin: 2026-10-02-180239 -->
 
 - **Tests remove the temporary files they write when they complete, verified by measuring (Eric, 2026-10-06; Increment 162, PR
   #360 merge `acf767d7`, MERGED 2026-10-06 05:35Z).** A test binary runs its tests in parallel and has no after-all hook. Per-process files go under `test_support::temp_path`
@@ -429,7 +430,7 @@ layers shipped; the two above have held through every re-verify.)*
   review's main lesson: the commonest difference was not between the engines but a Rust sentence the Rust source no
   longer matches, so a guide statement about what is "not ported" or what "fails" is checked against the code when
   the code changes.
-  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-25 | uses: 28 | tier: active | origin: 2026-11-24-044858 -->
+  <!-- id: conv-guides-follow-java-rust | created: 2026-11-24 | last_used: 2026-12-25 | uses: 29 | tier: active | origin: 2026-11-24-044858 -->
 
 - **A release is prepared by a fixed set of gates, and the packaging gate names the published crates (2026-12-02,
   at 4.12.32; the 4.12.31 log already said so and it was not read).** The workspace had 28 members and thirteen

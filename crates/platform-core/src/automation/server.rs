@@ -563,8 +563,8 @@ async fn handle(
     };
     // Java HttpRequestHandler: when nothing matches and the URI is exactly
     // "/", retry with "/index.html" - so an application's home-page entry
-    // (get.index.html, which picks the dev or the plain page by app.env)
-    // serves the root too; static content is the last resort
+    // (get.index.html, the web application's entry page) serves the root
+    // too; static content is the last resort
     let assigned = state.table.find(&method, &path).or_else(|| {
         if path == "/" {
             state.table.find(&method, "/index.html")
