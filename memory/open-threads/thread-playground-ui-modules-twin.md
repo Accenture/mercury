@@ -11,7 +11,7 @@
     the two legacy WebSocket consoles with `get.ws.html` removed. Checked by the crate's tests and in a
     browser in both modes. Its log is 2026-12-25-235650.md.
   - **Increment 262, step 2, the bundle that holds the Inbox module (deployed 2026-12-26 and raised the
-    same day; the twin of mercury-composable #778):** the Inbox page's chunk
+    same day as #479; the twin of mercury-composable #778):** the Inbox page's chunk
     `inbox-p3jb71Bt.js` with its stylesheet, and the entry, the router's chunk and the Playground's chunk
     under new names. No source of a crate changed, `get.ui.config` names no inbox, and a user sees nothing
     new. Checked against a fresh build of the Java branch and by the engine crate's tests. Its log is
