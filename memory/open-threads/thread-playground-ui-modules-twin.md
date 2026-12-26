@@ -16,9 +16,21 @@
     Playground's chunk under new names. No source of a crate changed, `get.ui.config` names no inbox, and
     a user sees nothing new. Checked against a fresh build of the Java branch and by the engine crate's
     tests. Its log is 2026-12-26-011129.md.
-  - **Left:** this repository's share of the later steps - the relay and the stream relay behind
-    `inbox.ui.enabled` (step 3), with which the engine names the inbox among its modules and binds
-    `get.index.html` to `/inbox` and below; the bundle of each step that changes the web application; the
-    live drive on this engine (step 5) and the guides (step 6).
+  - **Increment 263, step 3, the relay and the stream relay behind `inbox.ui.enabled` (built 2026-12-26
+    and raised the same day as #480; the twin of mercury-composable #779):** `inbox_relay`, one function under seven
+    routes - the dashboard's route behind `relay.` - sends a call under `/api/inbox/` as REST automation
+    built it to the dashboard's function over the Event-over-HTTP map and returns the reply as it came;
+    `inbox_stream_relay`, an interceptor behind the `stream: true` entry, sends `GET /api/inbox/events` on
+    with the caller's reply address. With the switch on `get.ui.config` names the inbox in every mode, and
+    the Playground example binds `get.index.html` to `/inbox` and below. Checked by `tests/inbox_relay.rs`,
+    by eleven planted defects, and by a run with each pack's dashboard behind this engine: fifteen calls of
+    the API answered the same on both paths, and the page served by this engine listed, received by the
+    stream, answered and reloaded. Its log is 2026-12-26-022649.md.
+  - **Found in that run and not changed:** the stream head of REST automation
+    (`crates/platform-core/src/automation/server.rs`) sends `cache-control` twice when a header section
+    writes the name with capitals - its own default `no-cache` beside the section's value - since it looks
+    the header up in lower case. The Java engine sends one. A fix is a change of its own.
+  - **Left:** this repository's share of the later steps - the bundle of each step that changes the web
+    application; the live drive on this engine (step 5) and the guides (step 6).
   → serves: vision-mercury
-  <!-- id: playground-ui-modules-twin | created: 2026-12-25 | last_used: 2026-12-26 | uses: 2 | tier: working | origin: 2026-12-25-235650 -->
+  <!-- id: playground-ui-modules-twin | created: 2026-12-25 | last_used: 2026-12-26 | uses: 3 | tier: working | origin: 2026-12-25-235650 -->

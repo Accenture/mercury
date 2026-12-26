@@ -1,0 +1,101 @@
+#
+# REST automation for the tests/inbox_relay.rs binary only - loaded via a process-local
+# 'yaml.rest.automation' override (Java InboxRelayTest parity). The entries of the Inbox page's relay
+# are those of the Playground example's rest.yaml.
+#
+rest:
+  - service: 'get.index.html'
+    methods: ['GET']
+    url: '/index.html'
+    timeout: 10s
+
+  - service: 'get.index.html'
+    methods: ['GET']
+    url: '/inbox'
+    timeout: 10s
+
+  - service: 'get.index.html'
+    methods: ['GET']
+    url: '/inbox/*'
+    timeout: 10s
+
+  - service: 'get.ui.config'
+    methods: ['GET']
+    url: '/api/ui/config'
+    timeout: 10s
+
+  - service: 'relay.inbox.config'
+    methods: ['GET']
+    url: '/api/inbox/config'
+    timeout: 10s
+    headers: header_inbox
+
+  - service: 'relay.inbox.messages'
+    methods: ['GET']
+    url: '/api/inbox/messages'
+    timeout: 30s
+    headers: header_inbox
+    tracing: true
+
+  - service: 'relay.inbox.message'
+    methods: ['GET']
+    url: '/api/inbox/messages/{id}'
+    timeout: 30s
+    headers: header_inbox
+    tracing: true
+
+  - service: 'relay.inbox.events'
+    methods: ['GET']
+    url: '/api/inbox/events'
+    timeout: 30s
+    headers: header_stream
+    stream: true
+
+  - service: 'relay.inbox.answer'
+    methods: ['POST']
+    url: '/api/inbox/messages/{id}/answer'
+    timeout: 60s
+    headers: header_inbox
+    tracing: true
+
+  - service: 'relay.inbox.comment'
+    methods: ['POST']
+    url: '/api/inbox/messages/{id}/comments'
+    timeout: 30s
+    headers: header_inbox
+    tracing: true
+
+  - service: 'relay.inbox.transcripts'
+    methods: ['GET']
+    url: '/api/inbox/transcripts'
+    timeout: 30s
+    headers: header_inbox
+    tracing: true
+
+  - service: 'relay.inbox.transcript'
+    methods: ['GET']
+    url: '/api/inbox/transcripts/{conversation}'
+    timeout: 30s
+    headers: header_inbox
+    tracing: true
+
+  # the control: the dashboard's entry for one message, bound to a function directly
+  - service: 'test.inbox.direct'
+    methods: ['GET']
+    url: '/api/direct/messages/{id}'
+    timeout: 30s
+    headers: header_inbox
+    tracing: true
+
+headers:
+  - id: header_inbox
+    response:
+      add:
+        - "Strict-Transport-Security: max-age=31536000"
+        - "Cache-Control: no-cache, no-store"
+  - id: header_stream
+    response:
+      add:
+        - "Strict-Transport-Security: max-age=31536000"
+        - "Cache-Control: no-cache, no-store"
+        - "X-Accel-Buffering: no"

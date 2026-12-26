@@ -22,6 +22,13 @@ page at `/`. Deployed graphs still run in production through `POST /api/graph/{g
 for example `-Dplayground.panel.name='My Awesome Dev Dashboard'`; without it the panel reads
 `Minigraph Playground` ([Configuration Reference](../configuration-reference.md#playground-panel-name)).
 
+> **The Inbox page is a second module, with a switch of its own.** The web application also holds
+> the page of the [ask-a-person protocol](../ask-a-person-protocol.md)'s Inbox dashboard. It is no
+> part of dev mode: [`inbox.ui.enabled: true`](../configuration-reference.md#inbox-ui-enabled) offers
+> it at `/inbox` in every environment, and the engine then relays the page's calls under
+> `/api/inbox/` to the dashboard of a language pack. The Playground example carries the `rest.yaml`
+> entries and the Event-over-HTTP map; the starter template does not.
+
 ## The workbench
 
 ```bash

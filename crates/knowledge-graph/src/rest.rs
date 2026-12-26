@@ -29,13 +29,18 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use event_script::conversions::{display, from_json, to_json, to_json_string};
+use platform_core::automation::{get_event_http_target, AsyncHttpRequest};
 use platform_core::{
-    AppConfigReader, AppError, ComposableFunction, EventEnvelope, Platform, PostOffice,
+    AppConfigReader, AppError, ComposableFunction, EventEnvelope, EventStreamWriter, Platform,
+    PostOffice,
 };
 use rmpv::Value;
 
 use crate::contract::GraphContract;
 use crate::{commands, graph_set, openapi};
+
+/// The header that tells a function the route it was called by (Java `my_route`).
+const MY_ROUTE: &str = "my_route";
 
 fn invalid(message: impl Into<String>) -> AppError {
     AppError::new(400, message)
@@ -83,6 +88,29 @@ pub const PANEL_NAME: &str = "playground.panel.name";
 /// The module that holds the MiniGraph playground and the JSON-Path playground
 /// (Java `GetUiConfig.PLAYGROUND_MODULE`).
 pub const PLAYGROUND_MODULE: &str = "playground";
+/// The module that holds the Inbox page, which the engine offers when it relays the page's
+/// calls (Java `GetUiConfig.INBOX_MODULE`).
+pub const INBOX_MODULE: &str = "inbox";
+/// The switch for the relay of the Inbox page, which also names the inbox among the
+/// application's modules (Java `InboxRelay.ENABLED`).
+pub const INBOX_UI_ENABLED: &str = "inbox.ui.enabled";
+/// A relay's route is the route of the dashboard's function behind this prefix
+/// (Java `InboxRelay.PREFIX`).
+pub const RELAY_PREFIX: &str = "relay.";
+/// One route for each call of the Inbox Dashboard API that answers once
+/// (Java `InboxRelay.ROUTES`).
+pub const INBOX_RELAY_ROUTES: [&str; 7] = [
+    "relay.inbox.config",
+    "relay.inbox.messages",
+    "relay.inbox.message",
+    "relay.inbox.answer",
+    "relay.inbox.comment",
+    "relay.inbox.transcripts",
+    "relay.inbox.transcript",
+];
+/// The stream relay's route: the dashboard's stream function behind the relay's prefix
+/// (Java `InboxStreamRelay.ROUTE`).
+pub const INBOX_STREAM_RELAY_ROUTE: &str = "relay.inbox.events";
 
 /// Java `GetIndexHtml` (`get.index.html`): the web application's entry page, the same page in
 /// every environment. The page is the shell of the web application: it asks the engine what
@@ -103,19 +131,28 @@ pub async fn get_index_html(_event: EventEnvelope) -> Result<EventEnvelope, AppE
 
 /// What the application is, for the web application's shell (Java `GetUiConfig.describe`):
 /// development mode is `app.env=dev` and nothing else, the Playground is on offer in
-/// development mode alone, and the panel name belongs to the Playground. Every key is present.
-pub fn ui_config(env: Option<&str>, name: Option<&str>, panel_name: Option<&str>) -> Value {
+/// development mode alone, and the panel name belongs to the Playground. The inbox is on offer
+/// in every mode when its switch is `true`, as the condition that registers its relay reads
+/// it. Every key is present.
+pub fn ui_config(
+    env: Option<&str>,
+    name: Option<&str>,
+    panel_name: Option<&str>,
+    inbox: Option<&str>,
+) -> Value {
     let dev = env == Some("dev");
     let panel_name = if dev {
         panel_name.map(crate::common::java_trim).unwrap_or_default()
     } else {
         ""
     };
-    let modules = if dev {
-        vec![Value::from(PLAYGROUND_MODULE)]
-    } else {
-        Vec::new()
-    };
+    let mut modules = Vec::new();
+    if dev {
+        modules.push(Value::from(PLAYGROUND_MODULE));
+    }
+    if inbox.is_some_and(|value| value.eq_ignore_ascii_case("true")) {
+        modules.push(Value::from(INBOX_MODULE));
+    }
     Value::Map(vec![
         (Value::from("dev"), Value::Boolean(dev)),
         (
@@ -130,7 +167,8 @@ pub fn ui_config(env: Option<&str>, name: Option<&str>, panel_name: Option<&str>
 /// Java `GetUiConfig` (`get.ui.config`): `GET /api/ui/config`. The page asks once when it
 /// starts and registers its modules from the answer. The function exists in every
 /// environment. Its answer is a courtesy to the page and not a gate: every Playground service
-/// is absent outside development, whatever a page shows.
+/// is absent outside development, and the relay of the Inbox page is absent without its
+/// switch (`inbox.ui.enabled`, [`inbox_relay`]), whatever a page shows.
 pub async fn get_ui_config(_event: EventEnvelope) -> Result<EventEnvelope, AppError> {
     let config = AppConfigReader::get_instance();
     let name = Platform::name();
@@ -140,7 +178,168 @@ pub async fn get_ui_config(_event: EventEnvelope) -> Result<EventEnvelope, AppEr
             config.get_property("app.env").as_deref(),
             Some(name.as_str()),
             config.get_property(PANEL_NAME).as_deref(),
+            config.get_property(INBOX_UI_ENABLED).as_deref(),
         )))
+}
+
+/// The dashboard's function that a relay's route stands for (Java `InboxRelay.targetOf`): the
+/// route without the relay's prefix, or nothing when it is not a relay's route.
+pub fn relay_target(route: Option<&str>) -> Option<&str> {
+    route
+        .and_then(|route| route.strip_prefix(RELAY_PREFIX))
+        .filter(|target| !target.is_empty())
+}
+
+/// A target can be reached when the Event-over-HTTP map names it or this application holds
+/// the route (Java `InboxRelay.reachable`).
+pub fn relay_reachable(platform: &Platform, target: &str) -> bool {
+    get_event_http_target(target).is_some() || platform.has_route(target)
+}
+
+/// The refusal for a target that has nowhere to go (Java `InboxRelay.notConfigured`): it names
+/// the route to configure and no address.
+pub fn relay_not_configured(target: &str) -> AppError {
+    AppError::new(
+        503,
+        format!(
+            "The inbox dashboard is not configured - map the route {target} in yaml.event.over.http"
+        ),
+    )
+}
+
+/// The dashboard's routes that the two relays stand for (Java `InboxRelay.targets`): the calls
+/// that answer once, then the stream, whose target needs the map as the others do.
+pub fn relay_targets() -> Vec<&'static str> {
+    INBOX_RELAY_ROUTES
+        .iter()
+        .copied()
+        .chain(std::iter::once(INBOX_STREAM_RELAY_ROUTE))
+        .filter_map(|route| relay_target(Some(route)))
+        .collect()
+}
+
+/// The dashboard's routes that the Event-over-HTTP map does not name (Java
+/// `InboxRelay.unmapped`): what the relay's report at start-up lists.
+pub fn relay_unmapped() -> Vec<&'static str> {
+    relay_targets()
+        .into_iter()
+        .filter(|target| get_event_http_target(target).is_none())
+        .collect()
+}
+
+/// The relay's report at start-up (Java `InboxRelay`'s constructor): one line that says the
+/// relay is on, or a warning that lists the dashboard's routes without a target in the map.
+pub fn report_inbox_relay() {
+    let unmapped = relay_unmapped();
+    if unmapped.is_empty() {
+        log::info!("Inbox relay on - the dashboard's routes are in the Event-over-HTTP map");
+    } else {
+        log::warn!(
+            "Inbox relay on, and yaml.event.over.http names no target for {unmapped:?} - \
+             a call for one answers 503 unless the route is local"
+        );
+    }
+}
+
+/// How long a relayed call may take: the timeout of its entry in `rest.yaml`
+/// (Java `InboxRelay.timeoutOf`).
+pub fn relay_timeout(request: &Value) -> Duration {
+    Duration::from_secs(
+        AsyncHttpRequest::from_value(request)
+            .timeout_seconds()
+            .max(1),
+    )
+}
+
+/// Java `InboxRelay` (`relay.inbox.config` and the six other routes of [`INBOX_RELAY_ROUTES`]):
+/// a call of the Inbox page under `/api/inbox/` is forwarded to the function of the Inbox
+/// dashboard that serves it, and the dashboard's reply is returned as it came.
+///
+/// The Inbox dashboard runs in a language pack. An entry of `rest.yaml` cannot name a function
+/// of another process, so each call of the dashboard's API is bound to this function under a
+/// route of its own: the dashboard's function behind `relay.` - `relay.inbox.messages`
+/// forwards to `inbox.messages`. The request travels as REST automation built it, so the
+/// dashboard's function receives what its own `rest.yaml` would give it, and the route reaches
+/// the dashboard through the Event-over-HTTP map (`yaml.event.over.http`) as any function of a
+/// language pack does.
+///
+/// The engine relays and does not decide. It holds no inbox data, reads no header and knows
+/// nobody: the dashboard resolves who is at the page from the request, on this path as on its
+/// own. The switch `inbox.ui.enabled`, off by default, registers the relay and makes
+/// [`get_ui_config`] name the inbox among the application's modules; with it off the entries
+/// of `rest.yaml` are skipped and answer 404.
+pub async fn inbox_relay(
+    headers: &HashMap<String, String>,
+    event: EventEnvelope,
+) -> Result<EventEnvelope, AppError> {
+    let target = relay_target(headers.get(MY_ROUTE).map(String::as_str))
+        .ok_or_else(|| AppError::new(404, "Resource not found"))?;
+    let platform = Platform::get_instance();
+    if !relay_reachable(&platform, target) {
+        return Err(relay_not_configured(target));
+    }
+    // the request goes as it came, and a reply that does not arrive in time is a 408
+    let forward = EventEnvelope::new()
+        .set_to(target)
+        .set_raw_body(event.body().clone());
+    let reply = PostOffice::new(&platform)
+        .request(forward, relay_timeout(event.body()))
+        .await?;
+    // status, headers and body as the dashboard set them: REST automation renders them as
+    // the dashboard's own would
+    let mut answer = EventEnvelope::new()
+        .set_status(reply.status())
+        .set_raw_body(reply.body().clone());
+    for (name, value) in reply.headers() {
+        answer = answer.set_header(name, value);
+    }
+    Ok(answer)
+}
+
+/// Java `InboxStreamRelay` (`relay.inbox.events`): `GET /api/inbox/events`, a `stream: true`
+/// entry of `rest.yaml`, is forwarded to the dashboard's `inbox.events` with the caller's
+/// reply lane, so the dashboard's events reach the browser as Server-Sent Events.
+///
+/// The function sends one event and returns. The dashboard's function writes its stream to
+/// the reply lane of the request - through the Event-over-HTTP call that carried the request
+/// to it - and this application's HTTP edge renders each event as it arrives. A reply that is
+/// no stream - a refusal before the stream opens - completes the request as any reply does.
+/// The idle allowance until the stream's head arrives is the timeout of the entry; the
+/// dashboard's head then sets its own for the stream. It is registered by the same switch as
+/// [`inbox_relay`].
+pub async fn inbox_stream_relay(
+    headers: &HashMap<String, String>,
+    event: EventEnvelope,
+) -> Result<EventEnvelope, AppError> {
+    let platform = Platform::get_instance();
+    let target = match relay_target(headers.get(MY_ROUTE).map(String::as_str)) {
+        Some(target) if relay_reachable(&platform, target) => target,
+        other => {
+            let refusal = match other {
+                Some(target) => relay_not_configured(target),
+                None => AppError::new(404, "Resource not found"),
+            };
+            EventStreamWriter::from_request(&platform, &event)?
+                .fail(&refusal)
+                .await?;
+            return Ok(EventEnvelope::new());
+        }
+    };
+    // the request goes as it came; the caller's reply lane becomes the dashboard's reply route
+    let forward = EventEnvelope::new()
+        .set_to(target)
+        .set_raw_body(event.body().clone())
+        .set_reply_to(event.reply_to().unwrap_or_default())
+        .set_correlation_id(event.correlation_id().unwrap_or_default())
+        // the opt-in for a stream over Event-over-HTTP
+        .set_header("accept", "text/event-stream")
+        // the idle allowance on both hops until the dashboard's head sets the stream's own
+        .set_header(
+            "x-ttl",
+            &relay_timeout(event.body()).as_millis().to_string(),
+        );
+    PostOffice::new(&platform).send(forward).await?;
+    Ok(EventEnvelope::new())
 }
 
 /// Sentinel appended after a synchronous command so the capture route knows the
@@ -1365,7 +1564,7 @@ mod tests {
 
     #[test]
     fn development_mode_offers_the_playground() {
-        let config = ui_config(Some("dev"), Some("my-app"), None);
+        let config = ui_config(Some("dev"), Some("my-app"), None, None);
         assert_eq!(field(&config, "dev"), &Value::Boolean(true));
         assert_eq!(text(&config, "name"), "my-app");
         assert_eq!(text(&config, "panel_name"), "");
@@ -1390,7 +1589,7 @@ mod tests {
             Some("development"),
             Some("test"),
         ] {
-            let config = ui_config(env, Some("my-app"), Some("My Awesome Dev Dashboard"));
+            let config = ui_config(env, Some("my-app"), Some("My Awesome Dev Dashboard"), None);
             assert_eq!(field(&config, "dev"), &Value::Boolean(false), "{env:?}");
             assert_eq!(text(&config, "name"), "my-app");
             assert_eq!(text(&config, "panel_name"), "", "{env:?}");
@@ -1404,19 +1603,67 @@ mod tests {
             Some("dev"),
             Some("my-app"),
             Some("  Tom & Jerry's \"<Dev>\" Board \t"),
+            None,
         );
         assert_eq!(text(&named, "panel_name"), "Tom & Jerry's \"<Dev>\" Board");
-        let blank = ui_config(Some("dev"), Some("my-app"), Some(" \t "));
+        let blank = ui_config(Some("dev"), Some("my-app"), Some(" \t "), None);
         assert_eq!(text(&blank, "panel_name"), "");
-        let production = ui_config(Some("prod"), Some("my-app"), Some("Ops Board"));
+        let production = ui_config(Some("prod"), Some("my-app"), Some("Ops Board"), None);
         assert_eq!(text(&production, "panel_name"), "");
     }
 
     #[test]
-    fn an_application_without_a_name_reports_an_empty_one() {
-        assert_eq!(text(&ui_config(Some("dev"), None, None), "name"), "");
+    fn the_inbox_is_on_offer_in_every_mode_when_its_switch_is_on() {
+        let on = |env| ui_config(env, Some("my-app"), None, Some("true"));
+        assert_eq!(modules(&on(Some("dev"))), vec!["playground", "inbox"]);
+        assert_eq!(modules(&on(Some("prod"))), vec!["inbox"]);
         assert_eq!(
-            text(&ui_config(Some("dev"), Some("  my-app "), None), "name"),
+            modules(&ui_config(None, Some("my-app"), None, Some("TRUE"))),
+            vec!["inbox"]
+        );
+        // the switch is read as the condition that registers the relay reads it: true and
+        // nothing else
+        for value in [
+            None,
+            Some(""),
+            Some("false"),
+            Some("yes"),
+            Some("1"),
+            Some("on"),
+            Some(" true"),
+        ] {
+            let production = ui_config(Some("prod"), Some("my-app"), None, value);
+            assert!(
+                modules(&production).is_empty(),
+                "inbox.ui.enabled={value:?}"
+            );
+            let development = ui_config(Some("dev"), Some("my-app"), None, value);
+            assert_eq!(
+                modules(&development),
+                vec!["playground"],
+                "inbox.ui.enabled={value:?}"
+            );
+        }
+        // the inbox changes nothing else of the answer
+        let config = ui_config(
+            Some("prod"),
+            Some("my-app"),
+            Some("Ops Board"),
+            Some("true"),
+        );
+        assert_eq!(field(&config, "dev"), &Value::Boolean(false));
+        assert_eq!(text(&config, "name"), "my-app");
+        assert_eq!(text(&config, "panel_name"), "");
+    }
+
+    #[test]
+    fn an_application_without_a_name_reports_an_empty_one() {
+        assert_eq!(text(&ui_config(Some("dev"), None, None, None), "name"), "");
+        assert_eq!(
+            text(
+                &ui_config(Some("dev"), Some("  my-app "), None, None),
+                "name"
+            ),
             "my-app"
         );
     }

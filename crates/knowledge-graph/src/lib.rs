@@ -409,6 +409,66 @@ impl ComposableFunction for GetUiConfig {
     }
 }
 
+// --- The relay of the Inbox page (RFC-0024 in the Java repository's register): production
+// entries behind one switch, off by default. Java `InboxRelay` and `InboxStreamRelay`, each
+// `@OptionalService` on `inbox.ui.enabled`.
+
+/// The relay's report at start-up (Java `InboxRelay`'s constructor): the relay is on, and a
+/// warning lists the dashboard's routes that the Event-over-HTTP map does not name.
+#[before_application(sequence = 9)]
+#[optional_service("inbox.ui.enabled=true")]
+struct InboxRelayReport;
+
+#[async_trait]
+impl EntryPoint for InboxRelayReport {
+    async fn start(&self, _args: &[String]) -> Result<(), AppError> {
+        rest::report_inbox_relay();
+        Ok(())
+    }
+}
+
+/// Java `InboxRelay` (`relay.inbox.config` and six more, one for each call of the Inbox
+/// Dashboard API that answers once): a call under `/api/inbox/` is forwarded to the dashboard's
+/// function of the same route without `relay.`, and its reply is returned as it came.
+#[preload(
+    route = "relay.inbox.config, relay.inbox.messages, relay.inbox.message, relay.inbox.answer, \
+             relay.inbox.comment, relay.inbox.transcripts, relay.inbox.transcript",
+    instances = 50
+)]
+#[optional_service("inbox.ui.enabled=true")]
+pub struct InboxRelay;
+
+#[async_trait]
+impl ComposableFunction for InboxRelay {
+    async fn handle_event(
+        &self,
+        headers: HashMap<String, String>,
+        input: EventEnvelope,
+        _instance: usize,
+    ) -> Result<EventEnvelope, AppError> {
+        rest::inbox_relay(&headers, input).await
+    }
+}
+
+/// Java `InboxStreamRelay` (`relay.inbox.events`, `GET /api/inbox/events` on a `stream: true`
+/// entry): the request is forwarded to the dashboard's `inbox.events` with the caller's reply
+/// lane, so the dashboard's events reach the browser as Server-Sent Events.
+#[preload(route = "relay.inbox.events", instances = 50, interceptor)]
+#[optional_service("inbox.ui.enabled=true")]
+pub struct InboxStreamRelay;
+
+#[async_trait]
+impl ComposableFunction for InboxStreamRelay {
+    async fn handle_event(
+        &self,
+        headers: HashMap<String, String>,
+        input: EventEnvelope,
+        _instance: usize,
+    ) -> Result<EventEnvelope, AppError> {
+        rest::inbox_stream_relay(&headers, input).await
+    }
+}
+
 /// Java `GraphCommandService` (`graph.command.service`) — the Playground command grammar.
 #[preload(route = "graph.command.service", instances = 50)]
 #[optional_service("app.env=dev")]

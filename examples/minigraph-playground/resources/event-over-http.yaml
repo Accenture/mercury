@@ -82,3 +82,33 @@ event.http:
   #
   - route: 'person.ask'
     target: 'http://${ask.peer.host:127.0.0.1}:${ask.peer.port:8091}/api/event'
+  #
+  # The Inbox dashboard (ADR-0043 in the Java repository): the functions of a language pack's
+  # extensions/inbox-dashboard (port 8093) that serve the calls of the Inbox page. With
+  # -Dinbox.ui.enabled=true this application relays each call under /api/inbox/ to the function that
+  # serves it - rest.yaml binds the call to the function's route behind "relay." - and the stream of
+  # GET /api/inbox/events with it (RFC-0024 in the Java repository's register). Run the dashboard beside
+  # a broker, for example:
+  #
+  #     mercury-serve extensions/inbox-dashboard/inbox_dashboard.py                    (mercury-python)
+  #     node dist/src/cli.js extensions/inbox-dashboard/inbox-dashboard.mjs            (mercury-nodejs)
+  #
+  # The dashboard resolves who is at the page from each relayed request itself. Select another peer with
+  # -Dinbox.peer.host / -Dinbox.peer.port.
+  #
+  - route: 'inbox.config'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.messages'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.message'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.events'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.answer'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.comment'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.transcripts'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'
+  - route: 'inbox.transcript'
+    target: 'http://${inbox.peer.host:127.0.0.1}:${inbox.peer.port:8093}/api/event'

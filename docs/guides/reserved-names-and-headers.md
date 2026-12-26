@@ -92,6 +92,7 @@ Registered whenever the knowledge-graph crate is part of the application:
 | `graph.run.socket.reply` | The flow reply of a graph run started from a WebSocket session (`/ws/graph-run/{graph_id}`), registered when `graph.websocket.enabled=true` |
 | `get.index.html` | The web application's entry page, the same page in every environment |
 | `get.ui.config` | What the application tells that page (`GET /api/ui/config`): the mode, the names and the modules on offer |
+| `relay.inbox.*` | The relay of the Inbox page's calls to the Inbox dashboard of a language pack: `relay.inbox.config`, `.messages`, `.message`, `.answer`, `.comment`, `.transcripts`, `.transcript` and the stream's `relay.inbox.events`, registered when `inbox.ui.enabled=true` |
 
 The knowledge graph additionally reserves the node **alias** `suspend` (bound to the
 `graph.suspend` skill — traversal jumps to it by name, the `root`/`end` pattern), the node

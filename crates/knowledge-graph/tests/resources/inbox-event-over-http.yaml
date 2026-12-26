@@ -1,0 +1,10 @@
+#
+# The Event-over-HTTP map of the tests/inbox_relay.rs binary only: the stand-ins of the dashboard's list
+# and stream are reached over the wire, through this application's own event endpoint. The others are
+# local.
+#
+event.http:
+  - route: 'inbox.messages'
+    target: 'http://127.0.0.1:${rest.server.port}/api/event'
+  - route: 'inbox.events'
+    target: 'http://127.0.0.1:${rest.server.port}/api/event'
