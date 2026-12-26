@@ -784,10 +784,11 @@ command grammar, the graph traveler, the websocket UI, the AI-companion endpoint
 inspection, and the mock functions — are each declared with
 `#[optional_service("app.env=dev")]` and register only when this key is `dev`. Any other
 value (e.g. `${APP_ENV:dev}` resolved to `prod`) runs graphs only through
-`POST /api/graph/{graph-id}`, and the home page (`get.index.html`) serves the plain
-`/template/index.html` instead of the Playground page `/template/playground.html` — an absent
-`app.env` yields the plain page too, so a production deployment never shows the Playground UI.
-Read by `crates/knowledge-graph`.
+`POST /api/graph/{graph-id}`, and the web application shows its home view instead of the
+Playground: the application reports the mode in its answer to `GET /api/ui/config`
+(`get.ui.config`), and the entry page (`get.index.html`, `/template/webapp.html`) is the same in
+every environment. An absent `app.env` is no development mode either, so a production deployment
+never shows the Playground UI. Read by `crates/knowledge-graph`.
 
 #### `playground.panel.name` {#playground-panel-name}
 
@@ -796,11 +797,11 @@ Read by `crates/knowledge-graph`.
 | string | none - the panel shows `Minigraph Playground` |
 
 Renames the Minigraph Playground panel, the heading in its top-left corner. It applies in dev mode
-(`app.env=dev`), where the engine serves the Playground; the browser tab's title and the JSON-Path
-playground keep theirs. A blank value keeps the default. Set it in `application.yml` or at launch,
-`-Dplayground.panel.name='My Awesome Dev Dashboard'`. The engine writes the name, escaped for HTML,
-into the page it serves, and the web app shows it in place of its built-in title. Read by
-`crates/knowledge-graph` (`get.index.html`).
+(`app.env=dev`), where the web application shows the Playground; the browser tab's title and the
+JSON-Path playground keep theirs. A blank value keeps the default. Set it in `application.yml` or at
+launch, `-Dplayground.panel.name='My Awesome Dev Dashboard'`. The engine reports the name to the web
+application in its answer to `GET /api/ui/config`, and the web application shows it, as text, in
+place of its built-in title. Read by `crates/knowledge-graph` (`get.ui.config`).
 
 #### `big.decimal.precision` {#big-decimal-precision}
 

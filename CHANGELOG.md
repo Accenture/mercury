@@ -302,6 +302,56 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    `INFO cluster` at its first connection. A Redis ACL user of the store on a server older than 6.2 must be
    allowed `EVAL`, where it needed `MULTI` and `EXEC`. An application that depends on
    `mercury-minigraph-state-redis` gets `mercury-redis-connection` with it.
+4. **The Playground UI is a shell and modules: one entry page in every environment, the Playground loaded on
+   demand, a home view outside development, and the two legacy WebSocket consoles retired (Increment 261; the
+   first step of the build of RFC-0024 in the Java repository's register; the twin of mercury-composable #777).** Until
+   now the engine chose between two pages on the server: the Playground's when `app.env` is `dev`, and a plain
+   service page otherwise. The web application, which is built in the Java repository and deployed here, was
+   one piece, so a page that showed it fetched all of it.
+   - **The shell asks the engine what the application is.** A new function, `get.ui.config`, bound to
+     `GET /api/ui/config`, exists in every environment and answers with `dev` (true when `app.env` is `dev`),
+     the application's `name`, the `panel_name` (`playground.panel.name`, in development mode alone) and the
+     `modules` on offer (`playground`, in development mode alone). The page calls it once at its start and
+     registers its modules from the answer. An answer that does not come is read as no development mode and
+     no module. The answer is a courtesy to the page and no gate: every Playground service stays absent
+     outside development, as before.
+   - **The Playground is the first module, in development mode alone.** Its two playgrounds keep their
+     addresses, `/` and `/json-path`, and nothing that a developer sees there changes. Its code is a chunk of
+     its own, and its connection manager is inside it, so a page outside development opens no WebSocket.
+   - **Outside development the page shows a home view:** the application's name and the links to `/info`,
+     `/info/lib`, `/info/routes`, `/health` and `/env`. It takes the plain service page's place.
+   - **One entry page.** `get.index.html` serves `resources/template/webapp.html` in every environment and
+     writes nothing into it: `knowledge_graph::rest::ENTRY_PAGE`. `PLAYGROUND_PAGE`, `PLAIN_PAGE`,
+     `PANEL_NAME_TAG` and `with_panel_name` are gone, with `template/playground.html`, `template/index.html`
+     and the crate's `public/index.html`. The page has the same place in both engines: in the Java engine
+     three jars carry a `public/index.html`, so the entry page cannot have that name there.
+   - **A reload on a view returns the page.** The shipped `rest.yaml` files bind `get.index.html` to
+     `/json-path` as well.
+   - **The two legacy WebSocket consoles are retired** (the maintainer's ruling on RFC-0024): the pages
+     `ws-graph.html` and `ws-json.html`, the function `get.ws.html`, its `/api/ws/{id}` entry and the two
+     links in the Quick Links menu. The Playground's own WebSocket paths are unchanged.
+   - **The bundle** is the Java repository's, deployed by its `npm run release:all`: a page outside
+     development loads five files of about 236 kB together, where every page loaded about 1,265 kB.
+   - **Checked.** `tests/home_page.rs` and `rest::tests`; the suites of the engine crate, the two examples
+     whose `rest.yaml` changed and the starter template; clippy over the workspace. In a browser, in
+     development mode and with `app.env=prod`: the files a page fetches, the config call, the home view, a
+     reload on `/json-path`, and a renamed panel whose name holds markup, shown as text.
+
+   **Upgrade notes.**
+   - **ACTION - add the config entry.** An application with a `rest.yaml` of its own adds the entry for
+     `get.ui.config` at `/api/ui/config`. Without it the page shows the home view in development mode too,
+     and the Playground does not appear.
+   - **ACTION - `GET /api/ws/graph` and `GET /api/ws/json` are gone** and answer 404. Remove the
+     `get.ws.html` entry from a `rest.yaml`; one left in place is skipped at start-up with a warning.
+   - Add the entry that binds `get.index.html` to `/json-path` to have a reload there return the page.
+   - Outside development `get.index.html` serves the web application's entry page where it served the plain
+     page. The page fetches its files from `/assets/` and calls `/api/ui/config`; the Playground's chunks are
+     files of the bundle, as its assets were, and are not fetched.
+   - The engine crate carries no `public/index.html`. An application that does not route `get.index.html`
+     and has no `resources/public/index.html` of its own answers 404 at `/`, where it showed the plain page.
+   - Code that used `knowledge_graph::rest::PLAYGROUND_PAGE`, `PLAIN_PAGE`, `PANEL_NAME_TAG`,
+     `with_panel_name` or `get_ws_html` no longer compiles: the page is `ENTRY_PAGE`, and the panel name is
+     the `panel_name` of `ui_config`.
 
 ### Fixed
 

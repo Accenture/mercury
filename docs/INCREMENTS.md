@@ -7884,3 +7884,53 @@ build --strict`, the built page read; `cargo test` of the contract provider; the
 against `v4.12.33`; the Java site's page answers and holds the anchor that the guide links. Not run: `cargo
 fmt`, clippy and the crates' tests, since no source file changed and the README is not part of the crate's
 documentation.
+
+## Increment 261 — the Playground UI is a shell and modules: one entry page, the config call, the consoles retired (2026-12-25)
+
+On the maintainer's word in the Java repository ("Start the build of RFC-0024"): the first step of the build
+plan of RFC-0024 in the Java repository's register - the shell, with the Playground as its first module - and
+the twin of the Java change of the same day, mercury-composable #777. The web application is built in the
+Java repository (`system/minigraph-playground-engine/webapp`) and deployed here by its
+`npm run release:all`.
+
+- **`crates/knowledge-graph/src/rest.rs`.** `get_ui_config` (`get.ui.config`, `GET /api/ui/config`) answers
+  what the application is: `dev`, `name`, `panel_name` and `modules`, built by `ui_config` (Java
+  `GetUiConfig.describe`). Development mode is `app.env=dev` and nothing else; the Playground is on offer
+  and the panel name is reported in development mode alone. `get_index_html` serves `ENTRY_PAGE`,
+  `/template/webapp.html`, in every environment and writes nothing into it. Gone: `PLAYGROUND_PAGE`,
+  `PLAIN_PAGE`, `PANEL_NAME_TAG`, `with_panel_name`, the attribute escape and `get_ws_html`.
+- **`crates/knowledge-graph/src/lib.rs`.** `GetUiConfig` is registered in every environment, as
+  `GetIndexHtml` is; `GetWsHtml` is gone.
+- **Resources.** `template/webapp.html` and the bundle under `public/assets/` from the Java webapp: the entry
+  `index-BVH1qHHR.js` with `index-B5yYDaid.css`, the Playground's chunk `playground-COQ094Po.js` with
+  `playground-CF9jpJMM.css`, `vendor-react-UGlzBQ7A.js` as a chunk of its own, and the router's and the four
+  libraries' chunks under new hashes. Removed: `template/playground.html`, `template/index.html`,
+  `template/ws-graph.html`, `template/ws-json.html` and `public/index.html`. The help mirror is unchanged.
+- **`rest.yaml`** of the Playground example, the distributed-cache example and the starter template: the
+  entry for `get.ui.config`, `get.index.html` bound to `/json-path` as well, and no `/api/ws/{id}` entry.
+- **Tests.** `tests/home_page.rs`, rewritten: the function serves the deployed page as it is under
+  `app.env=dev`, under `prod`, with a panel name and with no `app.env`; the answer of the config call under
+  each; the page is the shell and has no panel-name tag; every asset it names is in the bundle and none is
+  the Playground's; the old pages are gone and the crate has no static index page. One test holds both
+  halves that flip `app.env`: as two tests they ran side by side and one read the other's override.
+  `rest::tests`: four on `ui_config`, in place of the four on the panel-name tag. The starter template's
+  test reads the page and the config call over HTTP.
+- **Docs.** The configuration reference (`app.env`, `playground.panel.name`), *Playground and companion*,
+  the AI agent guide's `rest.yaml` sample, *REST automation*, the reserved names (`get.ui.config` added,
+  `get.ws.html` removed), the starter template's README and `application.yml`.
+- **Why the page is not `public/index.html`.** In the Java engine `platform-core` and the event script
+  engine each carry a page of that name, and the first one on an application's classpath is served; the Java
+  change met it in a live run, after its unit tests had passed. The bundle has one layout for both engines,
+  so the page is `template/webapp.html` here too.
+- **Live.** The Playground example in a browser, in development mode with a panel name that holds markup
+  and with `app.env=prod`: outside development the page shows the home view and fetches five files, none of
+  them the Playground's; in development the Playground loads and connects, the panel shows the name as text,
+  and a reload on `/json-path` opens the JSON-Path playground; `/api/ws/graph` answers 404 in both.
+- CHANGELOG Unreleased: `Changed` item 4, with its upgrade notes.
+
+Gates: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo test` of
+`mercury-knowledge-graph`, `minigraph-playground`, `starter-graph` and `distributed-cache-example`;
+`scripts/check-doc-claims.py`; `scripts/check-llms-links.py`; `scripts/check-test-reports.py`; `mkdocs build
+--strict`; `cargo test` of the contract provider; the CHANGELOG's released sections against `v4.12.33`. Not
+run: the other crates' tests beyond clippy, since no source of theirs changed but two comments in
+`platform-core`.

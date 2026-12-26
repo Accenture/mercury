@@ -908,7 +908,7 @@ async fn entry_without_a_registered_service_is_skipped_at_load() {
 
 /// Java `HttpRequestHandler`: a request for exactly "/" that matches no route
 /// falls back to the "/index.html" entry when one is declared - the way a
-/// Playground app's `get.index.html` (dev page or plain page by `app.env`)
+/// Playground app's `get.index.html` (the web application's entry page)
 /// serves the root - before static content is considered.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn root_falls_back_to_the_index_html_entry() {
