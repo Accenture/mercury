@@ -244,6 +244,25 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    comments heading has changed; a sweep now reads the file of every open question; the Simple inbox publishes
    to the notify topic, so its Kafka principal needs the right to write there; `InboxSweep::over` and
    `SimpleInbox::sweep` answer with the comments beside the expired files, for code that calls them itself.
+8. **The bundle holds the Inbox page, the web application's second module. No engine offers it yet (Increment
+   262; the second step of the build of RFC-0024 in the Java repository's register, the twin of
+   mercury-composable #778).** The page of the ask-a-person protocol's Inbox dashboard: the questions that wait,
+   a question with the control for each of its items, the comments of every gateway, the history and the
+   transcripts. It is written in the Java repository, against the Inbox Dashboard API that the language packs
+   serve, and deployed here by that repository's `npm run release:all`. An engine shows it once it relays the
+   page's calls to the dashboard, which is the next step of that build; until then `get.ui.config` names no
+   inbox among its modules, the page registers none, and nothing that a user sees changes.
+   - **The files.** A chunk of its own, `inbox-<hash>.js` of about 35 kB with its stylesheet, which needs React
+     and the router and nothing of the Playground. The entry, the router's chunk and the Playground's chunk
+     have new names: the shell gained a request and a stream helper, and the Playground lists the page's other
+     views at the foot of its Tools menu. The help mirror and the notices file are unchanged.
+   - **No source of a crate changed.**
+   - **Checked.** The deployed files equal a fresh build of the Java branch, file for file.
+     `tests/home_page.rs`: every asset that the entry page names is in the bundle, and none is the
+     Playground's. The suites of the engine crate and the Playground example. The page itself was checked in
+     the Java repository: its tests on a stand-in for the dashboard, and a browser against the Node.js pack's
+     dashboard beside the Java engine.
+   - **Upgrade note:** none.
 
 ### Changed
 
@@ -331,7 +350,7 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
      `ws-graph.html` and `ws-json.html`, the function `get.ws.html`, its `/api/ws/{id}` entry and the two
      links in the Quick Links menu. The Playground's own WebSocket paths are unchanged.
    - **The bundle** is the Java repository's, deployed by its `npm run release:all`: a page outside
-     development loads five files of about 236 kB together, where every page loaded about 1,265 kB.
+     development loads five files of about 239 kB together, where every page loaded about 1,265 kB.
    - **Checked.** `tests/home_page.rs` and `rest::tests`; the suites of the engine crate, the two examples
      whose `rest.yaml` changed and the starter template; clippy over the workspace. In a browser, in
      development mode and with `app.env=prod`: the files a page fetches, the config call, the home view, a

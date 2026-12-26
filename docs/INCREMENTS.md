@@ -7934,3 +7934,36 @@ Gates: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- 
 --strict`; `cargo test` of the contract provider; the CHANGELOG's released sections against `v4.12.33`. Not
 run: the other crates' tests beyond clippy, since no source of theirs changed but two comments in
 `platform-core`.
+
+## Increment 262 — the bundle holds the Inbox page, the web application's second module, which no engine offers yet (2026-12-26)
+
+On the maintainer's word in the Java repository ("Start step 2"): the second step of the build plan of
+RFC-0024 in the Java repository's register - the Inbox module - and the twin of the Java change of the same
+day, mercury-composable #778. The module is written in the Java repository (`system/minigraph-playground-engine/webapp`,
+`src/modules/inbox/`) against the Inbox Dashboard API that the language packs serve, and its bundle is deployed
+here by that repository's `npm run release:all`. This increment changes files of the bundle and no source of a
+crate.
+
+- **`crates/knowledge-graph/resources/public/assets/`.** New: `inbox-p3jb71Bt.js` and `inbox-FZXiCQ04.css`,
+  the Inbox module's chunk and its stylesheet. Renamed by their content: the entry `index-Da1tr0BA.js` (the
+  shell's request and stream helpers, and the Inbox's description in the registry), the router's chunk
+  `vendor-router-BleAgi0Z.js` (the module uses more of the router), and the Playground's
+  `playground-Bh8v6ccu.js` (its Tools menu lists the page's other views). The other chunks, the notices file
+  and the help mirror are unchanged.
+- **`crates/knowledge-graph/resources/template/webapp.html`.** The entry page names the new entry and the new
+  router chunk.
+- **What a user sees.** Nothing yet. `get.ui.config` names `playground` in development mode and nothing
+  else, so the page registers no Inbox module and fetches none of its files. An engine offers the module once
+  it relays the page's calls under `/api/inbox/` to the dashboard: that is step 3 of the build, behind
+  `inbox.ui.enabled`, and it is this repository's next share.
+- **Where the page was checked.** In the Java repository: the web application's suite on a stand-in for the
+  dashboard, and a browser against the Node.js pack's Inbox dashboard beside the Java engine's Playground
+  example, with the development server's proxy in place of the relay.
+- CHANGELOG Unreleased: `Added` item 8, and the size of the entry page in `Changed` item 4, 239 kB.
+
+Gates: the deployed files against a fresh build of the Java branch, file for file, and the help mirror against
+the Java help folder; `cargo test` of `mercury-knowledge-graph` and `minigraph-playground`, 34 test binaries and
+176 tests, among them `tests/home_page.rs`; the CHANGELOG's released sections against `v4.12.33`. Not run:
+clippy and the other crates' tests, since no source changed. One finding of the run: the engine crate's test
+binaries and the Java engine module's suite both bind port 8090, so the two cannot run side by side - the first
+run here failed on the port while the Java build ran, and passed alone.
