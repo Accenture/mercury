@@ -277,8 +277,10 @@ cors:
 `options` lines become the response headers of the **preflight**: an `OPTIONS` request to any
 matching URL is answered directly by the engine with **204 No Content** plus these headers —
 it never reaches your function. `headers` lines are added to every **normal** response from
-the endpoint. Every line in both lists must have the form `Access-Control-*: value`; anything
-else fails the load.
+the endpoint, and to an error that the engine itself answers for it - a timeout, a refused
+authentication - so that a page on another origin is shown the status and the message.
+Every line in both lists must have the form `Access-Control-*: value`; anything else fails
+the load.
 
 ## `headers:` blocks
 
@@ -417,6 +419,9 @@ one JSON shape (Java parity):
 
 with the matching HTTP status: **404** for an unmatched URL, **401** from authentication,
 **408** when the endpoint `timeout` expires, and the function's own error status otherwise.
+An error that the engine answers for an entry carries the entry's CORS `headers` lines and no
+other header of the entry (Java parity); a function's own error is a response, with the
+headers described above.
 
 ## Static content
 

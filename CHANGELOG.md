@@ -516,6 +516,22 @@ Each change merged to `main` after v4.12.33 is listed here; it moves under its r
    Playground's chunk are the earlier ones under new names, `index-C8k3Fxbj.js` and `playground-dvbyKKyR.js`.
    The deployed files equal a fresh build of the Java branch, file for file. **Upgrade note:** none.
 
+8. **An error that the REST edge answers for an entry carries the entry's CORS headers (Increment 265).** An
+   entry with a `cors` block answered its 200, and an error that its function gave, with the block's
+   `headers` lines, and an error that the edge itself answered - the 408 of the entry's timeout, the 401 of a
+   refused authentication - without them. A browser does not show a page on another origin the status or the
+   body of a response that lacks them, so the page saw a network error where the engine had said what went
+   wrong. In 4.9.0 to 4.12.33. The Java engine puts the CORS headers on the response before it looks for the
+   service and writes every later error to that response (`HttpRouter.routeRequest`); this engine built such
+   an error with its content type alone. The error now carries the `headers` lines of the entry's `cors` block
+   and no other header of the entry - no echo of the correlation id and no header that the entry's `headers`
+   section adds - as the Java engine's does, read on a running one. An entry without a `cors` block, the 404
+   of an unknown URL, the 405 of a wrong method and the preflight answer as they did. Found by an outside
+   contributor's report against the Python pack (mercury-python #129); the packs are fixed by mercury-python
+   #130 and mercury-nodejs #181. `an_edge_error_carries_the_cors_headers_of_its_entry` holds the timeout, the
+   timeout of a streaming entry and the refused authentication, and fails without the change.
+   **Upgrade note:** no action.
+
 ### Security
 
 1. **A draft's OpenAPI document is saved under a file name that follows the rule for a graph id (Increment 244;
