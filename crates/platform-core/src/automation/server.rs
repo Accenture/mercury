@@ -47,6 +47,7 @@ use async_trait::async_trait;
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Frame};
+use hyper::header::{HeaderName, HeaderValue};
 use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
@@ -609,6 +610,7 @@ async fn handle(
         }
         return Ok(response.body(full(Bytes::new())).expect("static response"));
     }
+    let info = assigned.info;
     let mut edge: Option<EdgeTrace> = None;
     let (response, error) = match process(
         &state, assigned, method, path, query_text, headers, body_bytes, peer, &mut edge,
@@ -617,7 +619,7 @@ async fn handle(
     {
         Ok(response) => (response, None),
         Err(e) => (
-            error_response(e.status(), e.message()),
+            entry_error_response(info, e.status(), e.message()),
             Some(e.message().to_string()),
         ),
     };
@@ -2159,6 +2161,29 @@ fn error_response(status: i32, message: &str) -> Response<HttpBody> {
         .header("content-type", "application/json")
         .body(full(Bytes::from(body.to_string())))
         .expect("static response")
+}
+
+/// An error that the edge answers for a `rest.yaml` entry - a timeout, a refused
+/// authentication, a dispatch that failed: the error body, with the `headers`
+/// lines of the entry's `cors` block and no other header of the entry. Java
+/// `HttpRouter.routeRequest` puts the CORS headers on the response before it looks
+/// for the service, and every later error is written to that response; without
+/// them a page on another origin is not shown the status or the message. The
+/// correlation id's echo and the headers that the entry's `headers` section adds
+/// belong to a reply that a function gave, and stay out (Java parity).
+fn entry_error_response(info: &RouteInfo, status: i32, message: &str) -> Response<HttpBody> {
+    let mut response = error_response(status, message);
+    if let Some(cors) = &info.cors {
+        for (name, value) in &cors.headers {
+            if let (Ok(name), Ok(value)) = (
+                HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                response.headers_mut().insert(name, value);
+            }
+        }
+    }
+    response
 }
 
 #[cfg(test)]

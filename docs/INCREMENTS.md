@@ -8076,3 +8076,39 @@ Run live, without a model: this engine built from the branch with the Inbox dash
 The relayed stream answered with one `cache-control: no-cache, no-store`, where the run of Increment 263
 showed two, and the engine served the Inbox's new chunk and answered 404 for the earlier one. The page's fix
 was checked in a browser on the Java engine, which holds the same bundle byte for byte.
+
+## Increment 265 — an error that the REST edge answers for an entry carries the entry's CORS headers (2027-01-01)
+
+On the maintainer's word, after an outside contributor's report against the Python pack (mercury-python
+#129) showed the gap in both language packs, and the Java engine, run, showed the rule: an error that its
+edge answers for an entry carries the `headers` lines of the entry's `cors` block and no other header of
+the entry. This engine's source had been read to have the same gap, and a run confirmed it before anything
+was changed.
+
+- **`crates/platform-core/src/automation/server.rs`.** `handle` answers an error that `process` returned
+  through `entry_error_response`, which puts the `headers` lines of the entry's `cors` block on the error's
+  response. It is one place: the timeout of an entry, a refused authentication and the errors of a
+  streaming entry before its head is sent all return through it. The Java engine puts the CORS headers on
+  the response before it looks for the service and writes every later error to that response
+  (`HttpRouter.routeRequest`, `insertCorsHeaders`); this engine built the error with its content type alone.
+- **What it leaves as it was.** The 404 of an unknown URL and the 405 of a wrong method have no entry. The
+  405 of a preflight to an entry whose block has no `options` carries none in the Java engine's source
+  either, which refuses it before it inserts the headers. A function's own error is a response: it goes through the
+  response mapping, with the correlation id's echo, the headers that the entry's `headers` section adds and
+  the CORS headers, as before. The edge's own error has neither of the first two, on both engines.
+- **Tests.** `an_edge_error_carries_the_cors_headers_of_its_entry` in `tests/rest_automation.rs`, on three
+  new entries with a `cors` block and a `headers` section: the timeout, the timeout of a streaming entry and
+  the refused authentication each carry `access-control-allow-origin`, and neither `x-served-by` nor
+  `x-correlation-id`; the two entries without a block answer without it. With the fix taken out it fails.
+- **`docs/guides/rest-automation.md`.** The `cors` section and the paragraph on errors say which errors
+  carry the lines.
+- CHANGELOG Unreleased: `Fixed` item 8.
+
+Gates: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo test -p
+mercury-platform-core -p mercury-knowledge-graph -p minigraph-playground`, 73 test binaries and 503 tests.
+Run live, before and after: an application of four functions behind seven entries, built against this
+engine. Before, the 408 of an entry with a `cors` block, of one with a block and a `headers` section and of
+a streaming one, and the 401 of a refused authentication, carried the content type alone. After, each
+carries `access-control-allow-origin: *` and neither the added header nor the correlation id; the 408 of an
+entry without a block, the 404, the 405 of a wrong method, the preflight, the 200 and a function's own 409
+answered as before.

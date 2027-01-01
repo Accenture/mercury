@@ -432,6 +432,28 @@ rest:
     url: "/api/secure"
     timeout: 5s
     authentication: "api.key.check"
+  # an error that the edge answers for an entry carries the entry's CORS
+  # headers (Java HttpRouter.insertCorsHeaders, before anything that can fail)
+  - service: "slow.text"
+    methods: ['GET']
+    url: "/api/cors/slow"
+    timeout: 1s
+    cors: cors_1
+    headers: header_1
+  - service: "slow.text"
+    methods: ['GET']
+    url: "/api/cors/slow/stream"
+    timeout: 1s
+    cors: cors_1
+    headers: header_1
+    stream: true
+  - service: "http.echo"
+    methods: ['GET']
+    url: "/api/cors/secure"
+    timeout: 5s
+    cors: cors_1
+    headers: header_1
+    authentication: "api.key.check"
   - service: "http.echo"
     methods: ['GET']
     url: "/api/flow/demo"
@@ -1014,6 +1036,50 @@ async fn authentication_gate_401_and_pass() {
     )
     .await;
     assert_eq!(status, 200, "secure body: {body}");
+}
+
+/// An error that the edge answers for an entry - a timeout, a refused
+/// authentication - carries the `headers` lines of the entry's `cors` block, so
+/// a page on another origin is shown the status and the message. It carries no
+/// other header of the entry (Java `HttpRouter.routeRequest`: `insertCorsHeaders`
+/// runs before anything that can fail, and the error is written to that
+/// response).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edge_error_carries_the_cors_headers_of_its_entry() {
+    let server = server().await;
+    for (path, expected) in [
+        ("/api/cors/slow", 408),
+        ("/api/cors/slow/stream", 408),
+        ("/api/cors/secure", 401),
+    ] {
+        let (status, headers, body) = http(server.port, "GET", path, &[], "").await;
+        assert_eq!(status, expected, "{path}: {body}");
+        assert_eq!(
+            headers
+                .get("access-control-allow-origin")
+                .map(String::as_str),
+            Some("*"),
+            "{path}: {headers:?}"
+        );
+        // the header that the entry's section adds and the correlation id's
+        // echo belong to a reply that a function gave
+        assert!(!headers.contains_key("x-served-by"), "{path}: {headers:?}");
+        assert!(
+            !headers.contains_key("x-correlation-id"),
+            "{path}: {headers:?}"
+        );
+        assert_eq!(headers["content-type"], "application/json", "{path}");
+        assert!(body.contains(r#""type":"error""#), "{path}: {body}");
+    }
+    // an entry without a cors block answers its errors as before
+    for (path, expected) in [("/api/slow", 408), ("/api/secure", 401)] {
+        let (status, headers, body) = http(server.port, "GET", path, &[], "").await;
+        assert_eq!(status, expected, "{path}: {body}");
+        assert!(
+            !headers.contains_key("access-control-allow-origin"),
+            "{path}: {headers:?}"
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
